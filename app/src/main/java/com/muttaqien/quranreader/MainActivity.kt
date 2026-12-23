@@ -31,11 +31,13 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -44,6 +46,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -54,7 +58,11 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -108,7 +116,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -238,10 +245,11 @@ private fun QuranApp(
     var audioRetry by remember { mutableIntStateOf(0) }
     var currentVerse by remember { mutableIntStateOf(-1) }
     var listening by remember { mutableStateOf(false) }
-    var activeRange by remember { mutableStateOf<IntRange?>(null) }
+    var activeRange by remember { mutableStateOf<PlaybackRange?>(null) }
     var showRangeSheet by remember { mutableStateOf(false) }
     var rangeStartInput by remember { mutableStateOf("") }
     var rangeEndInput by remember { mutableStateOf("") }
+    var rangePlays by remember { mutableStateOf<Int?>(1) }
     var focusedAyah by remember { mutableStateOf<Ayah?>(null) }
     var bookmarkedTarget by remember { mutableStateOf<VerseReference?>(null) }
     var pendingFocusedAyah by remember { mutableStateOf<VerseReference?>(null) }
@@ -419,29 +427,39 @@ private fun QuranApp(
         return url
     }
 
-    fun playVerses(index: Int, range: IntRange? = null) {
+    fun queueFollowing(step: PlaybackStep) {
         val verses = chapter?.verses ?: return
-        if (index !in verses.indices || (range != null && index !in range)) return
+        val next = step.next(verses.lastIndex) ?: return
+        val number = verses[next.index].number
+        val url = audioUrls[number] ?: return
+        player.enqueue(url) {
+            // Move the page and highlight only when the previous audio has finished.
+            prepareVerse(next.index)
+            activeRange = next.range
+            queueFollowing(next)
+        }
+    }
+
+    fun playVerses(index: Int, range: PlaybackRange? = null) {
+        val verses = chapter?.verses ?: return
+        if (index !in verses.indices || (range != null && index !in range.first..range.last)) return
         val url = prepareVerse(index) ?: return
         listening = false
         activeRange = range
+        val step = PlaybackStep(index, range)
         player.play(url) {
-            if (index < (range?.last ?: verses.lastIndex)) playVerses(index + 1, range)
-            else {
-                activeRange = null
-                player.stop()
-            }
+            val next = PlaybackStep(currentVerse, activeRange).next(verses.lastIndex)
+            if (next != null) audioError = "Audio for verse ${verses[next.index].number} is unavailable."
+            activeRange = null
         }
+        queueFollowing(step)
     }
 
     fun listenVerse(index: Int) {
         val url = prepareVerse(index) ?: return
         listening = true
         activeRange = null
-        player.play(url) {
-            listening = false
-            player.stop()
-        }
+        player.play(url) { listening = false }
     }
 
     fun playReference(reference: VerseReference) {
@@ -559,8 +577,10 @@ private fun QuranApp(
                                 val start = currentVerse.takeIf { it in verses.indices }
                                     ?: hitMap.firstVerseOn(currentPage)?.takeIf { it.surah == selected!!.number }
                                         ?.ayah?.minus(1) ?: 0
-                                rangeStartInput = (start + 1).toString()
-                                rangeEndInput = (start + 1).toString()
+                                val range = activeRange
+                                rangeStartInput = ((range?.first ?: start) + 1).toString()
+                                rangeEndInput = ((range?.last ?: start) + 1).toString()
+                                rangePlays = if (range == null) 1 else range.totalPlays
                                 showRangeSheet = true
                             },
                             onEndRange = {
@@ -762,8 +782,12 @@ private fun QuranApp(
         val from = rangeStartInput.toIntOrNull()
         val to = rangeEndInput.toIntOrNull()
         val validRange = from != null && to != null && from in 1..count && to in from..count
-        ModalBottomSheet(onDismissRequest = { showRangeSheet = false }) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)) {
+        ModalBottomSheet(
+            onDismissRequest = { showRangeSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 12.dp)) {
                 Text("Play a range", fontWeight = FontWeight.Bold)
                 Text("${selected!!.name} • Choose ayahs from 1 to $count", color = Color.Gray, fontSize = 13.sp)
                 Spacer(Modifier.height(12.dp))
@@ -788,9 +812,11 @@ private fun QuranApp(
                 if (!validRange) {
                     Text("Choose a start and end between 1 and $count, in order.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(8.dp))
+                RangeRepeatSelector(rangePlays, onSelect = { rangePlays = it })
+                Spacer(Modifier.height(8.dp))
                 Button(onClick = {
-                    val range = (from!! - 1)..(to!! - 1)
+                    val range = PlaybackRange(from!! - 1, to!! - 1, rangePlays)
                     showRangeSheet = false
                     playVerses(range.first, range)
                 }, enabled = validRange && audioUrls.isNotEmpty()) {
@@ -802,61 +828,96 @@ private fun QuranApp(
     }
 
     val ayah = focusedAyah
-    if (ayah != null && selected != null) {
+    val surah = selected
+    if (ayah != null && surah != null) {
         ModalBottomSheet(
             onDismissRequest = { focusedAyah = null },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)
         ) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)) {
-                Text("${selected!!.name} • ${selected!!.number}:${ayah.number}", fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(12.dp))
-                TranslationContent(ayah, language)
-                Spacer(Modifier.height(12.dp))
-                val isBookmarked = "${selected!!.number}:${ayah.number}" in bookmarks
-                val audioReady = audioUrls.containsKey(ayah.number)
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(24.dp),
-                    verticalAlignment = Alignment.CenterVertically
+            Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                // Keep actions reachable even with both translations or a large text size.
+                Column(
+                    Modifier.fillMaxWidth().weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp)
                 ) {
+                    Text("${surah.name} • ${surah.number}:${ayah.number}", fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(12.dp))
+                    TranslationContent(ayah, language)
                     Text(
-                        "Listen",
-                        Modifier.clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            enabled = audioReady
-                        ) {
-                            focusedAyah = null
-                            listenVerse(ayah.number - 1)
-                        }.padding(vertical = 12.dp),
-                        color = if (audioReady) MaterialTheme.colorScheme.primary else Color.Gray,
-                        textDecoration = TextDecoration.None
-                    )
-                    Text(
-                        if (isBookmarked) "Bookmarked" else "Bookmark",
-                        Modifier.semantics {
-                            stateDescription = if (isBookmarked) "Bookmarked" else "Not bookmarked"
-                        }.clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) {
-                            toggleBookmark(selected!!.number, ayah.number)
-                        }.padding(vertical = 12.dp),
-                        color = Brand,
-                        textDecoration = TextDecoration.None
-                    )
-                    Text(
-                        "Share",
-                        Modifier.clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) { chapter?.let { shareAyah(selected!!, ayah, it) } }
-                            .padding(vertical = 12.dp),
-                        color = MaterialTheme.colorScheme.primary,
-                        textDecoration = TextDecoration.None
+                        "Translation: ${chapter?.let { translationCredits(it, language) }.orEmpty()}",
+                        Modifier.padding(top = 12.dp), color = Color.Gray, fontSize = 12.sp
                     )
                 }
-                Text("Translation: ${chapter?.let { translationCredits(it, language) }.orEmpty()}", color = Color.Gray, fontSize = 12.sp)
-                Spacer(Modifier.height(24.dp))
+                HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = if (night) DarkLine else LightLine)
+                AyahActions(
+                    isBookmarked = "${surah.number}:${ayah.number}" in bookmarks,
+                    audioReady = audioUrls.containsKey(ayah.number),
+                    bookmark = { toggleBookmark(surah.number, ayah.number) },
+                    share = { chapter?.let { shareAyah(surah, ayah, it) } },
+                    listen = {
+                        focusedAyah = null
+                        listenVerse(ayah.number - 1)
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AyahActions(
+    isBookmarked: Boolean, audioReady: Boolean,
+    bookmark: () -> Unit, share: () -> Unit, listen: () -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        val action = Modifier.weight(1f).heightIn(min = 56.dp)
+        val padding = PaddingValues(horizontal = 2.dp, vertical = 8.dp)
+        TextButton(
+            onClick = bookmark,
+            modifier = action.semantics {
+                stateDescription = if (isBookmarked) "Bookmarked" else "Not bookmarked"
+            },
+            contentPadding = padding
+        ) {
+            Text(if (isBookmarked) "Bookmarked" else "Bookmark", color = Brand, textAlign = TextAlign.Center)
+        }
+        TextButton(onClick = share, modifier = action, contentPadding = padding) {
+            Text("Share", color = MaterialTheme.colorScheme.onSurface)
+        }
+        TextButton(onClick = listen, modifier = action, enabled = audioReady, contentPadding = padding) {
+            Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.size(4.dp))
+            Text("Listen", fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun RangeRepeatSelector(totalPlays: Int?, onSelect: (Int?) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    fun label(count: Int?) = when (count) {
+        null -> "Until stopped"
+        1 -> "Play once"
+        else -> "$count plays"
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("Repeat range", Modifier.weight(1f), fontWeight = FontWeight.Medium)
+        Box {
+            TextButton(onClick = { expanded = true }) { Text("${label(totalPlays)}  ▾") }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                listOf(1, 2, 3, 5, 10, null).forEach { count ->
+                    DropdownMenuItem(
+                        text = { Text(if (count == totalPlays) "✓  ${label(count)}" else label(count)) },
+                        onClick = {
+                            onSelect(count)
+                            expanded = false
+                        }
+                    )
+                }
             }
         }
     }
@@ -1379,14 +1440,14 @@ private fun AyahCard(
 
 @Composable
 private fun PlayerBar(
-    player: VersePlayer, verse: Int, count: Int, range: IntRange?, listening: Boolean, audioLoading: Boolean,
+    player: VersePlayer, verse: Int, count: Int, range: PlaybackRange?, listening: Boolean, audioLoading: Boolean,
     onPrevious: () -> Unit, onNext: () -> Unit, onToggle: () -> Unit
 ) {
     Surface(color = SurfaceBlack, shadowElevation = 2.dp) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
             if (verse >= 0) {
                 Text(
-                    "Verse ${verse + 1} of $count${range?.let { " • Range ${it.first + 1}–${it.last + 1}" } ?: ""}${if (player.loading) " • Loading…" else ""}",
+                    "Verse ${verse + 1} of $count${range?.let { " • Range ${it.first + 1}–${it.last + 1}${it.progress}" } ?: ""}${if (player.loading) " • Loading…" else ""}",
                     Modifier.fillMaxWidth(), color = Color.Gray, fontSize = 12.sp, textAlign = TextAlign.Center,
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
