@@ -2,16 +2,17 @@ package com.muttaqien.quranreader
 
 import java.io.IOException
 import java.io.InputStream
+import java.io.Serializable
 
 data class MorphologyWord(
     val arabic: String, val gloss: String, val grammar: String?,
     val terms: List<GrammarTerm> = emptyList()
-)
+) : Serializable
 
 data class GrammarTerm(
     val name: String, val arabic: String, val definition: String, val explanation: String,
     val examples: List<String>, val sentence: String, val analysis: String
-)
+) : Serializable
 
 // Read each study file once, on the same IO dispatcher as the chapter that needs it.
 internal class Morphology(open: (String) -> InputStream) {
@@ -23,7 +24,7 @@ internal class Morphology(open: (String) -> InputStream) {
                     if (fields.size != 9) throw IOException("Invalid grammar entry")
                     GrammarTerm(
                         fields[0], fields[1], fields[2], fields[3],
-                        fields.subList(4, 7), fields[7], fields[8]
+                        fields.subList(4, 7).toList(), fields[7], fields[8]
                     )
                 }.associateBy { it.name }
             }

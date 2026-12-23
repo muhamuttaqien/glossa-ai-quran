@@ -185,6 +185,12 @@ private fun ReaderChrome(content: @Composable () -> Unit) {
     }
 }
 
+internal fun readerPalette(night: Boolean) = if (night) ReaderChromeScheme else lightColorScheme(
+    primary = Brand, onPrimary = TextWhite,
+    background = Color(0xFFF7F6F2), surface = Paper,
+    onSurface = Ink, secondary = Gold,
+)
+
 class MainActivity : ComponentActivity() {
     private val player = VersePlayer()
 
@@ -194,12 +200,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val preferences = remember { getSharedPreferences("reader", MODE_PRIVATE) }
             var night by remember { mutableStateOf(preferences.getBoolean("night", false)) }
-            val palette = if (night) ReaderChromeScheme else lightColorScheme(
-                primary = Brand, onPrimary = TextWhite,
-                background = Color(0xFFF7F6F2), surface = Paper,
-                onSurface = Ink, secondary = Gold,
-            )
-            MaterialTheme(colorScheme = palette) {
+            MaterialTheme(colorScheme = readerPalette(night)) {
                 QuranApp(repository, player, night, window) {
                     night = !night
                     preferences.edit { putBoolean("night", night) }
@@ -872,7 +873,6 @@ private fun QuranApp(
             ) {
                 key(surah.number, ayah.number) {
                     val label = "${surah.name} • ${surah.number}:${ayah.number}"
-                    var selectedWord by rememberSaveable { mutableIntStateOf(-1) }
                     Text(
                         label,
                         Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
@@ -881,7 +881,10 @@ private fun QuranApp(
                     AyahStudyPanel(
                         ayah.morphology,
                         Modifier.weight(1f, fill = false),
-                        onOpenWord = { selectedWord = it },
+                        onOpenWord = { index ->
+                            val title = "${surah.name} · ${surah.number}:${ayah.number} · Word ${index + 1}"
+                            context.startActivity(GrammarActivity.intent(context, title, ayah.morphology[index], night))
+                        },
                         lunaPage = { active, viewport ->
                             key(luna.keyVersion) { LunaChat(luna, surah, ayah, active, viewport) }
                         },
@@ -901,12 +904,6 @@ private fun QuranApp(
                             "Translation: ${chapter?.let { translationCredits(it, language) }.orEmpty()}",
                             Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 12.sp
-                        )
-                    }
-                    ayah.morphology.getOrNull(selectedWord)?.let { word ->
-                        GrammarPage(
-                            title = "${surah.name} · ${surah.number}:${ayah.number} · Word ${selectedWord + 1}",
-                            word = word, night = night, onBack = { selectedWord = -1 }
                         )
                     }
                 }
