@@ -59,10 +59,10 @@ internal enum class StudyTab(val label: String) {
 
 @Composable
 internal fun AyahStudyPanel(
-    reference: VerseReference,
     words: List<MorphologyWord>,
     modifier: Modifier,
     onOpenWord: (Int) -> Unit,
+    lunaPage: @Composable (Boolean, Modifier) -> Unit,
     translationActions: @Composable () -> Unit,
     translation: @Composable () -> Unit
 ) {
@@ -115,7 +115,7 @@ internal fun AyahStudyPanel(
             when (tab) {
                 StudyTab.Translation -> translationPage(Modifier.onSizeChanged { translationHeightPx = it.height })
                 StudyTab.Morphology -> MorphologyList(words, viewport, onOpenWord)
-                StudyTab.GlossaAI -> GlossaAiPreview(reference, pager.currentPage == page, viewport)
+                StudyTab.GlossaAI -> lunaPage(pager.currentPage == page, viewport)
             }
         }
     }
