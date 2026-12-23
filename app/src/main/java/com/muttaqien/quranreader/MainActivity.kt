@@ -76,6 +76,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -137,7 +138,7 @@ private val Paper = Color(0xFFFFFEFA)
 private val Ink = Color(0xFF222423)
 private val Gold = Color(0xFFB89A65)
 private val ArabicBlack = Color(0xFF080808)
-private val QuranArabicFont = FontFamily(Font(R.font.qpc_hafs_v22))
+internal val QuranArabicFont = FontFamily(Font(R.font.qpc_hafs_v22))
 private val LightLine = Color(0xFFE6E4DC)
 private const val ReaderChromeAnimationDurationMs = 380
 private val ReaderChromeScheme = darkColorScheme(
@@ -842,18 +843,20 @@ private fun QuranApp(
             shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)
         ) {
             Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                // Keep actions reachable even with both translations or a large text size.
-                Column(
-                    Modifier.fillMaxWidth().weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp)
-                ) {
-                    Text("${surah.name} • ${surah.number}:${ayah.number}", fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(12.dp))
-                    TranslationContent(ayah, language)
+                key(surah.number, ayah.number) {
                     Text(
-                        "Translation: ${chapter?.let { translationCredits(it, language) }.orEmpty()}",
-                        Modifier.padding(top = 12.dp), color = Color.Gray, fontSize = 12.sp
+                        "${surah.name} • ${surah.number}:${ayah.number}",
+                        Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                        fontWeight = FontWeight.Bold
                     )
+                    AyahStudyPanel(ayah.morphology, Modifier.weight(1f, fill = false)) {
+                        TranslationContent(ayah, language)
+                        Text(
+                            "Translation: ${chapter?.let { translationCredits(it, language) }.orEmpty()}",
+                            Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 12.sp
+                        )
+                    }
                 }
                 HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = if (night) DarkLine else LightLine)
                 AyahActions(
