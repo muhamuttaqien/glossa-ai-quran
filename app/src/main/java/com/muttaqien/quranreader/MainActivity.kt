@@ -229,6 +229,7 @@ private fun QuranApp(
     var audioError by remember { mutableStateOf<String?>(null) }
     var audioRetry by remember { mutableIntStateOf(0) }
     var currentVerse by remember { mutableIntStateOf(-1) }
+    var listening by remember { mutableStateOf(false) }
     var activeRange by remember { mutableStateOf<IntRange?>(null) }
     var showRangeSheet by remember { mutableStateOf(false) }
     var rangeStartInput by remember { mutableStateOf("") }
@@ -248,6 +249,7 @@ private fun QuranApp(
     fun openSurah(surah: Surah, ayah: Int = 1) {
         player.stop()
         currentVerse = -1
+        listening = false
         activeRange = null
         showRangeSheet = false
         focusedAyah = null
@@ -412,6 +414,7 @@ private fun QuranApp(
         val verses = chapter?.verses ?: return
         if (index !in verses.indices || (range != null && index !in range)) return
         val url = prepareVerse(index) ?: return
+        listening = false
         activeRange = range
         player.play(url) {
             if (index < (range?.last ?: verses.lastIndex)) playVerses(index + 1, range)
@@ -424,8 +427,12 @@ private fun QuranApp(
 
     fun listenVerse(index: Int) {
         val url = prepareVerse(index) ?: return
+        listening = true
         activeRange = null
-        player.play(url) { player.stop() }
+        player.play(url) {
+            listening = false
+            player.stop()
+        }
     }
 
     fun playReference(reference: VerseReference) {
@@ -471,6 +478,7 @@ private fun QuranApp(
     fun backToIndex() {
         player.stop()
         currentVerse = -1
+        listening = false
         activeRange = null
         showRangeSheet = false
         selected = null
@@ -563,6 +571,7 @@ private fun QuranApp(
                         ReciterSelector(reciter) { next ->
                             player.stop()
                             currentVerse = -1
+                            listening = false
                             activeRange = null
                             reciter = next
                             preferences.edit { putString("reciter", next.edition) }
@@ -572,6 +581,7 @@ private fun QuranApp(
                                 if (activeRange != null) {
                                     player.stop()
                                     currentVerse = -1
+                                    listening = false
                                     activeRange = null
                                 } else {
                                     val start = currentVerse.takeIf { it in verses.indices }
@@ -604,7 +614,7 @@ private fun QuranApp(
                             }
                         }
                         PlayerBar(
-                            player, currentVerse, verses.size, activeRange,
+                            player, currentVerse, verses.size, activeRange, listening,
                             verses.isEmpty() || (audioUrls.isEmpty() && audioError == null),
                             onPrevious = { playVerses((currentVerse - 1).coerceAtLeast(activeRange?.first ?: 0), activeRange) },
                             onNext = { playVerses((currentVerse + 1).coerceAtMost(activeRange?.last ?: verses.lastIndex), activeRange) },
@@ -612,7 +622,9 @@ private fun QuranApp(
                                 val playingOnPage = verses.getOrNull(currentVerse)?.let {
                                     VerseReference(selected!!.number, it.number) in hitMap.versesOn(currentPage)
                                 } == true
-                                if (currentVerse < 0 || !playingOnPage) {
+                                if (listening && playingOnPage) {
+                                    playVerses(currentVerse)
+                                } else if (currentVerse < 0 || !playingOnPage) {
                                     (if (mode == 0) hitMap.firstVerseOn(currentPage)
                                     else pageTranslations.firstOrNull()?.reference)?.let { playReference(it) }
                                 } else if (!player.active || player.error != null) {
@@ -1334,7 +1346,7 @@ private fun ReciterSelector(selected: Reciter, onSelect: (Reciter) -> Unit) {
 
 @Composable
 private fun PlayerBar(
-    player: VersePlayer, verse: Int, count: Int, range: IntRange?, audioLoading: Boolean,
+    player: VersePlayer, verse: Int, count: Int, range: IntRange?, listening: Boolean, audioLoading: Boolean,
     onPrevious: () -> Unit, onNext: () -> Unit, onToggle: () -> Unit
 ) {
     Surface(color = SurfaceBlack, shadowElevation = 2.dp) {
@@ -1352,8 +1364,8 @@ private fun PlayerBar(
                 TextButton(onClick = onPrevious, modifier = Modifier.semantics { contentDescription = "Previous verse" }, enabled = canGoPrevious) {
                     Text("‹", color = if (canGoPrevious) TextWhite else Color.Gray, fontSize = 26.sp)
                 }
-                Button(onClick = onToggle, enabled = !audioLoading && !player.loading) {
-                    Text(if (player.playing) "Pause" else "Play")
+                Button(onClick = onToggle, enabled = !audioLoading && (!player.loading || listening)) {
+                    Text(if (player.playing && !listening) "Pause" else "Play")
                 }
                 TextButton(onClick = onNext, modifier = Modifier.semantics { contentDescription = "Next verse" }, enabled = canGoNext) {
                     Text("›", color = if (canGoNext) TextWhite else Color.Gray, fontSize = 26.sp)
