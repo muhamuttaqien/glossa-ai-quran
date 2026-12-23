@@ -21,12 +21,15 @@ from build_highres_mushaf import MOTIF, RED
 BODY_SCALE = 1.6
 BODY_CENTER_X = 442
 BODY_FIRST_LINE_Y = 423
+TITLE_SCALE = 1.16
+TITLE_FRAME_TOP = 238
+TITLE_FRAME_BOTTOM = 329
 
 
 def crisp_banner(image):
     """Keep the supplied floral silhouette, without magnifying its soft alpha."""
     draw = ImageDraw.Draw(image)
-    left, top, right, bottom = 5, 238, image.width - 6, 329
+    left, top, right, bottom = 5, TITLE_FRAME_TOP, image.width - 6, TITLE_FRAME_BOTTOM
     draw.rectangle((left, top, right, bottom), outline=RED, width=3)
     for crop, on_right in ((MOTIF.crop((0, 0, 82, 32)), False),
                            (MOTIF.crop((272, 0, 357, 32)), True)):
@@ -99,14 +102,22 @@ def render(source, page):
     pixels[:, :, :3] = 0
     ink = Image.fromarray(pixels, "RGBA")
     output = Image.new("RGBA", (884, 1290))
-    # The source glyphs are resampled only once, at an equal scale on both axes.
-    # Enlarge the verse block about its first line; keep the heading and the
-    # canvas dimensions so the reader still fits the same space on the phone.
-    heading = ink.crop((0, 0, 1300, 175)).resize((858, 116), Image.Resampling.LANCZOS)
+    # Resample the title directly from the source, independently of the verses.
+    # Its centered position leaves space for both floral ends of the frame.
+    heading = ink.crop((450, 0, 850, 175))
+    bounds = heading.getbbox()
+    if bounds is None:
+        raise ValueError(f"Page {page}: printed surah title was not found")
+    title = heading.crop(bounds)
+    title = title.resize((round(title.width * 858 / 1300 * TITLE_SCALE),
+                          round(title.height * 116 / 175 * TITLE_SCALE)),
+                         Image.Resampling.LANCZOS)
+    # Enlarge the verse block about its first line without changing its layout.
     verses = ink.crop((0, 175, 1300, 1000)).resize(
         (round(858 * BODY_SCALE), round(545 * BODY_SCALE)), Image.Resampling.LANCZOS
     )
-    output.alpha_composite(heading, (13, 227))
+    output.alpha_composite(title, ((output.width - title.width) // 2,
+                                   (TITLE_FRAME_TOP + TITLE_FRAME_BOTTOM - title.height) // 2))
     output.alpha_composite(verses, (round(body_x(13)), round(body_y(344))))
     crisp_banner(output)
 
