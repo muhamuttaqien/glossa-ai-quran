@@ -25,6 +25,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
@@ -100,6 +101,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.clip
@@ -120,6 +124,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
@@ -851,7 +856,16 @@ private fun QuranApp(
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)
         ) {
-            Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+            // The Material drag handle sits above this column and retains native dismissal.
+            Column(
+                Modifier.fillMaxWidth()
+                    .nestedScroll(AyahSheetScrollBoundary)
+                    .pointerInput(Unit) {
+                        // Catch vertical drags that start on non-scrolling content (tabs, gaps, actions).
+                        detectVerticalDragGestures { change, _ -> change.consume() }
+                    }
+                    .padding(bottom = 8.dp)
+            ) {
                 key(surah.number, ayah.number) {
                     val label = "${surah.name} • ${surah.number}:${ayah.number}"
                     var selectedWord by rememberSaveable { mutableIntStateOf(-1) }
@@ -892,6 +906,16 @@ private fun QuranApp(
             }
         }
     }
+}
+
+// Let children scroll first, then absorb only the leftover vertical distance and velocity
+// at either end. Horizontal motion remains available for switching study tabs.
+internal object AyahSheetScrollBoundary : NestedScrollConnection {
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource) =
+        Offset(0f, available.y)
+
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity) =
+        Velocity(0f, available.y)
 }
 
 @Composable
