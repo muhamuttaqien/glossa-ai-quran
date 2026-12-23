@@ -143,7 +143,7 @@ private fun MorphologyList(words: List<MorphologyWord>, modifier: Modifier, onOp
                     Text("${index + 1}.", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
                     Text(word.gloss, Modifier.weight(1f), fontWeight = FontWeight.Medium)
                     Text(
-                        word.arabic, Modifier.weight(1f),
+                        word.forQpcFont(), Modifier.weight(1f),
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontFamily = QuranArabicFont, textDirection = TextDirection.Rtl,
                             textAlign = TextAlign.Right, fontSize = 26.sp, lineHeight = 42.sp
