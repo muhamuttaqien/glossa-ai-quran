@@ -30,7 +30,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -683,8 +682,6 @@ private fun QuranApp(
                     }
                 }
             }
-            var topControlsHeightPx by remember { mutableIntStateOf(0) }
-            var bottomControlsHeightPx by remember { mutableIntStateOf(0) }
             val bottomControls: @Composable () -> Unit = {
                 ReaderChrome {
                     Column {
@@ -774,14 +771,8 @@ private fun QuranApp(
                                 .pointerInput(chromeVisible) {
                                     detectTapGestures(onTap = { chromeVisible = !chromeVisible })
                                 },
-                            state = verseListState,
-                            // The player overlays the list and can grow for playback status or errors.
-                            contentPadding = PaddingValues(
-                                top = if (chromeVisible) with(LocalDensity.current) { topControlsHeightPx.toDp() } else 0.dp,
-                                bottom = if (chromeVisible) with(LocalDensity.current) {
-                                    bottomControlsHeightPx.toDp()
-                                } else 0.dp
-                            )
+                            // The controls overlay this fixed viewport. Toggling them must not move the cards.
+                            state = verseListState
                         ) {
                             items(translations, key = { "${it.reference.surah}:${it.reference.ayah}" }) { item ->
                                 AyahCard(
@@ -810,15 +801,13 @@ private fun QuranApp(
                     }
                     AnimatedVisibility(
                         visible = chromeVisible,
-                        modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
-                            .onSizeChanged { topControlsHeightPx = it.height },
+                        modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
                         enter = slideInVertically(animationSpec = tween(ReaderChromeAnimationDurationMs)) { -it } + fadeIn(tween(ReaderChromeAnimationDurationMs)),
                         exit = slideOutVertically(animationSpec = tween(ReaderChromeAnimationDurationMs)) { -it } + fadeOut(tween(ReaderChromeAnimationDurationMs))
                     ) { topControls() }
                     AnimatedVisibility(
                         visible = chromeVisible,
-                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                            .onSizeChanged { bottomControlsHeightPx = it.height },
+                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
                         enter = slideInVertically(animationSpec = tween(ReaderChromeAnimationDurationMs)) { it } + fadeIn(tween(ReaderChromeAnimationDurationMs)),
                         exit = slideOutVertically(animationSpec = tween(ReaderChromeAnimationDurationMs)) { it } + fadeOut(tween(ReaderChromeAnimationDurationMs))
                     ) { bottomControls() }
@@ -1233,7 +1222,7 @@ private fun ReaderHeader(
     var menuPage by remember { mutableIntStateOf(0) }
     fun closeMenu() { expanded = false; menuPage = 0 }
     Surface(color = SurfaceBlack) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = back, modifier = Modifier.semantics { contentDescription = "Back to index" }) {
                 Text("‹", color = TextWhite, fontSize = 26.sp)
             }
@@ -1483,9 +1472,9 @@ private fun AyahCard(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = read
-            ).padding(20.dp)
+            ).padding(vertical = 20.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
                 Box {
                     IconButton(onClick = { actionsExpanded = true }, modifier = Modifier.semantics { contentDescription = "Ayah actions" }) {
@@ -1518,8 +1507,10 @@ private fun AyahCard(
                     }
                 }
             }
-            TranslationContent(ayah, language, night)
-            Text(translationCredits(chapter, language), Modifier.padding(top = 12.dp), color = Color.Gray, fontSize = 11.sp)
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                TranslationContent(ayah, language, night)
+                Text(translationCredits(chapter, language), Modifier.padding(top = 12.dp), color = Color.Gray, fontSize = 11.sp)
+            }
         }
     }
 }
