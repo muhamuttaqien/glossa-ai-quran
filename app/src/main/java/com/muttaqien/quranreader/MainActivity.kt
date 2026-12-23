@@ -222,6 +222,9 @@ private fun QuranApp(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val preferences = remember { context.getSharedPreferences("reader", Context.MODE_PRIVATE) }
+    val luna = remember { LunaAccess(context.applicationContext) }
+    var showLunaSettings by remember { mutableStateOf(false) }
+    if (showLunaSettings) LunaSettings(luna) { showLunaSettings = false }
     val hitMap = remember { MushafHitMap(context.applicationContext) }
     var reciter by remember {
         val savedEdition = preferences.getString("reciter", "ar.alafasy")
@@ -566,6 +569,7 @@ private fun QuranApp(
                             title = pageSurahName,
                             night = night,
                             toggleNight = onToggleNight,
+                            openLunaSettings = { showLunaSettings = true },
                             back = ::backToIndex,
                             reciter = reciter,
                             onReciterSelect = { next ->
@@ -875,9 +879,12 @@ private fun QuranApp(
                         fontWeight = FontWeight.Bold
                     )
                     AyahStudyPanel(
-                        VerseReference(surah.number, ayah.number), ayah.morphology,
+                        ayah.morphology,
                         Modifier.weight(1f, fill = false),
                         onOpenWord = { selectedWord = it },
+                        lunaPage = { active, viewport ->
+                            key(luna.keyVersion) { LunaChat(luna, surah, ayah, active, viewport) }
+                        },
                         translationActions = {
                             HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = if (night) DarkLine else LightLine)
                             AyahActions(
@@ -1186,6 +1193,7 @@ private fun SurahRow(surah: Surah, night: Boolean, open: () -> Unit) {
 @Composable
 private fun ReaderHeader(
     title: String, night: Boolean, toggleNight: () -> Unit, back: () -> Unit,
+    openLunaSettings: () -> Unit,
     reciter: Reciter, onReciterSelect: (Reciter) -> Unit,
     language: Int, onLanguageSelect: (Int) -> Unit,
     rangeAvailable: Boolean, rangeActive: Boolean,
@@ -1244,6 +1252,8 @@ private fun ReaderHeader(
                                     Text(languageName, color = Color.Gray, fontSize = 12.sp)
                                 }
                             }, onClick = { menuPage = 2 })
+                            DropdownMenuItem(text = { Text("Glossa AI") },
+                                onClick = { closeMenu(); openLunaSettings() })
                             HorizontalDivider()
                             DropdownMenuItem(text = { Text(if (night) "Switch to light mode" else "Switch to dark mode") },
                                 onClick = { closeMenu(); toggleNight() })
