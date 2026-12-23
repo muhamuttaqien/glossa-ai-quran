@@ -31,6 +31,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -628,6 +629,7 @@ private fun QuranApp(
                     }
                 }
             }
+            var bottomControlsHeightPx by remember { mutableIntStateOf(0) }
             val bottomControls: @Composable () -> Unit = {
                 ReaderChrome {
                     Column {
@@ -732,7 +734,13 @@ private fun QuranApp(
                                 .pointerInput(chromeVisible) {
                                     detectTapGestures(onTap = { chromeVisible = !chromeVisible })
                                 },
-                            state = verseListState
+                            state = verseListState,
+                            // The player overlays the list and can grow for playback status or errors.
+                            contentPadding = PaddingValues(
+                                bottom = if (chromeVisible) with(LocalDensity.current) {
+                                    bottomControlsHeightPx.toDp()
+                                } else 0.dp
+                            )
                         ) {
                             items(pageTranslations, key = { "${it.reference.surah}:${it.reference.ayah}" }) { item ->
                                 AyahCard(
@@ -767,7 +775,8 @@ private fun QuranApp(
                     ) { topControls() }
                     AnimatedVisibility(
                         visible = chromeVisible,
-                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                            .onSizeChanged { bottomControlsHeightPx = it.height },
                         enter = slideInVertically(animationSpec = tween(ReaderChromeAnimationDurationMs)) { it } + fadeIn(tween(ReaderChromeAnimationDurationMs)),
                         exit = slideOutVertically(animationSpec = tween(ReaderChromeAnimationDurationMs)) { it } + fadeOut(tween(ReaderChromeAnimationDurationMs))
                     ) { bottomControls() }
@@ -874,7 +883,10 @@ private fun QuranApp(
                         )
                     }
                     ayah.morphology.getOrNull(selectedWord)?.let { word ->
-                        GrammarPage(label, selectedWord + 1, word, night, onBack = { selectedWord = -1 })
+                        GrammarPage(
+                            title = "${surah.name} · ${surah.number}:${ayah.number} · Word ${selectedWord + 1}",
+                            word = word, night = night, onBack = { selectedWord = -1 }
+                        )
                     }
                 }
             }
