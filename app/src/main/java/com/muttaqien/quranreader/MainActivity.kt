@@ -182,11 +182,35 @@ private fun ReaderChrome(content: @Composable () -> Unit) {
     }
 }
 
-internal fun readerPalette(night: Boolean) = if (night) ReaderChromeScheme else lightColorScheme(
+private val LightScheme = lightColorScheme(
     primary = Brand, onPrimary = TextWhite,
     background = Color(0xFFF7F6F2), surface = Paper,
-    onSurface = Ink, secondary = Gold,
+    onSurface = Ink, secondary = Gold, outlineVariant = LightLine,
 )
+
+private val SepiaPaper = Color(0xFFF6ECD5)
+private val SepiaInk = Color(0xFF33291D)
+private val SepiaScheme = lightColorScheme(
+    primary = Color(0xFFAD3434), onPrimary = Color.White,
+    primaryContainer = Color(0xFFF6D4BC), onPrimaryContainer = SepiaInk,
+    secondary = Color(0xFF76552D), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFEAD6AF), onSecondaryContainer = SepiaInk,
+    background = Color(0xFFEFE2C6), onBackground = SepiaInk,
+    surface = SepiaPaper, onSurface = SepiaInk,
+    surfaceVariant = Color(0xFFEBDDBE), onSurfaceVariant = Color(0xFF645340),
+    surfaceTint = Color.Transparent,
+    outline = Color(0xFF89775D), outlineVariant = Color(0xFFD5C4A4),
+    surfaceBright = Color(0xFFFCF4E3), surfaceDim = Color(0xFFE1D1B1),
+    surfaceContainerLowest = Color(0xFFFCF4E3), surfaceContainerLow = SepiaPaper,
+    surfaceContainer = SepiaPaper, surfaceContainerHigh = Color(0xFFF2E6CC),
+    surfaceContainerHighest = Color(0xFFEADABC),
+)
+
+internal fun readerPalette(theme: ReadingTheme) = when (theme) {
+    ReadingTheme.Light -> LightScheme
+    ReadingTheme.Sepia -> SepiaScheme
+    ReadingTheme.Dark -> ReaderChromeScheme
+}
 
 class MainActivity : ComponentActivity() {
     private val player = VersePlayer()
@@ -196,7 +220,7 @@ class MainActivity : ComponentActivity() {
         val repository = QuranRepository(applicationContext)
         setContent {
             val settings = remember { AppPreferences(applicationContext) }
-            AppTheme(settings.night, settings.indonesian) {
+            AppTheme(settings.theme, settings.language) {
                 QuranApp(repository, player, settings, window)
             }
         }
@@ -215,7 +239,7 @@ private fun QuranApp(
     settings: AppPreferences, window: Window
 ) {
     val ui = LocalUi.current
-    val night = settings.night
+    val night = settings.theme == ReadingTheme.Dark
     val context = androidx.compose.ui.platform.LocalContext.current
     val preferences = remember { context.getSharedPreferences("reader", Context.MODE_PRIVATE) }
     val luna = remember { LunaAccess(context.applicationContext) }
@@ -683,7 +707,7 @@ private fun QuranApp(
                                     pageSurahName, Modifier.weight(1f).padding(end = 12.dp),
                                     fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
                                 )
-                                Text(juzSectionForPage(currentPage)?.label.orEmpty(), fontSize = 13.sp)
+                                Text(juzSectionForPage(currentPage)?.let { ui(R.string.juz_label, it.code) }.orEmpty(), fontSize = 13.sp)
                             }
                         }
                     }
@@ -789,7 +813,7 @@ private fun QuranApp(
                                     isBookmarked = "${item.surah.number}:${item.ayah.number}" in bookmarks,
                                     audioReady = if (item.surah.number == readerSurah.number)
                                         audioUrls.containsKey(item.ayah.number) else true,
-                                    play = { listenReference(item.reference) },
+                                    listen = { listenReference(item.reference) },
                                     bookmark = { toggleBookmark(item.surah.number, item.ayah.number) },
                                     share = { shareAyah(item.surah, item.ayah, item.chapter) },
                                 ) {
@@ -802,7 +826,7 @@ private fun QuranApp(
                                     "${ui(R.string.arabic)}: King Fahd Qur'an Printing Complex (Hafs v22) • " +
                                         ui(R.string.translation_credit, translationCredits(translations.first().chapter, language)),
                                     Modifier.fillMaxWidth().padding(20.dp),
-                                    color = Color.Gray, fontSize = 12.sp, textAlign = TextAlign.Center
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, textAlign = TextAlign.Center
                                 )
                             }
                         }
@@ -847,7 +871,7 @@ private fun QuranApp(
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 12.dp)) {
                 Text(ui(R.string.range_title), fontWeight = FontWeight.Bold)
-                Text(ui(R.string.range_hint, targetSurah.name, count), color = Color.Gray, fontSize = 13.sp)
+                Text(ui(R.string.range_hint, targetSurah.name, count), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
@@ -920,13 +944,13 @@ private fun QuranApp(
                         Modifier.weight(1f, fill = false),
                         onOpenWord = { index ->
                             val title = "${surah.name} · ${surah.number}:${ayah.number} · ${ui(R.string.word, index + 1)}"
-                            context.startActivity(GrammarActivity.intent(context, title, ayah.morphology[index], night))
+                            context.startActivity(GrammarActivity.intent(context, title, ayah.morphology[index]))
                         },
                         lunaPage = { active, viewport ->
                             key(luna.keyVersion) { LunaChat(luna, surah, ayah, active, viewport) }
                         },
                         translationActions = {
-                            HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = if (night) DarkLine else LightLine)
+                            HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
                             AyahActions(
                                 isBookmarked = "${surah.number}:${ayah.number}" in bookmarks,
                                 audioReady = audioUrls.containsKey(ayah.number),
@@ -1076,12 +1100,12 @@ private fun IndexScreen(
                         open(lastSurah, lastRead.ayah.coerceIn(1, lastSurah.ayahCount))
                     },
                     shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, if (night) DarkLine else LightLine),
-                    colors = CardDefaults.cardColors(containerColor = if (night) CardsBlack else Paper)
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    colors = CardDefaults.cardColors(containerColor = if (night) CardsBlack else MaterialTheme.colorScheme.surface)
                 ) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(ui(R.string.continue_reading), fontSize = 12.sp, color = Color.Gray)
+                            Text(ui(R.string.continue_reading), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("${lastSurah.name}  •  ${ui(R.string.verse, lastRead.ayah.coerceIn(1, lastSurah.ayahCount))}", fontWeight = FontWeight.SemiBold)
                         }
                         Text("›", fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurface)
@@ -1169,7 +1193,7 @@ private fun JuzList(
             Column(Modifier.fillMaxWidth().bringIntoViewRequester(requester)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "Juz $number",
+                        ui(R.string.juz_label, number.toString()),
                         Modifier.weight(1f).clickable { openJuz(number) }
                             .padding(horizontal = 22.dp, vertical = 18.dp),
                         fontWeight = FontWeight.SemiBold
@@ -1192,14 +1216,14 @@ private fun JuzList(
                     enter = expandVertically(tween(280), expandFrom = Alignment.Top) + fadeIn(tween(200)),
                     exit = shrinkVertically(tween(220), shrinkTowards = Alignment.Top) + fadeOut(tween(150))
                 ) {
-                    Column(Modifier.fillMaxWidth().background(if (night) CardsBlack else Paper)) {
+                    Column(Modifier.fillMaxWidth().background(if (night) CardsBlack else MaterialTheme.colorScheme.surface)) {
                         parts.forEach { part ->
                             Row(
                                 Modifier.fillMaxWidth().clickable(enabled = expanded) { openPage(part.pages.first) }
                                     .padding(start = 36.dp, end = 22.dp, top = 14.dp, bottom = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(part.label, fontWeight = FontWeight.Medium)
+                                Text(ui(R.string.juz_label, part.code), fontWeight = FontWeight.Medium)
                                 Text(
                                     ui(R.string.pages, part.pages.first, part.pages.last),
                                     Modifier.weight(1f).padding(horizontal = 12.dp),
@@ -1213,7 +1237,7 @@ private fun JuzList(
                     }
                 }
             }
-            HorizontalDivider(Modifier.padding(horizontal = 22.dp), color = if (night) DarkLine else LightLine)
+            HorizontalDivider(Modifier.padding(horizontal = 22.dp), color = MaterialTheme.colorScheme.outlineVariant)
         }
     }
 }
@@ -1225,14 +1249,14 @@ private fun SurahRow(surah: Surah, night: Boolean, open: () -> Unit) {
         Modifier.fillMaxWidth().clickable(onClick = open).padding(horizontal = 22.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(surah.number.toString(), Modifier.padding(end = 22.dp), color = Color.Gray, fontSize = 15.sp)
+        Text(surah.number.toString(), Modifier.padding(end = 22.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
         Column(Modifier.weight(1f)) {
             Text(surah.name, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(ui(R.string.verse_count, surah.ayahCount, ui(if (surah.revelationType == "Meccan") R.string.meccan else R.string.medinan)), fontSize = 12.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(ui(R.string.verse_count, surah.ayahCount, ui(if (surah.revelationType == "Meccan") R.string.meccan else R.string.medinan)), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text(surah.arabicName, Modifier.widthIn(max = 110.dp), color = if (night) TextWhite else ArabicBlack, fontSize = 20.sp, textAlign = TextAlign.Right, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-    HorizontalDivider(Modifier.padding(horizontal = 22.dp), color = if (night) DarkLine else LightLine)
+    HorizontalDivider(Modifier.padding(horizontal = 22.dp), color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 @Composable
@@ -1335,7 +1359,7 @@ private fun MushafPage(
     val previousImage = bitmaps[page - 1]?.asImageBitmap()
     val nextImage = bitmaps[page + 1]?.asImageBitmap()
     val layout = hitMap.layoutFor(page)
-    val pageColor = if (night) Color.Black else Paper
+    val pageColor = if (night) Color.Black else MaterialTheme.colorScheme.surface
     val swipeThreshold = with(LocalDensity.current) { 64.dp.toPx() }
     var pageWidth by remember { mutableIntStateOf(0) }
     var dragOffset by remember(page) { mutableFloatStateOf(0f) }
@@ -1464,12 +1488,12 @@ private fun TranslationContent(ayah: Ayah, language: Int, night: Boolean) {
         HorizontalDivider()
         Spacer(Modifier.height(12.dp))
         if (language != 0) {
-            if (language == 2) Text(ui(R.string.english_heading), color = Color.Gray, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            if (language == 2) Text(ui(R.string.english_heading), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Text(ayah.translationEn, lineHeight = 25.sp)
         }
         if (language == 2) Spacer(Modifier.height(14.dp))
         if (language != 1) {
-            if (language == 2) Text(ui(R.string.indonesian_heading), color = Color.Gray, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            if (language == 2) Text(ui(R.string.indonesian_heading), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Text(ayah.translationId, lineHeight = 25.sp)
         }
     }
@@ -1480,8 +1504,8 @@ internal fun ReaderCard(night: Boolean, content: @Composable () -> Unit) {
     Card(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
         shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, if (night) DarkLine else LightLine),
-        colors = CardDefaults.cardColors(containerColor = if (night) CardsBlack else Paper)
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = CardDefaults.cardColors(containerColor = if (night) CardsBlack else MaterialTheme.colorScheme.surface)
     ) {
         content()
     }
@@ -1491,7 +1515,7 @@ internal fun ReaderCard(night: Boolean, content: @Composable () -> Unit) {
 private fun AyahCard(
     ayah: Ayah, night: Boolean, language: Int, chapter: Chapter,
     label: String, isBookmarked: Boolean, audioReady: Boolean,
-    play: () -> Unit, bookmark: () -> Unit, share: () -> Unit, read: () -> Unit
+    listen: () -> Unit, bookmark: () -> Unit, share: () -> Unit, read: () -> Unit
 ) {
     val ui = LocalUi.current
     var actionsExpanded by remember { mutableStateOf(value = false) }
@@ -1510,17 +1534,8 @@ private fun AyahCard(
                         Text("⋮", color = MaterialTheme.colorScheme.onSurface, fontSize = 24.sp)
                     }
                     DropdownMenu(expanded = actionsExpanded, onDismissRequest = { actionsExpanded = false }) {
-                        DropdownMenuItem(text = { Text(ui(R.string.listen)) }, enabled = audioReady, onClick = {
-                            actionsExpanded = false
-                            play()
-                        })
                         DropdownMenuItem(
-                            text = {
-                                Text(
-                                    if (isBookmarked) ui(R.string.bookmarked) else ui(R.string.bookmark),
-                                    color = Brand
-                                )
-                            },
+                            text = { Text(ui(if (isBookmarked) R.string.bookmarked else R.string.bookmark)) },
                             modifier = Modifier.semantics {
                                 stateDescription = if (isBookmarked) ui(R.string.bookmarked) else ui(R.string.not_bookmarked)
                             },
@@ -1533,12 +1548,20 @@ private fun AyahCard(
                             actionsExpanded = false
                             share()
                         })
+                        DropdownMenuItem(
+                            text = { Text(ui(R.string.listen), color = if (audioReady) Brand else Color.Unspecified) },
+                            enabled = audioReady,
+                            onClick = {
+                                actionsExpanded = false
+                                listen()
+                            }
+                        )
                     }
                 }
             }
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                 TranslationContent(ayah, language, night)
-                Text(translationCredits(chapter, language), Modifier.padding(top = 12.dp), color = Color.Gray, fontSize = 11.sp)
+                Text(translationCredits(chapter, language), Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             }
         }
     }

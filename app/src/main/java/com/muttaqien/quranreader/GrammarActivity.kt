@@ -19,12 +19,12 @@ class GrammarActivity : ComponentActivity() {
             finish()
             return
         }
-        val night = intent.getBooleanExtra(NIGHT, false)
+        val settings = AppPreferences(applicationContext)
+        val night = settings.theme == ReadingTheme.Dark
         val bars = if (night) SystemBarStyle.dark(0) else SystemBarStyle.light(0, 0)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
-        val settings = AppPreferences(applicationContext)
         setContent {
-            AppTheme(night, settings.indonesian) {
+            AppTheme(settings.theme, settings.language) {
                 GrammarPage(title, word, night, onBack = { finish() })
             }
         }
@@ -33,12 +33,11 @@ class GrammarActivity : ComponentActivity() {
     companion object {
         private const val TITLE = "title"
         private const val WORD = "word"
-        private const val NIGHT = "night"
 
-        fun intent(context: Context, title: String, word: MorphologyWord, night: Boolean) =
+        fun intent(context: Context, title: String, word: MorphologyWord) =
             Intent(context, GrammarActivity::class.java)
                 .putExtra(TITLE, title)
                 .putExtra(WORD, word)
-                .putExtra(NIGHT, night)
+
     }
 }

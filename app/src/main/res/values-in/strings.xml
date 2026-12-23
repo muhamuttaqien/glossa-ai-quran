@@ -5,6 +5,7 @@
     <string name="appearance">Tampilan</string>
     <string name="theme">Tema</string>
     <string name="light_theme">Terang</string>
+    <string name="sepia_theme">Sepia</string>
     <string name="dark_theme">Gelap</string>
     <string name="app_language">Bahasa aplikasi</string>
     <string name="language_hint">Bahasa terjemahan dan jawaban AI diatur terpisah.</string>
@@ -27,6 +28,7 @@
     <string name="search_surahs">Cari surah</string>
     <string name="no_surahs">Surah tidak ditemukan.</string>
     <string name="no_bookmarks">Belum ada ayat yang ditandai.</string>
+    <string name="juz_label">Juz %1$s</string>
     <string name="juz_sections">Juz %1$d bagian A hingga D</string>
     <string name="pages">Halaman %1$d–%2$d</string>
     <string name="expanded">Terbuka</string>
