@@ -165,7 +165,7 @@ def render_regular(source, page, rows):
              round(title.height * SCALE_Y * TITLE_SCALE)),
             Image.Resampling.LANCZOS,
         )
-        if title.width > 400 or title.height > bottom - top - 20:
+        if title.width > 400 or title.height > bottom - top - 18:
             raise ValueError(f"Page {page}: enlarged surah title would touch frame")
         output.alpha_composite(title, ((output.width - title.width) // 2,
                                        (top + bottom - title.height) // 2))

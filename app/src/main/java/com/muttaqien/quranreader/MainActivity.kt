@@ -891,7 +891,9 @@ private fun MushafPage(
     }
     val pageColor = if (night) Color.Black else Paper
     val swipeThreshold = with(LocalDensity.current) { 64.dp.toPx() }
+    val inkMargin = with(LocalDensity.current) { 10.dp.toPx() }
     var pageWidth by remember { mutableIntStateOf(0) }
+    var pageHeight by remember { mutableIntStateOf(0) }
     var dragOffset by remember(page) { mutableFloatStateOf(0f) }
     var settling by remember(page) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -916,9 +918,28 @@ private fun MushafPage(
             ?.let { MushafHighlight.tighten(bitmap, it) }
             ?: emptyList()
     }
+    val currentZoom = remember(page, pageWidth, pageHeight, inkMargin) {
+        mushafPageZoom(hitMap.visibleBounds(page), bitmap.width, bitmap.height,
+            pageWidth, pageHeight, inkMargin)
+    }
+    val previousZoom = remember(page, pageWidth, pageHeight, inkMargin) {
+        previousImage?.let {
+            mushafPageZoom(hitMap.visibleBounds(page - 1), it.width, it.height,
+                pageWidth, pageHeight, inkMargin)
+        } ?: 1f
+    }
+    val nextZoom = remember(page, pageWidth, pageHeight, inkMargin) {
+        nextImage?.let {
+            mushafPageZoom(hitMap.visibleBounds(page + 1), it.width, it.height,
+                pageWidth, pageHeight, inkMargin)
+        } ?: 1f
+    }
     Surface(modifier.fillMaxWidth().padding(vertical = 4.dp), color = pageColor) {
         Box(
-            Modifier.fillMaxSize().clipToBounds().onSizeChanged { pageWidth = it.width }
+            Modifier.fillMaxSize().clipToBounds().onSizeChanged {
+                pageWidth = it.width
+                pageHeight = it.height
+            }
                 .pointerInput(page, swipeThreshold, pageWidth) {
                     detectHorizontalDragGestures(
                         onDragEnd = {
@@ -947,7 +968,9 @@ private fun MushafPage(
                     bitmap = nextImage, contentDescription = null,
                     modifier = Modifier.fillMaxSize().graphicsLayer {
                         translationX = dragOffset - pageWidth
-                    }.padding(horizontal = 14.dp, vertical = 8.dp),
+                        scaleX = nextZoom
+                        scaleY = nextZoom
+                    },
                     contentScale = ContentScale.Fit,
                     filterQuality = FilterQuality.High
                 )
@@ -957,14 +980,15 @@ private fun MushafPage(
                     bitmap = previousImage, contentDescription = null,
                     modifier = Modifier.fillMaxSize().graphicsLayer {
                         translationX = dragOffset + pageWidth
-                    }.padding(horizontal = 14.dp, vertical = 8.dp),
+                        scaleX = previousZoom
+                        scaleY = previousZoom
+                    },
                     contentScale = ContentScale.Fit,
                     filterQuality = FilterQuality.High
                 )
             }
             Column(
                 Modifier.fillMaxSize().graphicsLayer { translationX = dragOffset }
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
             ) {
                 Box(
                     Modifier.fillMaxWidth().weight(1f)
@@ -983,18 +1007,20 @@ private fun MushafPage(
                                 }
                             )
                         }
-                        .pointerInput(page, image.width, image.height) {
+                        .pointerInput(page, image.width, image.height, currentZoom) {
                             detectTapGestures(
                                 onTap = { latestToggleControls() },
                                 onLongPress = { tap ->
+                                    val pressX = (tap.x - size.width / 2f) / currentZoom + size.width / 2f
+                                    val pressY = (tap.y - size.height / 2f) / currentZoom + size.height / 2f
                                     val scale = minOf(
                                         size.width.toFloat() / image.width,
                                         size.height.toFloat() / image.height
                                     )
                                     val left = (size.width - image.width * scale) / 2f
                                     val top = (size.height - image.height * scale) / 2f
-                                    val x = (tap.x - left) / scale
-                                    val y = (tap.y - top) / scale
+                                    val x = (pressX - left) / scale
+                                    val y = (pressY - top) / scale
                                     if (x in 0f..image.width.toFloat() &&
                                         y in 0f..image.height.toFloat()
                                     ) latestLongPressAt(x, y, image.width, image.height)
@@ -1002,25 +1028,30 @@ private fun MushafPage(
                             )
                         }
                 ) {
-                    Image(
-                        bitmap = image,
-                        contentDescription = null,
-                        modifier = Modifier.matchParentSize(),
-                        contentScale = ContentScale.Fit,
-                        filterQuality = FilterQuality.High
-                    )
-                    if (highlightAreas.isNotEmpty()) {
-                        Canvas(Modifier.matchParentSize()) {
-                            val scale = minOf(size.width / image.width, size.height / image.height)
-                            val left = (size.width - image.width * scale) / 2f
-                            val top = (size.height - image.height * scale) / 2f
-                            highlightAreas.forEach { area ->
-                                drawRoundRect(
-                                    color = if (night) Color.White.copy(alpha = 0.24f) else Color.Black.copy(alpha = 0.10f),
-                                    topLeft = Offset(left + area.left * scale, top + area.top * scale),
-                                    size = Size(area.width() * scale, area.height() * scale),
-                                    cornerRadius = CornerRadius(3.dp.toPx())
-                                )
+                    Box(Modifier.matchParentSize().graphicsLayer {
+                        scaleX = currentZoom
+                        scaleY = currentZoom
+                    }) {
+                        Image(
+                            bitmap = image,
+                            contentDescription = null,
+                            modifier = Modifier.matchParentSize(),
+                            contentScale = ContentScale.Fit,
+                            filterQuality = FilterQuality.High
+                        )
+                        if (highlightAreas.isNotEmpty()) {
+                            Canvas(Modifier.matchParentSize()) {
+                                val scale = minOf(size.width / image.width, size.height / image.height)
+                                val left = (size.width - image.width * scale) / 2f
+                                val top = (size.height - image.height * scale) / 2f
+                                highlightAreas.forEach { area ->
+                                    drawRoundRect(
+                                        color = if (night) Color.White.copy(alpha = 0.24f) else Color.Black.copy(alpha = 0.10f),
+                                        topLeft = Offset(left + area.left * scale, top + area.top * scale),
+                                        size = Size(area.width() * scale, area.height() * scale),
+                                        cornerRadius = CornerRadius(3.dp.toPx())
+                                    )
+                                }
                             }
                         }
                     }
