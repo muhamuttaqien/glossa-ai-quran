@@ -61,6 +61,30 @@ internal enum class StudyTab(val label: Int) {
 }
 
 @Composable
+internal fun ReaderTabs(labels: List<Int>, selected: Int, onSelect: (Int) -> Unit) {
+    val ui = LocalUi.current
+    val colors = MaterialTheme.colorScheme
+    TabRow(
+        selectedTabIndex = selected,
+        containerColor = Color.Transparent,
+        contentColor = colors.primary,
+        modifier = Modifier.padding(horizontal = 12.dp)
+    ) {
+        labels.forEachIndexed { index, label ->
+            Tab(
+                selected = selected == index,
+                onClick = { onSelect(index) },
+                selectedContentColor = colors.onSurface,
+                unselectedContentColor = colors.onSurfaceVariant,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text(ui(label), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+            }
+        }
+    }
+}
+
+@Composable
 internal fun AyahStudyPanel(
     words: List<MorphologyWord>,
     modifier: Modifier,
@@ -70,7 +94,6 @@ internal fun AyahStudyPanel(
     arabic: @Composable (maxHeight: Dp) -> Unit,
     translation: @Composable () -> Unit
 ) {
-    val ui = LocalUi.current
     val translationPage = @Composable { pageModifier: Modifier ->
         // Include the pinned actions in the height available to both study tabs.
         Column(pageModifier.fillMaxWidth()) {
@@ -96,25 +119,9 @@ internal fun AyahStudyPanel(
     var translationHeightPx by remember { mutableIntStateOf(0) }
     val pager = rememberPagerState(pageCount = { tabs.size })
     val scope = rememberCoroutineScope()
-    val colors = MaterialTheme.colorScheme
     Column(modifier.fillMaxWidth()) {
-        TabRow(
-            selectedTabIndex = pager.currentPage,
-            containerColor = Color.Transparent,
-            contentColor = colors.primary,
-            modifier = Modifier.padding(horizontal = 12.dp)
-        ) {
-            tabs.forEachIndexed { index, tab ->
-                Tab(
-                    selected = pager.currentPage == index,
-                    onClick = { scope.launch { pager.animateScrollToPage(index) } },
-                    selectedContentColor = colors.onSurface,
-                    unselectedContentColor = colors.onSurfaceVariant,
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text(ui(tab.label), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
-                }
-            }
+        ReaderTabs(tabs.map { it.label }, pager.currentPage) { index ->
+            scope.launch { pager.animateScrollToPage(index) }
         }
         // Keep Translation measured even on the last tab so the sheet never resizes on swipe.
         HorizontalPager(

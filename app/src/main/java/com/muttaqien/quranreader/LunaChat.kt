@@ -188,14 +188,10 @@ internal fun LunaChat(access: LunaAccess, surah: Surah, ayah: Ayah, active: Bool
                     }
                 }
             }
-            if (initial) {
+            if (initial && !access.enabled) {
                 item {
                     Text(
-                        when {
-                            !access.configured -> ui(R.string.setup_prompt)
-                            !access.enabled -> ui(R.string.disabled_prompt)
-                            else -> ui(R.string.temporary_chat)
-                        },
+                        ui(if (access.configured) R.string.disabled_prompt else R.string.setup_prompt),
                         style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
                     )
                 }

@@ -44,6 +44,8 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -289,8 +291,8 @@ private fun QuranApp(
     var pendingListen by remember { mutableStateOf<VerseReference?>(null) }
     var pendingPlay by remember { mutableStateOf<PendingPlayback?>(null) }
     var currentPage by rememberSaveable { mutableIntStateOf(1) }
-    var pageTranslations by remember(mode, currentPage, selected?.number) { mutableStateOf<List<PageTranslation>>(emptyList()) }
-    var pageTranslationError by remember(mode, currentPage, selected?.number) { mutableStateOf<UiMessage?>(null) }
+    var pageTranslations by remember(currentPage, selected?.number, chapter) { mutableStateOf<List<PageTranslation>>(emptyList()) }
+    var pageTranslationError by remember(currentPage, selected?.number, chapter) { mutableStateOf<UiMessage?>(null) }
     var pageTranslationRetry by remember { mutableIntStateOf(0) }
     val verseListState = rememberLazyListState()
 
@@ -417,9 +419,9 @@ private fun QuranApp(
         ) chromeVisible = true
     }
     LaunchedEffect(mode, currentPage, selected?.number, chapter, pageTranslationRetry, surahs) {
-        pageTranslations = emptyList()
+        // Keep the outgoing cards in place until the slide back to the Mushaf finishes.
+        if (mode != 1 || surahs.isEmpty() || pageTranslations.isNotEmpty()) return@LaunchedEffect
         pageTranslationError = null
-        if (mode != 1 || surahs.isEmpty()) return@LaunchedEffect
         val selectedChapter = chapter ?: return@LaunchedEffect
         val selectedSurah = selected ?: return@LaunchedEffect
         try {
@@ -436,8 +438,8 @@ private fun QuranApp(
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { pageTranslationError = UiMessage(R.string.translation_error) }
     }
-    LaunchedEffect(mode, currentPage, pageTranslations) {
-        if (mode == 1 && pageTranslations.isNotEmpty()) verseListState.scrollToItem(0)
+    LaunchedEffect(currentPage, pageTranslations) {
+        if (pageTranslations.isNotEmpty()) verseListState.scrollToItem(0)
     }
     LaunchedEffect(chapter, selected?.number, pendingFocusedAyah, currentPage) {
         val reference = pendingFocusedAyah ?: return@LaunchedEffect
@@ -668,23 +670,13 @@ private fun QuranApp(
                                 activeRange = null
                             }
                         )
-                        Row(Modifier.fillMaxWidth()) {
-                            listOf(ui(R.string.read_arabic), ui(R.string.translation)).forEachIndexed { index, label ->
-                                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    TextButton(onClick = {
-                                        pendingFocusedAyah = null
-                                        mode = index
-                                        chromeVisible = false
-                                        preferences.edit { putInt("mode", index) }
-                                    }, modifier = Modifier.fillMaxWidth()) {
-                                        Text(label, color = if (mode == index) MaterialTheme.colorScheme.onSurface else Color.Gray)
-                                    }
-                                    HorizontalDivider(
-                                        Modifier.padding(horizontal = 22.dp),
-                                        thickness = 2.dp,
-                                        color = if (mode == index) Brand else Color.Transparent
-                                    )
-                                }
+                        ReaderTabs(listOf(R.string.read_arabic, R.string.translation), mode) { index ->
+                            pendingFocusedAyah = null
+                            if (mode == index) {
+                                chromeVisible = false
+                            } else {
+                                mode = index
+                                preferences.edit { putInt("mode", index) }
                             }
                         }
                         if (mode == 0) {
@@ -755,68 +747,81 @@ private fun QuranApp(
 
             if (mode == 0 || (chapter != null && chapterError == null)) {
                 Box(Modifier.fillMaxSize().padding(padding)) {
-                    if (mode == 0) {
-                        MushafPage(
-                            currentPage, night, hitMap,
-                            selectedAyah = focusedAyah?.let { VerseReference(readerSurah.number, it.number) }
-                                ?: pendingFocusedAyah
-                                ?: (if (player.active) verses.getOrNull(currentVerse)?.let {
-                                    VerseReference(readerSurah.number, it.number)
-                                } else null)
-                                ?: bookmarkedTarget,
-                            chromeVisible = chromeVisible,
-                            onToggleControls = { chromeVisible = !chromeVisible },
-                            onPrevious = { turnPage(currentPage - 1) },
-                            onNext = { turnPage(currentPage + 1) },
-                            onLongPressAt = { x, y, width, height ->
-                                hitMap.verseAt(currentPage, x, y, width, height)
-                                    ?.let(::openPageAyah)
-                            },
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else {
-                        if (translationFailure != null) {
-                            Failure(translationFailure) { pageTranslationRetry++ }
-                        } else if (translations.isEmpty()) {
-                            Loading()
-                        } else LazyColumn(
-                            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
-                                .semantics {
-                                    customActions = listOf(
-                                        CustomAccessibilityAction(
-                                            if (chromeVisible) ui(R.string.hide_controls) else ui(R.string.show_controls)
-                                        ) { chromeVisible = !chromeVisible; true }
+                    val readerPager = rememberPagerState(initialPage = mode) { 2 }
+                    LaunchedEffect(mode) {
+                        if (readerPager.currentPage != mode || readerPager.currentPageOffsetFraction != 0f) {
+                            readerPager.animateScrollToPage(mode)
+                            chromeVisible = false
+                        }
+                    }
+                    // Horizontal drags belong to Mushaf page turning, never to mode selection.
+                    HorizontalPager(
+                        state = readerPager, modifier = Modifier.fillMaxSize(),
+                        userScrollEnabled = false
+                    ) { page ->
+                        if (page == 0) {
+                            MushafPage(
+                                currentPage, night, hitMap,
+                                selectedAyah = focusedAyah?.let { VerseReference(readerSurah.number, it.number) }
+                                    ?: pendingFocusedAyah
+                                    ?: (if (player.active) verses.getOrNull(currentVerse)?.let {
+                                        VerseReference(readerSurah.number, it.number)
+                                    } else null)
+                                    ?: bookmarkedTarget,
+                                chromeVisible = chromeVisible,
+                                onToggleControls = { chromeVisible = !chromeVisible },
+                                onPrevious = { turnPage(currentPage - 1) },
+                                onNext = { turnPage(currentPage + 1) },
+                                onLongPressAt = { x, y, width, height ->
+                                    hitMap.verseAt(currentPage, x, y, width, height)
+                                        ?.let(::openPageAyah)
+                                },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            if (translationFailure != null) {
+                                Failure(translationFailure) { pageTranslationRetry++ }
+                            } else if (translations.isEmpty()) {
+                                Loading()
+                            } else LazyColumn(
+                                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+                                    .semantics {
+                                        customActions = listOf(
+                                            CustomAccessibilityAction(
+                                                if (chromeVisible) ui(R.string.hide_controls) else ui(R.string.show_controls)
+                                            ) { chromeVisible = !chromeVisible; true }
+                                        )
+                                    }
+                                    .pointerInput(chromeVisible) {
+                                        detectTapGestures(onTap = { chromeVisible = !chromeVisible })
+                                    },
+                                // The controls overlay this fixed viewport. Toggling them must not move the cards.
+                                state = verseListState
+                            ) {
+                                items(translations, key = { "${it.reference.surah}:${it.reference.ayah}" }) { item ->
+                                    AyahCard(
+                                        item.ayah, night, language, item.chapter,
+                                        label = if (translations.any { it.surah.number != item.surah.number })
+                                            "${item.surah.name} • ${ui(R.string.ayah, item.ayah.number)}" else ui(R.string.ayah, item.ayah.number),
+                                        isBookmarked = "${item.surah.number}:${item.ayah.number}" in bookmarks,
+                                        audioReady = if (item.surah.number == readerSurah.number)
+                                            audioUrls.containsKey(item.ayah.number) else true,
+                                        listen = { listenReference(item.reference) },
+                                        bookmark = { toggleBookmark(item.surah.number, item.ayah.number) },
+                                        share = { shareAyah(item.surah, item.ayah, item.chapter) },
+                                    ) {
+                                        markRead(item.surah.number, item.ayah.number)
+                                        chromeVisible = !chromeVisible
+                                    }
+                                }
+                                item {
+                                    Text(
+                                        "${ui(R.string.arabic)}: King Fahd Qur'an Printing Complex (Hafs v22) • " +
+                                            ui(R.string.translation_credit, translationCredits(translations.first().chapter, language)),
+                                        Modifier.fillMaxWidth().padding(20.dp),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, textAlign = TextAlign.Center
                                     )
                                 }
-                                .pointerInput(chromeVisible) {
-                                    detectTapGestures(onTap = { chromeVisible = !chromeVisible })
-                                },
-                            // The controls overlay this fixed viewport. Toggling them must not move the cards.
-                            state = verseListState
-                        ) {
-                            items(translations, key = { "${it.reference.surah}:${it.reference.ayah}" }) { item ->
-                                AyahCard(
-                                    item.ayah, night, language, item.chapter,
-                                    label = if (translations.any { it.surah.number != item.surah.number })
-                                        "${item.surah.name} • ${ui(R.string.ayah, item.ayah.number)}" else ui(R.string.ayah, item.ayah.number),
-                                    isBookmarked = "${item.surah.number}:${item.ayah.number}" in bookmarks,
-                                    audioReady = if (item.surah.number == readerSurah.number)
-                                        audioUrls.containsKey(item.ayah.number) else true,
-                                    listen = { listenReference(item.reference) },
-                                    bookmark = { toggleBookmark(item.surah.number, item.ayah.number) },
-                                    share = { shareAyah(item.surah, item.ayah, item.chapter) },
-                                ) {
-                                    markRead(item.surah.number, item.ayah.number)
-                                    chromeVisible = !chromeVisible
-                                }
-                            }
-                            item {
-                                Text(
-                                    "${ui(R.string.arabic)}: King Fahd Qur'an Printing Complex (Hafs v22) • " +
-                                        ui(R.string.translation_credit, translationCredits(translations.first().chapter, language)),
-                                    Modifier.fillMaxWidth().padding(20.dp),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, textAlign = TextAlign.Center
-                                )
                             }
                         }
                     }

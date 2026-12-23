@@ -107,7 +107,6 @@
     <string name="enter_key_settings">أدخل مفاتيح API في الإعدادات فقط.</string>
     <string name="setup_prompt">اضغط على «إعداد» لإضافة مفتاح OpenAI API.</string>
     <string name="disabled_prompt">خدمة GPT-6 Luna متوقفة. فعّلها من الإعدادات.</string>
-    <string name="temporary_chat">تُمسح المحادثة عند إغلاق هذه اللوحة.</string>
     <string name="ask_luna">اسأل GPT-6 Luna عن الآية %1$s</string>
     <string name="ask_placeholder">اسأل عن الآية %1$s…</string>
     <string name="stop_reply">إيقاف الإجابة</string>

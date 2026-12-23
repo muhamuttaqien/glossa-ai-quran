@@ -107,7 +107,6 @@
     <string name="enter_key_settings">Masukkan kunci API hanya di Pengaturan.</string>
     <string name="setup_prompt">Ketuk Atur untuk menambahkan kunci API OpenAI.</string>
     <string name="disabled_prompt">GPT-6 Luna nonaktif. Aktifkan di Pengaturan.</string>
-    <string name="temporary_chat">Percakapan dihapus saat panel ditutup.</string>
     <string name="ask_luna">Tanya GPT-6 Luna tentang ayat %1$s</string>
     <string name="ask_placeholder">Tanya tentang %1$s…</string>
     <string name="stop_reply">Hentikan jawaban</string>

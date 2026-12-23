@@ -107,7 +107,6 @@
     <string name="enter_key_settings">Enter API keys only in Settings.</string>
     <string name="setup_prompt">Tap Set up to add your OpenAI API key.</string>
     <string name="disabled_prompt">GPT-6 Luna is off. Turn it on in Settings.</string>
-    <string name="temporary_chat">Closing this panel clears the chat.</string>
     <string name="ask_luna">Ask GPT-6 Luna about ayah %1$s</string>
     <string name="ask_placeholder">Ask about %1$s…</string>
     <string name="stop_reply">Stop reply</string>
