@@ -75,6 +75,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -90,6 +91,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -106,6 +108,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalDensity
 import androidx.core.view.WindowCompat
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -121,6 +124,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -863,7 +867,7 @@ private fun QuranApp(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
                         value = rangeStartInput,
-                        onValueChange = { rangeStartInput = it.filter { digit -> digit in '0'..'9' }.take(3) },
+                        onValueChange = { rangeStartInput = it.filter { digit -> digit.isDigit() }.take(3) },
                         label = { Text(ui(R.string.from_ayah)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
@@ -871,7 +875,7 @@ private fun QuranApp(
                     )
                     OutlinedTextField(
                         value = rangeEndInput,
-                        onValueChange = { rangeEndInput = it.filter { digit -> digit in '0'..'9' }.take(3) },
+                        onValueChange = { rangeEndInput = it.filter { digit -> digit.isDigit() }.take(3) },
                         label = { Text(ui(R.string.to_ayah)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
@@ -892,7 +896,7 @@ private fun QuranApp(
                         playReference(VerseReference(targetSurah.number, range.first + 1), range)
                     },
                     enabled = validRange && canStart,
-                    modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp)
+                    modifier = Modifier.align(AbsoluteAlignment.Right).heightIn(min = 48.dp)
                 ) {
                     Text(ui(R.string.play_range))
                 }
@@ -920,6 +924,7 @@ private fun QuranApp(
                     .padding(bottom = 8.dp)
             ) {
                 key(surah.number, ayah.number) {
+                    var showArabic by remember { mutableStateOf(false) }
                     val label = "${surah.name} • ${surah.number}:${ayah.number}"
                     Text(
                         label,
@@ -938,16 +943,20 @@ private fun QuranApp(
                         },
                         translationActions = {
                             HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                            AyahActions(
-                                isBookmarked = "${surah.number}:${ayah.number}" in bookmarks,
-                                audioReady = audioUrls.containsKey(ayah.number),
-                                bookmark = { toggleBookmark(surah.number, ayah.number) },
-                                share = { chapter?.let { shareAyah(surah, ayah, it) } },
-                                listen = { listenVerse(ayah.number - 1) }
-                            )
+                            // Keep Listen within reach of the right thumb in either layout direction.
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                AyahActions(
+                                    isBookmarked = "${surah.number}:${ayah.number}" in bookmarks,
+                                    audioReady = audioUrls.containsKey(ayah.number),
+                                    bookmark = { toggleBookmark(surah.number, ayah.number) },
+                                    share = { chapter?.let { shareAyah(surah, ayah, it) } },
+                                    listen = { listenVerse(ayah.number - 1) }
+                                )
+                            }
                         }
                     ) {
-                        TranslationContent(ayah, language, night)
+                        ArabicDisclosure(showArabic) { showArabic = !showArabic }
+                        TranslationContent(ayah, language, night, showArabic)
                         Text(
                             ui(R.string.translation_credit, chapter?.let { translationCredits(it, language) }.orEmpty()),
                             Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1463,17 +1472,42 @@ private fun translationCredits(chapter: Chapter, language: Int): String = when (
 }
 
 @Composable
-private fun TranslationContent(ayah: Ayah, language: Int, night: Boolean) {
+private fun ArabicDisclosure(expanded: Boolean, toggle: () -> Unit) {
+    val ui = LocalUi.current
+    Row(
+        Modifier.fillMaxWidth().semantics {
+            stateDescription = ui(if (expanded) R.string.expanded else R.string.collapsed)
+        }.clickable(role = Role.Button, onClick = toggle).heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        val tint = MaterialTheme.colorScheme.onSurfaceVariant
+        Text(ui(if (expanded) R.string.hide_arabic else R.string.show_arabic),
+            Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = tint)
+        Text(if (expanded) "▴" else "▾", color = tint, fontSize = 16.sp,
+            modifier = Modifier.clearAndSetSemantics {})
+    }
+}
+
+@Composable
+private fun TranslationContent(ayah: Ayah, language: Int, night: Boolean, showArabic: Boolean = true) {
     val ui = LocalUi.current
     Column {
-        Text(
-            ayah.arabic, Modifier.fillMaxWidth().padding(vertical = 10.dp),
-            color = if (night) TextWhite else ArabicBlack,
-            textAlign = TextAlign.Right, fontSize = 29.sp, lineHeight = 53.sp,
-            style = TextStyle(textDirection = TextDirection.Rtl, fontFamily = QuranArabicFont)
-        )
-        HorizontalDivider()
-        Spacer(Modifier.height(12.dp))
+        AnimatedVisibility(
+            visible = showArabic,
+            enter = expandVertically(expandFrom = Alignment.Top, animationSpec = tween(180)) + fadeIn(tween(150)),
+            exit = shrinkVertically(shrinkTowards = Alignment.Top, animationSpec = tween(160)) + fadeOut(tween(120))
+        ) {
+            Column {
+                Text(
+                    ayah.arabic, Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                    color = if (night) TextWhite else ArabicBlack,
+                    textAlign = TextAlign.Right, fontSize = 29.sp, lineHeight = 53.sp,
+                    style = TextStyle(textDirection = TextDirection.Rtl, fontFamily = QuranArabicFont)
+                )
+                HorizontalDivider()
+                Spacer(Modifier.height(12.dp))
+            }
+        }
         if (language != 0) {
             if (language == 2) Text(ui(R.string.english_heading), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Text(ayah.translationEn, lineHeight = 25.sp)
