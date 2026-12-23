@@ -37,19 +37,21 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -70,6 +72,9 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
@@ -423,7 +428,6 @@ private fun QuranApp(
         ) chromeVisible = true
     }
     LaunchedEffect(mode, currentPage, selected?.number, chapter, pageTranslationRetry, surahs) {
-        // Keep the outgoing cards in place until the slide back to the Mushaf finishes.
         if (mode != 1 || surahs.isEmpty() || pageTranslations.isNotEmpty()) return@LaunchedEffect
         pageTranslationError = null
         val selectedChapter = chapter ?: return@LaunchedEffect
@@ -685,13 +689,35 @@ private fun QuranApp(
                                 activeRange = null
                             }
                         )
-                        ReaderTabs(listOf(R.string.read_arabic, R.string.translation), mode) { index ->
-                            pendingFocusedAyah = null
-                            if (mode == index) {
-                                chromeVisible = false
-                            } else {
-                                mode = index
-                                preferences.edit { putInt("mode", index) }
+                        Row(Modifier.fillMaxWidth().selectableGroup()) {
+                            listOf(R.string.read_arabic, R.string.translation).forEachIndexed { index, label ->
+                                val active = mode == index
+                                Column(Modifier.weight(1f)) {
+                                    Tab(
+                                        selected = active,
+                                        onClick = {
+                                            pendingFocusedAyah = null
+                                            chromeVisible = false
+                                            if (!active) {
+                                                mode = index
+                                                preferences.edit { putInt("mode", index) }
+                                            }
+                                        },
+                                        selectedContentColor = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
+                                        Text(
+                                            ui(label), style = MaterialTheme.typography.labelLarge,
+                                            color = if (active) MaterialTheme.colorScheme.onSurface else Color.Gray,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                    HorizontalDivider(
+                                        Modifier.padding(horizontal = 22.dp),
+                                        thickness = 2.dp,
+                                        color = if (active) Brand else Color.Transparent
+                                    )
+                                }
                             }
                         }
                         if (mode == 0) {
@@ -765,86 +791,73 @@ private fun QuranApp(
 
             if (mode == 0 || (chapter != null && chapterError == null)) {
                 Box(Modifier.fillMaxSize().padding(padding)) {
-                    val readerPager = rememberPagerState(initialPage = mode) { 2 }
-                    LaunchedEffect(mode) {
-                        if (readerPager.currentPage != mode || readerPager.currentPageOffsetFraction != 0f) {
-                            readerPager.animateScrollToPage(mode)
-                            chromeVisible = false
-                        }
-                    }
-                    // Horizontal drags belong to Mushaf page turning, never to mode selection.
-                    HorizontalPager(
-                        state = readerPager, modifier = Modifier.fillMaxSize(),
-                        userScrollEnabled = false
-                    ) { page ->
-                        if (page == 0) {
-                            MushafPage(
-                                currentPage, night, hitMap,
-                                selectedAyah = focusedAyah?.let { VerseReference(readerSurah.number, it.number) }
-                                    ?: pendingFocusedAyah
-                                    ?: (if (player.active) verses.getOrNull(currentVerse)?.let {
-                                        VerseReference(readerSurah.number, it.number)
-                                    } else null)
-                                    ?: bookmarkedTarget,
-                                chromeVisible = chromeVisible,
-                                onToggleControls = { chromeVisible = !chromeVisible },
-                                onPrevious = { turnPage(currentPage - 1) },
-                                onNext = { turnPage(currentPage + 1) },
-                                onLongPressAt = { x, y, width, height ->
-                                    hitMap.verseAt(currentPage, x, y, width, height)
-                                        ?.let(::openPageAyah)
-                                },
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        } else {
-                            // Loading and retry must be readable in every theme and still let
-                            // the reader reveal the tabs without waiting for a network response.
-                            val viewport = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
-                                .semantics {
-                                    customActions = listOf(
-                                        CustomAccessibilityAction(
-                                            if (chromeVisible) ui(R.string.hide_controls) else ui(R.string.show_controls)
-                                        ) { chromeVisible = !chromeVisible; true }
-                                    )
+                    if (mode == 0) {
+                        MushafPage(
+                            currentPage, night, hitMap,
+                            selectedAyah = focusedAyah?.let { VerseReference(readerSurah.number, it.number) }
+                                ?: pendingFocusedAyah
+                                ?: (if (player.active) verses.getOrNull(currentVerse)?.let {
+                                    VerseReference(readerSurah.number, it.number)
+                                } else null)
+                                ?: bookmarkedTarget,
+                            chromeVisible = chromeVisible,
+                            onToggleControls = { chromeVisible = !chromeVisible },
+                            onPrevious = { turnPage(currentPage - 1) },
+                            onNext = { turnPage(currentPage + 1) },
+                            onLongPressAt = { x, y, width, height ->
+                                hitMap.verseAt(currentPage, x, y, width, height)
+                                    ?.let(::openPageAyah)
+                            },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        // Loading and retry must be readable in every theme and still let
+                        // the reader reveal the tabs without waiting for a network response.
+                        val viewport = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+                            .semantics {
+                                customActions = listOf(
+                                    CustomAccessibilityAction(
+                                        if (chromeVisible) ui(R.string.hide_controls) else ui(R.string.show_controls)
+                                    ) { chromeVisible = !chromeVisible; true }
+                                )
+                            }
+                            .pointerInput(chromeVisible) {
+                                detectTapGestures(onTap = { chromeVisible = !chromeVisible })
+                            }
+                        if (translations.isEmpty()) {
+                            Box(viewport, contentAlignment = Alignment.Center) {
+                                if (translationFailure != null) {
+                                    Failure(translationFailure) { pageTranslationRetry++ }
+                                } else Loading()
+                            }
+                        } else LazyColumn(
+                            viewport,
+                            // The controls overlay this fixed viewport. Toggling them must not move the cards.
+                            state = verseListState
+                        ) {
+                            items(translations, key = { "${it.reference.surah}:${it.reference.ayah}" }) { item ->
+                                AyahCard(
+                                    item.ayah, night, language, item.chapter,
+                                    label = if (translations.any { it.surah.number != item.surah.number })
+                                        "${item.surah.name} • ${ui(R.string.ayah, item.ayah.number)}" else ui(R.string.ayah, item.ayah.number),
+                                    isBookmarked = "${item.surah.number}:${item.ayah.number}" in bookmarks,
+                                    audioReady = if (item.surah.number == readerSurah.number)
+                                        audioUrls.containsKey(item.ayah.number) else true,
+                                    listen = { listenReference(item.reference) },
+                                    bookmark = { toggleBookmark(item.surah.number, item.ayah.number) },
+                                    share = { shareAyah(item.surah, item.ayah, item.chapter) },
+                                ) {
+                                    markRead(item.surah.number, item.ayah.number)
+                                    chromeVisible = !chromeVisible
                                 }
-                                .pointerInput(chromeVisible) {
-                                    detectTapGestures(onTap = { chromeVisible = !chromeVisible })
-                                }
-                            if (translations.isEmpty()) {
-                                Box(viewport, contentAlignment = Alignment.Center) {
-                                    if (translationFailure != null) {
-                                        Failure(translationFailure) { pageTranslationRetry++ }
-                                    } else Loading()
-                                }
-                            } else LazyColumn(
-                                viewport,
-                                // The controls overlay this fixed viewport. Toggling them must not move the cards.
-                                state = verseListState
-                            ) {
-                                items(translations, key = { "${it.reference.surah}:${it.reference.ayah}" }) { item ->
-                                    AyahCard(
-                                        item.ayah, night, language, item.chapter,
-                                        label = if (translations.any { it.surah.number != item.surah.number })
-                                            "${item.surah.name} • ${ui(R.string.ayah, item.ayah.number)}" else ui(R.string.ayah, item.ayah.number),
-                                        isBookmarked = "${item.surah.number}:${item.ayah.number}" in bookmarks,
-                                        audioReady = if (item.surah.number == readerSurah.number)
-                                            audioUrls.containsKey(item.ayah.number) else true,
-                                        listen = { listenReference(item.reference) },
-                                        bookmark = { toggleBookmark(item.surah.number, item.ayah.number) },
-                                        share = { shareAyah(item.surah, item.ayah, item.chapter) },
-                                    ) {
-                                        markRead(item.surah.number, item.ayah.number)
-                                        chromeVisible = !chromeVisible
-                                    }
-                                }
-                                item {
-                                    Text(
-                                        "${ui(R.string.arabic)}: King Fahd Qur'an Printing Complex (Hafs v22) • " +
-                                            ui(R.string.translation_credit, translationCredits(translations.first().chapter, language)),
-                                        Modifier.fillMaxWidth().padding(20.dp),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, textAlign = TextAlign.Center
-                                    )
-                                }
+                            }
+                            item {
+                                Text(
+                                    "${ui(R.string.arabic)}: King Fahd Qur'an Printing Complex (Hafs v22) • " +
+                                        ui(R.string.translation_credit, translationCredits(translations.first().chapter, language)),
+                                    Modifier.fillMaxWidth().padding(20.dp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, textAlign = TextAlign.Center
+                                )
                             }
                         }
                     }
@@ -1088,12 +1101,32 @@ private fun IndexScreen(
                         Icon(Icons.Filled.Settings, ui(R.string.settings), tint = TextWhite, modifier = Modifier.size(21.dp))
                     }
                 }
-                MaterialTheme(colorScheme = ReaderChromeScheme) {
-                    ReaderTabs(tabs, tab) { index ->
-                        if (index != tab) {
-                            focus.clearFocus()
-                            onTab(index)
-                        }
+                TabRow(
+                    selectedTabIndex = tab,
+                    containerColor = SurfaceBlack,
+                    contentColor = Brand,
+                    indicator = { positions ->
+                        val active = positions[tab]
+                        TabRowDefaults.SecondaryIndicator(
+                            Modifier.wrapContentSize(Alignment.BottomStart)
+                                .offset(x = active.left).width(active.width)
+                        )
+                    }
+                ) {
+                    tabs.forEachIndexed { index, label ->
+                        Tab(
+                            selected = tab == index,
+                            onClick = {
+                                if (index != tab) {
+                                    focus.clearFocus()
+                                    onTab(index)
+                                }
+                            },
+                            selectedContentColor = TextWhite,
+                            text = {
+                                Text(ui(label), fontSize = 12.sp, color = if (tab == index) TextWhite else TextWhite.copy(alpha = 0.6f))
+                            }
+                        )
                     }
                 }
             }
@@ -1121,60 +1154,47 @@ private fun IndexScreen(
         }
         if (error != null) { Failure(error, retry); return@Column }
         if (surahs.isEmpty()) { Loading(); return@Column }
-        val pager = rememberPagerState(initialPage = tab) { tabs.size }
-        LaunchedEffect(tab) {
-            if (pager.currentPage != tab || pager.currentPageOffsetFraction != 0f) {
-                pager.animateScrollToPage(tab)
-            }
-        }
-        HorizontalPager(
-            state = pager, modifier = Modifier.fillMaxWidth().weight(1f),
-            userScrollEnabled = false
-        ) { page ->
-            indexTabState.SaveableStateProvider(page) {
-                Column(Modifier.fillMaxSize()) {
-                    when (page) {
-                        0 -> {
-                            var query by rememberSaveable { mutableStateOf("") }
-                            OutlinedTextField(
-                                query, onValueChange = { query = it },
-                                placeholder = { Text(ui(R.string.search_surahs)) },
-                                singleLine = true,
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp)
-                            )
-                            val filtered = surahs.filter {
-                                it.number.toString() == query.trim() ||
-                                    it.name.contains(query.trim(), ignoreCase = true) ||
-                                    it.arabicName.contains(query.trim())
+        indexTabState.SaveableStateProvider(tab) {
+            when (tab) {
+                0 -> {
+                    var query by rememberSaveable { mutableStateOf("") }
+                    OutlinedTextField(
+                        query, onValueChange = { query = it },
+                        placeholder = { Text(ui(R.string.search_surahs)) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp)
+                    )
+                    val filtered = surahs.filter {
+                        it.number.toString() == query.trim() ||
+                            it.name.contains(query.trim(), ignoreCase = true) ||
+                            it.arabicName.contains(query.trim())
+                    }
+                    if (filtered.isEmpty()) Text(ui(R.string.no_surahs), Modifier.padding(24.dp))
+                    LazyColumn(Modifier.weight(1f)) { items(filtered, key = { it.number }) { SurahRow(it, night) { open(it, 1) } } }
+                }
+                1 -> {
+                    juzError?.let { Text(ui(it), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error) }
+                    JuzList(night, openJuz, openSectionPage, Modifier.weight(1f))
+                }
+                else -> {
+                    val entries = bookmarks.asSequence().mapNotNull { key ->
+                        val parts = key.split(':')
+                        val surah = surahs.firstOrNull { it.number == parts.getOrNull(0)?.toIntOrNull() }
+                        val ayah = parts.getOrNull(1)?.toIntOrNull()
+                        if (surah != null && ayah != null && ayah in 1..surah.ayahCount) surah to ayah else null
+                    }.sortedWith(compareBy({ it.first.number }, { it.second })).toList()
+                    if (entries.isEmpty()) Text(ui(R.string.no_bookmarks), Modifier.padding(24.dp))
+                    LazyColumn(Modifier.weight(1f)) {
+                        items(entries, key = { "${it.first.number}:${it.second}" }) { (surah, ayah) ->
+                            Row(
+                                Modifier.fillMaxWidth().clickable { openBookmarked(surah, ayah) }.padding(22.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("${surah.name} • ${ui(R.string.verse, ayah)}", Modifier.weight(1f))
+                                Text("★", color = if (night) TextWhite else Gold)
                             }
-                            if (filtered.isEmpty()) Text(ui(R.string.no_surahs), Modifier.padding(24.dp))
-                            LazyColumn(Modifier.weight(1f)) { items(filtered, key = { it.number }) { SurahRow(it, night) { open(it, 1) } } }
-                        }
-                        1 -> {
-                            juzError?.let { Text(ui(it), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error) }
-                            JuzList(night, openJuz, openSectionPage, Modifier.weight(1f))
-                        }
-                        else -> {
-                            val entries = bookmarks.asSequence().mapNotNull { key ->
-                                val parts = key.split(':')
-                                val surah = surahs.firstOrNull { it.number == parts.getOrNull(0)?.toIntOrNull() }
-                                val ayah = parts.getOrNull(1)?.toIntOrNull()
-                                if (surah != null && ayah != null && ayah in 1..surah.ayahCount) surah to ayah else null
-                            }.sortedWith(compareBy({ it.first.number }, { it.second })).toList()
-                            if (entries.isEmpty()) Text(ui(R.string.no_bookmarks), Modifier.padding(24.dp))
-                            LazyColumn(Modifier.weight(1f)) {
-                                items(entries, key = { "${it.first.number}:${it.second}" }) { (surah, ayah) ->
-                                    Row(
-                                        Modifier.fillMaxWidth().clickable { openBookmarked(surah, ayah) }.padding(22.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text("${surah.name} • ${ui(R.string.verse, ayah)}", Modifier.weight(1f))
-                                        Text("★", color = if (night) TextWhite else Gold)
-                                    }
-                                    HorizontalDivider()
-                                }
-                            }
+                            HorizontalDivider()
                         }
                     }
                 }
