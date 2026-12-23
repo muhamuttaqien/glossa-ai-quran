@@ -27,7 +27,9 @@ data class Ayah(
     val arabic: String,
     val translationId: String,
     val translationEn: String,
-    val morphology: List<MorphologyWord> = emptyList()
+    val morphology: List<MorphologyWord> = emptyList(),
+    val precedingArabic: List<String> = emptyList(),
+    val followingArabic: List<String> = emptyList()
 )
 
 data class Chapter(val verses: List<Ayah>, val translatorId: String, val translatorEn: String)
@@ -116,6 +118,8 @@ class QuranRepository(private val context: Context) {
             val arabic = editions.findEdition("quran-uthmani").verifiedAyahs(surah, numbers)
             val id = indonesian.verifiedAyahs(surah, numbers)
             val en = english.verifiedAyahs(surah, numbers)
+            // Restrict context to this surah, independent of page and juz boundaries.
+            val hafs = qpcHafsVerses.subList(numbers.first - 1, numbers.last)
             val verses = List(arabic.length()) { i ->
                 val a = arabic.getJSONObject(i)
                 val juz = a.getInt("juz")
@@ -123,9 +127,11 @@ class QuranRepository(private val context: Context) {
                 require(juz in 1..30 && page in 1..604)
                 val global = numbers.first + i
                 Ayah(
-                    i + 1, global, page, juz, qpcHafsVerses[global - 1],
+                    i + 1, global, page, juz, hafs[i],
                     id.translationAt(i), en.translationAt(i),
-                    morphology.words(juz, VerseReference(surah, i + 1))
+                    morphology.words(juz, VerseReference(surah, i + 1)),
+                    precedingArabic = hafs.subList(maxOf(0, i - 2), i),
+                    followingArabic = hafs.subList(i + 1, minOf(i + 3, hafs.size))
                 )
             }
             Chapter(

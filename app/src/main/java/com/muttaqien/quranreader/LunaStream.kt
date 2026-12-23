@@ -1,0 +1,111 @@
+package com.muttaqien.quranreader
+
+import java.io.BufferedReader
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import org.json.JSONException
+import org.json.JSONObject
+import org.json.JSONTokener
+
+internal data class LunaReply(val answer: String, val followUps: List<String> = emptyList())
+
+// Keep the answer first so it can be displayed while Luna predicts the questions.
+internal fun lunaReplyFormat() = JSONObject(
+    """
+    {
+        "type": "json_schema",
+        "name": "ayah_reply",
+        "strict": true,
+        "schema": {
+            "type": "object",
+            "properties": {
+                "answer": {"type": "string"},
+                "follow_ups": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "minItems": 3,
+                    "maxItems": 3
+                }
+            },
+            "required": ["answer", "follow_ups"],
+            "additionalProperties": false
+        }
+    }
+    """.trimIndent()
+)
+
+private val answerStart = Regex("""^\s*\{\s*"answer"\s*:\s*["]""")
+
+// JSONTokener reads just the first value, ignoring the subsequent questions.
+// A temporary closing quote permits partial strings. If an escape or Unicode
+// character is split across events, wait for the next delta to finish it.
+private fun streamingAnswer(raw: StringBuilder): String? {
+    val start = answerStart.find(raw)?.range?.last ?: return null
+    val text = try {
+        JSONTokener(raw.substring(start) + '"').nextValue() as? String
+    } catch (_: JSONException) {
+        null
+    }
+    return text?.takeUnless { it.lastOrNull()?.isHighSurrogate() == true }
+}
+
+private val spaces = Regex("""\s+""")
+private fun questionKey(text: String) =
+    text.trim().trimEnd('?', '؟', '？', '.', '!').trimEnd().replace(spaces, " ").lowercase()
+
+private fun completedReply(raw: StringBuilder, asked: List<String>): LunaReply {
+    val result = JSONObject(raw.toString())
+    val answer = (result.opt("answer") as? String)?.trim().orEmpty()
+    if (answer.isBlank()) throw LunaFailure("GPT-6 Luna returned no text. Try a shorter question.")
+    val questions = result.optJSONArray("follow_ups") ?: return LunaReply(answer)
+    val seen = asked.mapTo(mutableSetOf(), ::questionKey)
+    val followUps = buildList {
+        for (i in 0 until questions.length()) {
+            val text = (questions.opt(i) as? String)?.trim()?.replace(spaces, " ") ?: continue
+            if (text.length !in 2..160 || !text.any(Char::isLetter) || looksLikeApiKey(text)) continue
+            if (text.last() !in "?؟？" || !seen.add(questionKey(text))) continue
+            add(text)
+            if (size == 3) break
+        }
+    }
+    return LunaReply(answer, followUps)
+}
+
+internal suspend fun readLunaStream(
+    reader: BufferedReader, asked: List<String>, emit: suspend (LunaReply) -> Unit
+) {
+    val raw = StringBuilder()
+    val refusal = StringBuilder()
+    var displayed = ""
+    while (true) {
+        currentCoroutineContext().ensureActive()
+        val line = reader.readLine() ?: break
+        if (!line.startsWith("data:")) continue
+        val payload = line.substringAfter(':').trimStart()
+        if (payload == "[DONE]") break
+        val event = JSONObject(payload)
+        when (event.optString("type")) {
+            "response.output_text.delta" -> {
+                raw.append(event.getString("delta"))
+                val text = streamingAnswer(raw) ?: continue
+                if (text != displayed) {
+                    displayed = text
+                    emit(LunaReply(text))
+                }
+            }
+            "response.refusal.delta" -> {
+                refusal.append(event.getString("delta"))
+                emit(LunaReply(refusal.toString()))
+            }
+            "response.completed" -> {
+                if (refusal.isNotBlank()) return
+                if (raw.isBlank()) throw LunaFailure("GPT-6 Luna returned no text. Try a shorter question.")
+                emit(completedReply(raw, asked))
+                return
+            }
+            "response.incomplete" -> throw LunaFailure("Reply incomplete. Try a shorter question.")
+            "error", "response.failed" -> throw LunaFailure("GPT-6 Luna could not finish this reply.")
+        }
+    }
+    throw LunaFailure("Connection closed before the reply was complete.")
+}

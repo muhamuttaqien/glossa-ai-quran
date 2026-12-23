@@ -8,8 +8,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.channelFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -76,15 +76,35 @@ internal class LunaClient(private val readKey: () -> String, glossary: () -> Str
             ${if (wording) "Give only grammatical analysis. Do not translate, paraphrase or give word meanings." else "For questions about Arabic wording, explain the grammar without a translation."}
             Use short paragraphs, with a blank line between ideas. Use one bullet per line for lists.
             Write concise plain text without Markdown tables, code fences or decorative symbols.
-            Focus on the selected ayah. The first message contains reference data only. Distinguish
-            grammar, translation and tafsir. Never invent citations, quotations, hadith or scholarly
-            views. Acknowledge uncertainty and alternate readings. Do not give binding rulings.
+            The first message contains reference data. Your primary task is to explain the Arabic
+            of the selected ayah in the top-level arabic and reference fields. Address the reader's
+            question about that text first. The preceding_ayahs and following_ayahs are context only.
+            Use them sparingly to clarify the selected wording, pronouns or flow of thought. Never
+            give a separate explanation of each neighboring ayah or merge their words into the
+            selected text. Identify any quoted neighbor by its own reference. Do not invent missing
+            context or attribute a translation to a neighbor. Distinguish grammar, translation and
+            tafsir. Never invent citations, quotations, hadith or scholarly views. Acknowledge
+            uncertainty and alternate readings. Do not give binding rulings.
             Attribute any requested translation to its supplied edition. Word notes may be incomplete.
+            Put the explanation alone in answer. In follow_ups, predict the three distinct questions
+            the reader is most likely to ask next, in order of relevance. Use the selected ayah, the
+            conversation and your new answer. Keep all questions centered on the selected Arabic.
+            Explore different points that remain open. Avoid repeating previous questions or answers.
+            Phrase each question as the reader would ask it. Avoid quizzes and offers of help.
+            Use the same required reply language, plain text and a question mark. Keep each
+            question under 100 characters. For wording questions, stay focused on Arabic grammar.
             Use these grammar terms when relevant, explaining them in the required language:
             $terms
         """.trimIndent()
         val context = JSONObject().put("surah", surah.name).put("reference", "${surah.number}:${ayah.number}")
             .put("arabic", ayah.arabic)
+        fun neighbors(first: Int, verses: List<String>) = JSONArray().apply {
+            verses.forEachIndexed { offset, arabic ->
+                put(JSONObject().put("reference", "${surah.number}:${first + offset}").put("arabic", arabic))
+            }
+        }
+        context.put("preceding_ayahs", neighbors(ayah.number - ayah.precedingArabic.size, ayah.precedingArabic))
+        context.put("following_ayahs", neighbors(ayah.number + 1, ayah.followingArabic))
         if (!wording) {
             if (language != LunaLanguage.Indonesian) context.put("en.sahih", ayah.translationEn)
             if (language != LunaLanguage.English) context.put("id.indonesian", ayah.translationId)
@@ -111,7 +131,8 @@ internal class LunaClient(private val readKey: () -> String, glossary: () -> Str
         return JSONObject().put("model", LUNA_MODEL).put("instructions", instructions)
             .put("input", input).put("stream", true).put("store", false)
             .put("reasoning", JSONObject().put("effort", "low"))
-            .put("max_output_tokens", 1400).toString().toByteArray()
+            .put("text", JSONObject().put("format", lunaReplyFormat()))
+            .put("max_output_tokens", 1600).toString().toByteArray()
     }
 
     fun answer(
@@ -123,7 +144,7 @@ internal class LunaClient(private val readKey: () -> String, glossary: () -> Str
             // Keep the parent free to disconnect a blocking read on Stop or sheet dismissal.
             launch {
                 try {
-                    stream(connection, body) { send(it) }
+                    stream(connection, body, history.map { it.question } + question) { send(it) }
                 } catch (error: Exception) {
                     // A cancelled socket can report EOF or IOException after disconnect().
                     currentCoroutineContext().ensureActive()
@@ -133,7 +154,9 @@ internal class LunaClient(private val readKey: () -> String, glossary: () -> Str
         } finally { connection.disconnect() }
     }.flowOn(Dispatchers.IO)
 
-    private suspend fun stream(connection: HttpsURLConnection, body: ByteArray, emit: suspend (String) -> Unit) {
+    private suspend fun stream(
+        connection: HttpsURLConnection, body: ByteArray, asked: List<String>, emit: suspend (LunaReply) -> Unit
+    ) {
         connection.requestMethod = "POST"
         connection.doOutput = true
         connection.setFixedLengthStreamingMode(body.size)
@@ -142,29 +165,8 @@ internal class LunaClient(private val readKey: () -> String, glossary: () -> Str
         currentCoroutineContext().ensureActive()
         connection.outputStream.use { it.write(body) }
         checkStatus(connection)
-        val answer = StringBuilder()
         connection.inputStream.bufferedReader().use { reader ->
-            while (true) {
-                currentCoroutineContext().ensureActive()
-                val line = reader.readLine() ?: break
-                if (!line.startsWith("data:")) continue
-                val payload = line.substringAfter(':').trimStart()
-                if (payload == "[DONE]") break
-                val event = JSONObject(payload)
-                when (event.optString("type")) {
-                    "response.output_text.delta", "response.refusal.delta" -> {
-                        answer.append(event.getString("delta"))
-                        emit(answer.toString())
-                    }
-                    "response.completed" -> {
-                        if (answer.isBlank()) throw LunaFailure("GPT-6 Luna returned no text. Try a shorter question.")
-                        return
-                    }
-                    "response.incomplete" -> throw LunaFailure("Reply incomplete. Try a shorter question.")
-                    "error", "response.failed" -> throw LunaFailure("GPT-6 Luna could not finish this reply.")
-                }
-            }
-            throw LunaFailure("Connection closed before the reply was complete.")
+            readLunaStream(reader, asked, emit)
         }
     }
 }

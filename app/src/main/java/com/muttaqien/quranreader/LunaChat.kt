@@ -71,6 +71,8 @@ internal fun LunaChat(access: LunaAccess, surah: Surah, ayah: Ayah, active: Bool
     var settings by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf(TextFieldValue()) }
     var turns by remember { mutableStateOf(emptyList<LunaTurn>()) }
+    // Suggestions belong only to the most recent response in the selected language.
+    var followUps by remember(access.language) { mutableStateOf(emptyList<String>()) }
     var pending by remember { mutableStateOf<LunaTurn?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
@@ -93,11 +95,13 @@ internal fun LunaChat(access: LunaAccess, surah: Surah, ayah: Ayah, active: Bool
         focus.clearFocus()
         error = null
         draft = TextFieldValue()
+        followUps = emptyList()
         pending = LunaTurn(question, "")
         job = scope.launch {
             try {
-                access.client.answer(surah, ayah, access.language, turns, question).collect { text ->
-                    pending = LunaTurn(question, text)
+                access.client.answer(surah, ayah, access.language, turns, question).collect { reply ->
+                    pending = LunaTurn(question, reply.answer)
+                    followUps = reply.followUps
                 }
                 turns = turns + checkNotNull(pending)
             } catch (cancelled: CancellationException) {
@@ -126,6 +130,7 @@ internal fun LunaChat(access: LunaAccess, surah: Surah, ayah: Ayah, active: Bool
             if (turns.isNotEmpty() || error != null) {
                 TextButton(enabled = !busy, onClick = {
                     turns = emptyList()
+                    followUps = emptyList()
                     draft = TextFieldValue()
                     error = null
                 }) { Text("Clear", color = colors.onSurfaceVariant.copy(alpha = if (busy) 0.38f else 1f)) }
@@ -143,24 +148,35 @@ internal fun LunaChat(access: LunaAccess, surah: Surah, ayah: Ayah, active: Bool
             contentPadding = PaddingValues(top = 4.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (turns.isEmpty() && pending == null && error == null) {
-                if (access.enabled && draft.text.isBlank()) {
-                    items(access.language.prompts) { prompt ->
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                                .background(colors.onSurface.copy(alpha = 0.055f))
-                                .clickable(role = Role.Button) {
-                                    draft = TextFieldValue(prompt, selection = TextRange(prompt.length))
-                                }.heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(prompt, Modifier.weight(1f).padding(end = 8.dp),
-                                style = MaterialTheme.typography.bodyMedium)
-                            Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(17.dp).rotate(arrowRotation / 2),
-                                tint = colors.onSurfaceVariant)
-                        }
+            val initial = turns.isEmpty() && pending == null && error == null
+            items(turns) { turn -> LunaExchange(turn) }
+            pending?.let { item { LunaExchange(it) } }
+            error?.let { message ->
+                item { Text(message, color = colors.error, style = MaterialTheme.typography.bodySmall) }
+            }
+            if (access.enabled && !busy && error == null && draft.text.isBlank()) {
+                val prompts = if (initial) access.language.prompts else followUps
+                items(prompts) { prompt ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                            .background(colors.onSurface.copy(alpha = 0.055f))
+                            .clickable(enabled = active, role = Role.Button) {
+                                draft = TextFieldValue(prompt, selection = TextRange(prompt.length))
+                            }.heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            prompt, Modifier.weight(1f).padding(end = 8.dp),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowForward, null,
+                            Modifier.size(17.dp).rotate(arrowRotation / 2), tint = colors.onSurfaceVariant
+                        )
                     }
                 }
+            }
+            if (initial) {
                 item {
                     Text(
                         when {
@@ -171,11 +187,6 @@ internal fun LunaChat(access: LunaAccess, surah: Surah, ayah: Ayah, active: Bool
                         style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
                     )
                 }
-            }
-            items(turns) { turn -> LunaExchange(turn) }
-            pending?.let { item { LunaExchange(it) } }
-            error?.let { message ->
-                item { Text(message, color = colors.error, style = MaterialTheme.typography.bodySmall) }
             }
         }
         if (access.enabled) {
