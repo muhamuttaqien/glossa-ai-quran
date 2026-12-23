@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,11 +20,17 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -43,17 +50,18 @@ internal fun AyahStudyPanel(
     modifier: Modifier,
     translation: @Composable () -> Unit
 ) {
-    val translationPage = @Composable {
+    val translationPage = @Composable { pageModifier: Modifier ->
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            pageModifier.fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 12.dp)
         ) { translation() }
     }
     if (words.isEmpty()) {
-        Column(modifier) { translationPage() }
+        Column(modifier) { translationPage(Modifier) }
         return
     }
 
+    var translationHeightPx by remember { mutableIntStateOf(0) }
     val pager = rememberPagerState(pageCount = { 2 })
     val scope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme
@@ -74,23 +82,29 @@ internal fun AyahStudyPanel(
                 )
             }
         }
-        // Measure both pages together so the sheet stays still during a horizontal swipe.
+        // Keep Translation measured offscreen. Only constrain Morphology, so Translation
+        // can reflow freely when the screen width, text scale or language changes.
         HorizontalPager(
             state = pager,
             beyondViewportPageCount = 1,
             verticalAlignment = Alignment.Top,
             modifier = Modifier.fillMaxWidth().heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.42f)
         ) { page ->
-            if (page == 0) translationPage() else MorphologyList(words)
+            if (page == 0) {
+                translationPage(Modifier.onSizeChanged { translationHeightPx = it.height })
+            } else if (translationHeightPx > 0) {
+                val height = with(LocalDensity.current) { translationHeightPx.toDp() }
+                MorphologyList(words, Modifier.height(height))
+            }
         }
     }
 }
 
 @Composable
-private fun MorphologyList(words: List<MorphologyWord>) {
+private fun MorphologyList(words: List<MorphologyWord>, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
     LazyColumn(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 4.dp)
     ) {
         itemsIndexed(words) { index, word ->
