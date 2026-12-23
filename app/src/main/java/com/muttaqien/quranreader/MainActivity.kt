@@ -39,6 +39,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -47,10 +49,10 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -76,7 +78,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
@@ -109,8 +110,6 @@ import androidx.core.content.edit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import android.graphics.BitmapFactory
-import kotlin.math.cos
-import kotlin.math.sin
 
 private val Brand = Color(0xFFEF4D4D)
 private val Background = Color.Black
@@ -524,7 +523,42 @@ private fun QuranApp(
             val topControls: @Composable () -> Unit = {
                 ReaderChrome {
                     Column {
-                        ReaderHeader(pageSurahName, night, onToggleNight, ::backToIndex)
+                        ReaderHeader(
+                            title = pageSurahName,
+                            night = night,
+                            toggleNight = onToggleNight,
+                            back = ::backToIndex,
+                            reciter = reciter,
+                            onReciterSelect = { next ->
+                                player.stop()
+                                currentVerse = -1
+                                listening = false
+                                activeRange = null
+                                reciter = next
+                                preferences.edit { putString("reciter", next.edition) }
+                            },
+                            language = language,
+                            onLanguageSelect = { next ->
+                                language = next
+                                preferences.edit { putInt("translation_language", next) }
+                            },
+                            rangeAvailable = verses.isNotEmpty(),
+                            rangeActive = activeRange != null,
+                            onSetRange = {
+                                val start = currentVerse.takeIf { it in verses.indices }
+                                    ?: hitMap.firstVerseOn(currentPage)?.takeIf { it.surah == selected!!.number }
+                                        ?.ayah?.minus(1) ?: 0
+                                rangeStartInput = (start + 1).toString()
+                                rangeEndInput = (start + 1).toString()
+                                showRangeSheet = true
+                            },
+                            onEndRange = {
+                                player.stop()
+                                currentVerse = -1
+                                listening = false
+                                activeRange = null
+                            }
+                        )
                         Row(Modifier.fillMaxWidth()) {
                             listOf("Read Arabic", "Translation").forEachIndexed { index, label ->
                                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -551,11 +585,6 @@ private fun QuranApp(
                                 Text(pageSurahName, fontSize = 13.sp)
                                 Text(pageVerses.firstOrNull()?.let { "Juz ${it.juz}" } ?: "", fontSize = 13.sp)
                             }
-                        } else {
-                            TranslationSelector(language) { next ->
-                                language = next
-                                preferences.edit { putInt("translation_language", next) }
-                            }
                         }
                     }
                 }
@@ -568,14 +597,6 @@ private fun QuranApp(
                             Modifier.fillMaxWidth().padding(vertical = 6.dp),
                             textAlign = TextAlign.Center, fontSize = 13.sp
                         )
-                        ReciterSelector(reciter) { next ->
-                            player.stop()
-                            currentVerse = -1
-                            listening = false
-                            activeRange = null
-                            reciter = next
-                            preferences.edit { putString("reciter", next.edition) }
-                        }
                         if (audioError != null) {
                             Row(
                                 Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -611,20 +632,6 @@ private fun QuranApp(
                                 } else if (!player.active || player.error != null) {
                                     playVerses(currentVerse, activeRange)
                                 } else player.toggle()
-                            },
-                            onSetRange = {
-                                val start = currentVerse.takeIf { it in verses.indices }
-                                    ?: hitMap.firstVerseOn(currentPage)?.takeIf { it.surah == selected!!.number }
-                                        ?.ayah?.minus(1) ?: 0
-                                rangeStartInput = (start + 1).toString()
-                                rangeEndInput = (start + 1).toString()
-                                showRangeSheet = true
-                            },
-                            onEndRange = {
-                                player.stop()
-                                currentVerse = -1
-                                listening = false
-                                activeRange = null
                             }
                         )
                     }
@@ -963,40 +970,70 @@ private fun SurahRow(surah: Surah, night: Boolean, open: () -> Unit) {
 }
 
 @Composable
-private fun ReaderHeader(title: String, night: Boolean, toggleNight: () -> Unit, back: () -> Unit) {
+private fun ReaderHeader(
+    title: String, night: Boolean, toggleNight: () -> Unit, back: () -> Unit,
+    reciter: Reciter, onReciterSelect: (Reciter) -> Unit,
+    language: Int, onLanguageSelect: (Int) -> Unit,
+    rangeAvailable: Boolean, rangeActive: Boolean,
+    onSetRange: () -> Unit, onEndRange: () -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    var menuPage by remember { mutableIntStateOf(0) }
+    fun closeMenu() { expanded = false; menuPage = 0 }
     Surface(color = SurfaceBlack) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = back, modifier = Modifier.semantics { contentDescription = "Back to index" }) {
+            IconButton(onClick = back, modifier = Modifier.semantics { contentDescription = "Back to index" }) {
                 Text("‹", color = TextWhite, fontSize = 26.sp)
             }
-            Text(title, Modifier.weight(1f), color = TextWhite, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold)
-            TextButton(
-                onClick = toggleNight,
-                modifier = Modifier.semantics {
-                    contentDescription = if (night) "Switch to light mode" else "Switch to dark mode"
+            Text(title, Modifier.weight(1f), color = TextWhite, textAlign = TextAlign.Center,
+                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Box {
+                IconButton(onClick = { menuPage = 0; expanded = true }) {
+                    Icon(Icons.Outlined.Settings, contentDescription = "Reader settings", tint = TextWhite)
                 }
-            ) {
-                if (night) {
-                    Canvas(Modifier.size(22.dp)) {
-                        val radius = size.minDimension
-                        drawCircle(color = TextWhite, radius = radius * 0.19f)
-                        for (index in 0 until 8) {
-                            val angle = index * Math.PI / 4
-                            val dx = cos(angle).toFloat()
-                            val dy = sin(angle).toFloat()
-                            val start = radius * 0.32f
-                            val end = radius * 0.46f
-                            drawLine(
-                                color = TextWhite,
-                                start = Offset(center.x + dx * start, center.y + dy * start),
-                                end = Offset(center.x + dx * end, center.y + dy * end),
-                                strokeWidth = 1.6f.dp.toPx(),
-                                cap = StrokeCap.Round
-                            )
+                DropdownMenu(expanded = expanded, onDismissRequest = { closeMenu() }) {
+                    when (menuPage) {
+                        1 -> {
+                            DropdownMenuItem(text = { Text("‹ Settings") }, onClick = { menuPage = 0 })
+                            Reciter.choices.forEach { item ->
+                                DropdownMenuItem(
+                                    text = { Text("${if (item == reciter) "✓  " else ""}${item.label}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    onClick = { closeMenu(); onReciterSelect(item) }
+                                )
+                            }
+                        }
+                        2 -> {
+                            DropdownMenuItem(text = { Text("‹ Settings") }, onClick = { menuPage = 0 })
+                            listOf(1 to "English", 0 to "Indonesian", 2 to "English + Indonesian").forEach { (value, label) ->
+                                DropdownMenuItem(text = { Text("${if (value == language) "✓  " else ""}$label") },
+                                    onClick = { closeMenu(); onLanguageSelect(value) })
+                            }
+                        }
+                        else -> {
+                            DropdownMenuItem(text = { Text("Play ayah range") }, enabled = rangeAvailable,
+                                onClick = { closeMenu(); onSetRange() })
+                            if (rangeActive) {
+                                DropdownMenuItem(text = { Text("End range") }, onClick = { closeMenu(); onEndRange() })
+                            }
+                            DropdownMenuItem(text = {
+                                Column {
+                                    Text("Reciter")
+                                    Text(reciter.label, color = Color.Gray, fontSize = 12.sp,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }, onClick = { menuPage = 1 })
+                            val languageName = listOf("Indonesian", "English", "English + Indonesian")[language]
+                            DropdownMenuItem(text = {
+                                Column {
+                                    Text("Translation language")
+                                    Text(languageName, color = Color.Gray, fontSize = 12.sp)
+                                }
+                            }, onClick = { menuPage = 2 })
+                            HorizontalDivider()
+                            DropdownMenuItem(text = { Text(if (night) "Switch to light mode" else "Switch to dark mode") },
+                                onClick = { closeMenu(); toggleNight() })
                         }
                     }
-                } else {
-                    Text("☾", color = TextWhite, fontSize = 22.sp)
                 }
             }
         }
@@ -1213,32 +1250,6 @@ private fun translationCredits(chapter: Chapter, language: Int): String = when (
 }
 
 @Composable
-private fun TranslationSelector(selected: Int, onSelect: (Int) -> Unit) {
-    var expanded by remember { mutableStateOf(value = false) }
-    val choices = listOf(1 to "English", 0 to "Indonesian", 2 to "English + Indonesian")
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text("Language", color = Color.Gray, modifier = Modifier.padding(end = 10.dp))
-        Box(Modifier.weight(1f)) {
-            OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(choices.first { it.first == selected }.second, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(" ▾", color = MaterialTheme.colorScheme.onSurface)
-            }
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                choices.forEach { (value, label) ->
-                    DropdownMenuItem(text = { Text(label) }, onClick = {
-                        expanded = false
-                        onSelect(value)
-                    })
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun TranslationContent(ayah: Ayah, language: Int) {
     Column {
         if (language != 0) {
@@ -1321,31 +1332,10 @@ private fun AyahCard(
 }
 
 @Composable
-private fun ReciterSelector(selected: Reciter, onSelect: (Reciter) -> Unit) {
-    var expanded by remember { mutableStateOf(value = false) }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Reciter", color = Color.Gray, modifier = Modifier.padding(end = 10.dp))
-        Box(Modifier.weight(1f)) {
-            OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(selected.label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(" ▾", color = MaterialTheme.colorScheme.onSurface)
-            }
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                Reciter.choices.forEach { item ->
-                    DropdownMenuItem(text = { Text(item.label) }, onClick = { expanded = false; onSelect(item) })
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun PlayerBar(
     player: VersePlayer, verse: Int, count: Int, range: IntRange?, listening: Boolean, audioLoading: Boolean,
-    onPrevious: () -> Unit, onNext: () -> Unit, onToggle: () -> Unit,
-    onSetRange: () -> Unit, onEndRange: () -> Unit
+    onPrevious: () -> Unit, onNext: () -> Unit, onToggle: () -> Unit
 ) {
-    var optionsExpanded by remember { mutableStateOf(false) }
     Surface(color = SurfaceBlack, shadowElevation = 2.dp) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
             if (verse >= 0) {
@@ -1366,24 +1356,6 @@ private fun PlayerBar(
                 }
                 TextButton(onClick = onNext, modifier = Modifier.semantics { contentDescription = "Next verse" }, enabled = canGoNext) {
                     Text("›", color = if (canGoNext) TextWhite else Color.Gray, fontSize = 26.sp)
-                }
-                Box {
-                    IconButton(onClick = { optionsExpanded = true }, modifier = Modifier.semantics { contentDescription = "Playback options" }) {
-                        Text("⋮", color = TextWhite, fontSize = 22.sp)
-                    }
-                    DropdownMenu(expanded = optionsExpanded, onDismissRequest = { optionsExpanded = false }) {
-                        DropdownMenuItem(
-                            text = { Text("Choose ayah range") },
-                            enabled = count > 0,
-                            onClick = { optionsExpanded = false; onSetRange() }
-                        )
-                        if (range != null) {
-                            DropdownMenuItem(
-                                text = { Text("End range") },
-                                onClick = { optionsExpanded = false; onEndRange() }
-                            )
-                        }
-                    }
                 }
             }
         }
