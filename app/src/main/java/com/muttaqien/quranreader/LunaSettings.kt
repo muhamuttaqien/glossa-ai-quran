@@ -1,22 +1,27 @@
 package com.muttaqien.quranreader
 
 import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,7 +36,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -105,87 +114,123 @@ internal fun LunaSettings(access: LunaAccess, dismiss: () -> Unit) {
             } finally { busy = false }
         }
     }
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
     AlertDialog(
         properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
         onDismissRequest = { if (!busy) dismiss() },
-        title = { Text("Glossa AI") },
+        containerColor = colors.surface,
+        tonalElevation = 0.dp,
+        shape = RoundedCornerShape(22.dp),
+        title = {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .toggleable(enable, enabled = !busy, role = Role.Switch) { enable = it },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                GlossaMark()
+                Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                    Text("Glossa AI", style = type.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("GPT-6 Luna", style = type.bodySmall, color = colors.onSurfaceVariant)
+                }
+                Switch(checked = enable, onCheckedChange = null, enabled = !busy, modifier = Modifier.scale(0.78f))
+            }
+        },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                        .toggleable(enable, enabled = !busy, role = Role.Switch) { enable = it },
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("GPT-6 Luna", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    Switch(checked = enable, onCheckedChange = null, enabled = !busy, modifier = Modifier.scale(0.78f))
-                }
-                Text(
-                    "Use your own OpenAI API key. API usage is billed separately. The key is encrypted on this device.",
-                    style = MaterialTheme.typography.bodySmall
-                )
+                Text("Reply language", style = type.labelLarge, color = colors.onSurface)
+                LanguagePicker(language, enabled = !busy, onSelect = { language = it })
+                Text("Auto follows your question’s language.", Modifier.padding(top = 6.dp),
+                    style = type.bodySmall, color = colors.onSurfaceVariant)
+                Text("OpenAI API key", Modifier.padding(top = 20.dp), style = type.labelLarge, color = colors.onSurface)
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { draft = it; notice = null; removing = false },
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                        .semantics { contentDescription = "OpenAI API key" },
                     enabled = !busy,
                     singleLine = true,
-                    label = { Text(if (access.configured) "Replace API key" else "OpenAI API key") },
-                    placeholder = { Text(if (access.configured) "Key saved on device" else "sk-…") },
+                    textStyle = type.bodyMedium,
+                    shape = RoundedCornerShape(12.dp),
+                    placeholder = {
+                        Text(if (access.configured) "Paste to replace saved key" else "sk-…", style = type.bodyMedium)
+                    },
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     isError = draft.isNotBlank() && !valid
                 )
-                Row {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(enabled = valid && !busy, onClick = {
                         removing = false
                         runAction(testing = true) {
                             access.client.test(token.ifEmpty { null })
                             notice = "Model access verified. No question was sent."
                         }
-                    }) { Text("Test key") }
+                    }) { Text("Test key", color = colors.onSurface.copy(alpha = if (valid && !busy) 1f else 0.38f)) }
                     if (access.configured) {
-                        TextButton(enabled = !busy, onClick = {
-                            if (!removing) {
-                                removing = true
-                                notice = "Remove the saved key from this device?"
-                            } else runAction { access.forget(); dismiss() }
-                        }) { Text(if (removing) "Confirm removal" else "Remove key", color = MaterialTheme.colorScheme.error) }
-                    }
-                }
-                notice?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                Text("Reply language", Modifier.padding(top = 12.dp))
-                TabRow(
-                    selectedTabIndex = language.ordinal,
-                    modifier = Modifier.padding(top = 8.dp).clip(RoundedCornerShape(10.dp)),
-                    containerColor = Color(0xFF202020),
-                    contentColor = MaterialTheme.colorScheme.primary,
-                    divider = {}
-                ) {
-                    LunaLanguage.entries.forEach { option ->
-                        Tab(
-                            selected = language == option,
-                            onClick = { language = option },
-                            enabled = !busy,
-                            selectedContentColor = Color.White,
-                            unselectedContentColor = Color.White,
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Text(option.label,
-                                style = MaterialTheme.typography.labelMedium)
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                            TextButton(enabled = !busy, onClick = {
+                                if (!removing) {
+                                    removing = true
+                                    notice = "Remove the saved key from this device?"
+                                } else runAction { access.forget(); dismiss() }
+                            }) { Text(if (removing) "Confirm removal" else "Remove key", color = colors.error) }
                         }
                     }
                 }
+                notice?.let {
+                    Text(it, Modifier.padding(bottom = 10.dp), style = type.bodySmall,
+                        color = if (removing) colors.error else colors.onSurface)
+                }
                 Text(
-                    "Auto follows your question’s language. OpenAI receives your question, the ayah, relevant notes and up to four previous exchanges.",
-                    Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodySmall
+                    "Your key is encrypted on this device. OpenAI bills API usage separately.",
+                    style = type.bodySmall, color = colors.onSurfaceVariant
+                )
+                Text(
+                    "OpenAI receives your question, the ayah, relevant notes and up to four previous exchanges.",
+                    Modifier.padding(top = 6.dp), style = type.bodySmall, color = colors.onSurfaceVariant
                 )
             }
         },
         confirmButton = {
-            TextButton(enabled = !busy && valid, onClick = {
-                runAction { access.save(token, enable, language); dismiss() }
-            }) { Text(if (busy) "Working…" else "Save") }
+            Button(
+                enabled = !busy && valid,
+                colors = ButtonDefaults.buttonColors(containerColor = colors.onSurface, contentColor = colors.surface),
+                onClick = { runAction { access.save(token, enable, language); dismiss() } }
+            ) { Text(if (busy) "Working…" else "Save") }
         },
-        dismissButton = { TextButton(enabled = !busy, onClick = dismiss) { Text("Cancel") } }
+        dismissButton = {
+            TextButton(enabled = !busy, onClick = dismiss) { Text("Cancel", color = colors.onSurfaceVariant) }
+        }
     )
+}
+
+@Composable
+private fun LanguagePicker(language: LunaLanguage, enabled: Boolean, onSelect: (LunaLanguage) -> Unit) {
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().padding(top = 8.dp)
+            .background(Color(0xFF202020), RoundedCornerShape(12.dp))
+            .padding(4.dp).selectableGroup()
+    ) {
+        // Let the longest label keep its full width on narrow screens and with large system text.
+        val stacked = maxWidth < 214.dp * LocalDensity.current.fontScale
+        val option: @Composable (LunaLanguage, Modifier) -> Unit = { item, modifier ->
+            val selected = item == language
+            Box(
+                modifier.clip(RoundedCornerShape(9.dp))
+                    .background(if (selected) Color(0xFF494949) else Color.Transparent)
+                    .selectable(selected, enabled = enabled, role = Role.RadioButton) { onSelect(item) }
+                    .heightIn(min = 48.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(item.label, color = Color.White, style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+            }
+        }
+        if (stacked) {
+            Column { LunaLanguage.entries.forEach { option(it, Modifier.fillMaxWidth()) } }
+        } else {
+            Row { LunaLanguage.entries.forEach { option(it, Modifier.weight(1f)) } }
+        }
+    }
 }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -18,6 +19,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -34,8 +39,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
@@ -44,6 +52,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
@@ -57,7 +66,7 @@ internal fun LunaChat(access: LunaAccess, surah: Surah, ayah: Ayah, active: Bool
     val focus = LocalFocusManager.current
     val list = rememberLazyListState()
     val colors = MaterialTheme.colorScheme
-    val typography = MaterialTheme.typography
+    val arrowRotation = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 90f else -90f
     val verse = "${surah.number}:${ayah.number}"
     var settings by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf(TextFieldValue()) }
@@ -69,8 +78,8 @@ internal fun LunaChat(access: LunaAccess, surah: Surah, ayah: Ayah, active: Bool
     val canSend = access.enabled && active && !busy && draft.text.isNotBlank()
     if (settings) LunaSettings(access) { settings = false }
     LaunchedEffect(active) { if (!active) focus.clearFocus() }
-    LaunchedEffect(pending?.question) {
-        if (pending != null) list.scrollToItem(turns.size)
+    LaunchedEffect(pending?.question, error) {
+        if (pending != null || error != null) list.scrollToItem(turns.size)
     }
 
     fun send() {
@@ -105,83 +114,114 @@ internal fun LunaChat(access: LunaAccess, surah: Surah, ayah: Ayah, active: Bool
     }
 
     Column(modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             GlossaMark()
-            Text("GPT-6 Luna", Modifier.weight(1f).padding(start = 10.dp), style = typography.titleMedium)
+            Text(
+                "GPT-6 Luna", Modifier.weight(1f).padding(start = 10.dp),
+                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold
+            )
             if (turns.isNotEmpty() || error != null) {
                 TextButton(enabled = !busy, onClick = {
                     turns = emptyList()
                     draft = TextFieldValue()
                     error = null
-                }) { Text("Clear") }
+                }) { Text("Clear", color = colors.onSurfaceVariant.copy(alpha = if (busy) 0.38f else 1f)) }
             }
-            TextButton(enabled = !busy, onClick = { settings = true }) {
-                Text(if (access.configured) "Settings" else "Set up")
+            if (access.configured) {
+                IconButton(enabled = !busy, onClick = { settings = true }) {
+                    Icon(Icons.Filled.Settings, "Glossa AI settings", Modifier.size(21.dp))
+                }
+            } else {
+                TextButton(onClick = { settings = true }) { Text("Set up") }
             }
         }
         LazyColumn(
             state = list, modifier = Modifier.weight(1f).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(top = 4.dp, bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (turns.isEmpty() && pending == null) {
-                item {
-                    Text(
-                        when {
-                            !access.configured -> "Add your OpenAI API key in Set up to ask GPT-6 Luna about this ayah."
-                            !access.enabled -> "GPT-6 Luna is off. Enable it in Settings."
-                            else -> "Ask about this ayah. Closing this panel clears the chat."
-                        },
-                        style = typography.bodySmall, color = colors.onSurfaceVariant
-                    )
-                }
+            if (turns.isEmpty() && pending == null && error == null) {
                 if (access.enabled && draft.text.isBlank()) {
                     items(access.language.prompts) { prompt ->
                         Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                                .background(colors.onSurface.copy(alpha = 0.055f))
                                 .clickable(role = Role.Button) {
                                     draft = TextFieldValue(prompt, selection = TextRange(prompt.length))
-                                }.heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 6.dp),
+                                }.heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(prompt, Modifier.weight(1f).padding(end = 12.dp), style = typography.bodyMedium)
-                            Text("↗", color = colors.onSurfaceVariant, fontSize = 17.sp)
+                            Text(prompt, Modifier.weight(1f).padding(end = 8.dp),
+                                style = MaterialTheme.typography.bodyMedium)
+                            Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(17.dp).rotate(arrowRotation / 2),
+                                tint = colors.onSurfaceVariant)
                         }
                     }
+                }
+                item {
+                    Text(
+                        when {
+                            !access.configured -> "Tap Set up to add your OpenAI API key."
+                            !access.enabled -> "GPT-6 Luna is off. Turn it on in Settings."
+                            else -> "Closing this panel clears the chat."
+                        },
+                        style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
+                    )
                 }
             }
             items(turns) { turn -> LunaExchange(turn) }
             pending?.let { item { LunaExchange(it) } }
-        }
-        error?.let { Text(it, color = colors.error, style = typography.bodySmall) }
-        OutlinedTextField(
-            value = draft,
-            onValueChange = { if (it.text.length <= 3000) { draft = it; error = null } },
-            enabled = access.enabled,
-            readOnly = busy,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
-                .semantics { contentDescription = "Ask GPT-6 Luna about ayah $verse" },
-            placeholder = { Text("Ask GPT-6 Luna about $verse…", style = typography.bodyMedium) },
-            textStyle = typography.bodyMedium,
-            shape = RoundedCornerShape(24.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                unfocusedBorderColor = colors.onSurface.copy(alpha = 0.22f),
-                focusedBorderColor = colors.primary.copy(alpha = 0.75f)
-            ),
-            maxLines = 3,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
-            trailingIcon = {
-                IconButton(
-                    enabled = busy || canSend,
-                    onClick = { if (busy) job?.cancel() else send() },
-                    modifier = Modifier.semantics { contentDescription = if (busy) "Stop reply" else "Send question" }
-                ) {
-                    Text(if (busy) "■" else "↑", fontSize = if (busy) 15.sp else 21.sp,
-                        modifier = Modifier.background(colors.onSurface.copy(alpha = 0.08f), CircleShape)
-                            .padding(horizontal = 9.dp, vertical = 4.dp))
-                }
+            error?.let { message ->
+                item { Text(message, color = colors.error, style = MaterialTheme.typography.bodySmall) }
             }
-        )
+        }
+        if (access.enabled) {
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { if (it.text.length <= 3000) { draft = it; error = null } },
+                readOnly = busy,
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp)
+                    .semantics { contentDescription = "Ask GPT-6 Luna about ayah $verse" },
+                placeholder = { Text("Ask about $verse…", style = MaterialTheme.typography.bodyMedium) },
+                textStyle = MaterialTheme.typography.bodyMedium,
+                shape = RoundedCornerShape(26.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    unfocusedBorderColor = colors.onSurface.copy(alpha = 0.18f),
+                    focusedBorderColor = colors.primary.copy(alpha = 0.75f)
+                ),
+                maxLines = 3,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+                trailingIcon = {
+                    IconButton(
+                        enabled = busy || canSend,
+                        onClick = { if (busy) job?.cancel() else send() },
+                        modifier = Modifier.semantics {
+                            contentDescription = if (busy) "Stop reply" else "Send question"
+                        }
+                    ) {
+                        val enabled = busy || canSend
+                        Box(
+                            Modifier.size(32.dp).background(
+                                if (enabled) colors.primary else colors.onSurface.copy(alpha = 0.08f),
+                                CircleShape
+                            ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (busy) {
+                                Box(Modifier.size(11.dp).background(colors.onPrimary, RoundedCornerShape(2.dp)))
+                            } else {
+                                Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(19.dp).rotate(arrowRotation),
+                                    tint = if (enabled) colors.onPrimary else colors.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            )
+        }
     }
 }
 
@@ -237,12 +277,14 @@ private fun LunaAnswer(answer: String) {
 }
 
 @Composable
-private fun GlossaMark() {
+internal fun GlossaMark() {
     val accent = MaterialTheme.colorScheme.primary
     Box(
-        Modifier.size(36.dp).background(accent.copy(alpha = 0.10f), RoundedCornerShape(10.dp)),
+        Modifier.size(32.dp).clearAndSetSemantics { }
+            .background(accent.copy(alpha = 0.10f), RoundedCornerShape(10.dp)),
         contentAlignment = Alignment.Center
     ) {
-        Text("G.", color = accent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text("G.", color = accent, fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold,
+            maxLines = 1, softWrap = false)
     }
 }
