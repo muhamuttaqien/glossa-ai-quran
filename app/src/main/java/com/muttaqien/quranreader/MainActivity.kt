@@ -111,9 +111,11 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 private val Brand = Color(0xFFEF4D4D)
-private val Background = Color(0xFF080808)
+private val Background = Color.Black
 private val SurfaceBlack = Color(0xFF101010)
 private val CardsBlack = Color(0xFF171717)
+private val RaisedBlack = Color(0xFF202020)
+private val DarkLine = Color(0xFF303030)
 private val TextWhite = Color(0xFFF8F8F8)
 private val Paper = Color(0xFFFFFEFA)
 private val Ink = Color(0xFF222423)
@@ -124,9 +126,27 @@ private val LightLine = Color(0xFFE6E4DC)
 private const val ReaderChromeAnimationDurationMs = 380
 private val ReaderChromeScheme = darkColorScheme(
     primary = Brand, onPrimary = TextWhite,
+    primaryContainer = CardsBlack, onPrimaryContainer = TextWhite,
+    inversePrimary = Brand,
+    secondary = Brand, onSecondary = TextWhite,
+    secondaryContainer = CardsBlack, onSecondaryContainer = TextWhite,
+    tertiary = Brand, onTertiary = TextWhite,
+    tertiaryContainer = CardsBlack, onTertiaryContainer = TextWhite,
     background = Background, onBackground = TextWhite,
     surface = SurfaceBlack, onSurface = TextWhite,
-    surfaceVariant = CardsBlack, secondary = Brand,
+    surfaceVariant = CardsBlack, onSurfaceVariant = Color(0xFFC8C8C8),
+    surfaceTint = Color.Transparent,
+    inverseSurface = TextWhite, inverseOnSurface = Background,
+    outline = Color(0xFF777777), outlineVariant = DarkLine,
+    scrim = Background,
+    surfaceBright = DarkLine, surfaceDim = Background,
+    surfaceContainerLowest = Background,
+    surfaceContainerLow = SurfaceBlack,
+    surfaceContainer = CardsBlack,
+    surfaceContainerHigh = RaisedBlack,
+    surfaceContainerHighest = Color(0xFF282828),
+    error = Brand, onError = TextWhite,
+    errorContainer = CardsBlack, onErrorContainer = TextWhite,
 )
 
 private data class PageTranslation(
@@ -412,15 +432,18 @@ private fun QuranApp(
     }
     BackHandler(selected != null) { backToIndex() }
 
-    val darkNavigationBar = selected != null || night
-    val navigationBarColor = if (darkNavigationBar) Background else MaterialTheme.colorScheme.background
+    val darkSystemBars = selected != null || night
+    val systemBarColor = if (darkSystemBars) Background else MaterialTheme.colorScheme.background
     SideEffect {
-        window.navigationBarColor = navigationBarColor.toArgb()
+        window.navigationBarColor = systemBarColor.toArgb()
+        window.statusBarColor = systemBarColor.toArgb()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
-        WindowCompat.getInsetsController(window, window.decorView)
-            .isAppearanceLightNavigationBars = !darkNavigationBar
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightNavigationBars = !darkSystemBars
+            isAppearanceLightStatusBars = !darkSystemBars
+        }
     }
 
     Scaffold(containerColor = if (selected != null) Background else MaterialTheme.colorScheme.background) { padding ->
@@ -729,7 +752,7 @@ private fun IndexScreen(
                         open(lastSurah, lastRead.ayah.coerceIn(1, lastSurah.ayahCount))
                     },
                     shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, if (night) Color(0xFF303030) else LightLine),
+                    border = BorderStroke(1.dp, if (night) DarkLine else LightLine),
                     colors = CardDefaults.cardColors(containerColor = if (night) CardsBlack else Paper)
                 ) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -791,7 +814,7 @@ private fun IndexScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text("${surah.name} • Verse $ayah", Modifier.weight(1f))
-                            Text("★", color = Gold)
+                            Text("★", color = if (night) TextWhite else Gold)
                         }
                         HorizontalDivider()
                     }
@@ -814,7 +837,7 @@ private fun SurahRow(surah: Surah, night: Boolean, open: () -> Unit) {
         }
         Text(surah.arabicName, Modifier.widthIn(max = 110.dp), color = if (night) TextWhite else ArabicBlack, fontSize = 20.sp, textAlign = TextAlign.Right, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-    HorizontalDivider(Modifier.padding(horizontal = 22.dp), color = if (night) Color(0xFF303030) else LightLine)
+    HorizontalDivider(Modifier.padding(horizontal = 22.dp), color = if (night) DarkLine else LightLine)
 }
 
 @Composable
@@ -1118,7 +1141,7 @@ private fun AyahCard(
     Card(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
         shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, if (night) Color(0xFF303030) else LightLine),
+        border = BorderStroke(1.dp, if (night) DarkLine else LightLine),
         colors = CardDefaults.cardColors(containerColor = if (night) CardsBlack else Paper)
     ) {
         Column(
