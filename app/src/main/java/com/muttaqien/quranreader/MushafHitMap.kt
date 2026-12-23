@@ -7,6 +7,14 @@ import kotlin.math.abs
 
 /** Selection, navigation and highlighting share the generator’s image-pixel coordinates. */
 class MushafHitMap(private val context: Context) {
+    private val layouts by lazy {
+        context.assets.open("mushaf/reading_layout.tsv").bufferedReader().useLines { rows ->
+            rows.mapIndexed { index, row -> lazy { MushafPageLayout.parse(index + 1, row) } }.toList()
+        }
+    }
+
+    internal fun layoutFor(page: Int): MushafPageLayout = layouts[page - 1].value
+
     private val pages: JSONObject by lazy {
         context.assets.open("mushaf/original_png_ayah_bounds.json").bufferedReader().use {
             JSONObject(it.readText())
