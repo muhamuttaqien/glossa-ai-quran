@@ -9,6 +9,11 @@ data class MorphologyWord(
     val terms: List<GrammarTerm> = emptyList()
 ) : Serializable
 
+// Tanzil and QPC Hafs v2.2 encode sukun and the small rounded zero differently.
+// Only adapt the display string. Map sukun first because QPC uses its old slot for the zero.
+internal fun MorphologyWord.forQpcFont(): String =
+    arabic.replace('\u0652', '\u06E1').replace('\u06DF', '\u0652')
+
 data class GrammarTerm(
     val name: String, val arabic: String, val definition: String, val explanation: String,
     val examples: List<String>, val sentence: String, val analysis: String

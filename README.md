@@ -38,7 +38,7 @@ The app encrypts the key with AES-GCM using Android Keystore and saves the ciphe
 
 ## Content and rights
 
-Morphology uses the reviewed Glossa Juz 1 and 2 study notes (259 ayahs, 5,100 words). The two TSV assets include the source notices and are bundled with the app. No Google account or additional network request is needed for analysis once the verse details are available. To update them, export each source document as UTF-8 plain text and run `python3 tools/import_morphology.py juz1.txt juz2.txt`. The importer checks every verse reference, word number and full Arabic word sequence before writing the assets. Al-Baqarah 2:1 has a transliteration only in the notes.
+Morphology uses the reviewed Glossa Juz 1 and 2 study notes (259 ayahs, 5,100 words). For display in the bundled QPC Hafs font, Morphology maps Tanzil’s sukun and small rounded zero to the corresponding QPC marks. The original words remain intact. The two TSV assets include the source notices and are bundled with the app. No Google account or additional network request is needed for analysis once the verse details are available. To update them, export each source document as UTF-8 plain text and run `python3 tools/import_morphology.py juz1.txt juz2.txt`. The importer checks every verse reference, word number and full Arabic word sequence before writing the assets. Al-Baqarah 2:1 has a transliteration only in the notes.
 
 The bundled grammar guide contains 169 entries from the Glossa Arabic Grammar: Concepts and Examples tab. To rebuild the guide from a plain-text export of that tab, run `python3 tools/import_grammar.py concepts.txt`. The study label “Majrur” points to “Majrur / Isim Majrur”. For 2:1 the detail page shows the transliteration without adding grammatical labels.
 
