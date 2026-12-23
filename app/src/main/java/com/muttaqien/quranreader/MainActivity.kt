@@ -852,7 +852,8 @@ private fun QuranApp(
                         fontWeight = FontWeight.Bold
                     )
                     AyahStudyPanel(
-                        ayah.morphology, Modifier.weight(1f, fill = false),
+                        VerseReference(surah.number, ayah.number), ayah.morphology,
+                        Modifier.weight(1f, fill = false),
                         onOpenWord = { selectedWord = it },
                         translationActions = {
                             HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = if (night) DarkLine else LightLine)
