@@ -55,6 +55,9 @@ class MushafHitMap(private val context: Context) {
         if (page !in 1..604 || width <= 0 || height <= 0 ||
             x !in 0f..width.toFloat() || y !in 0f..height.toFloat()
         ) return null
+        if (page <= 2 && width == 884 && height == 1290) {
+            return verseAt(page, openingInverseX(x) / 2f, openingInverseY(y) / 2f, 442, 645)
+        }
         // The opening pages have ornamental frames and a different text canvas.
         if (page <= 2 && (width != 442 || height != 645)) return null
 
@@ -102,7 +105,7 @@ class MushafHitMap(private val context: Context) {
     /** Image-pixel rectangles for a selected ayah; no artwork is modified. */
     fun areasFor(page: Int, reference: VerseReference, width: Int, height: Int): List<RectF> {
         if (page !in 1..604 || width <= 0 || height <= 0 ||
-            (page <= 2 && (width != 442 || height != 645))
+            (page <= 2 && !openingPageSize(width, height))
         ) return emptyList()
         val bounds = pages.optJSONArray(page.toString()) ?: return emptyList()
         val areas = mutableListOf<RectF>()
@@ -113,8 +116,16 @@ class MushafHitMap(private val context: Context) {
             val right = ((box.getInt(4) - 54f) * width / 940f).coerceIn(0f, width.toFloat())
             val top = imageY(page, box.getInt(5).toFloat(), height).coerceIn(0f, height.toFloat())
             val bottom = imageY(page, box.getInt(6).toFloat(), height).coerceIn(0f, height.toFloat())
-            if (right > left && bottom > top) {
-                areas.add(RectF(left, top, right, bottom))
+            val area = if (page <= 2 && width == 884 && height == 1290) {
+                RectF(
+                    openingX(left).coerceIn(0f, width.toFloat()),
+                    openingY(top).coerceIn(0f, height.toFloat()),
+                    openingX(right).coerceIn(0f, width.toFloat()),
+                    openingY(bottom).coerceIn(0f, height.toFloat())
+                )
+            } else RectF(left, top, right, bottom)
+            if (area.right > area.left && area.bottom > area.top) {
+                areas.add(area)
             }
         }
         return areas
@@ -123,4 +134,13 @@ class MushafHitMap(private val context: Context) {
     private fun imageY(page: Int, sourceY: Float, height: Int): Float =
         if (page <= 2) (200f + (sourceY - 125f) * 245f / 589f) * height / 645f
         else (sourceY - 24f) * height / 1590f
+
+    private fun openingPageSize(width: Int, height: Int): Boolean =
+        (width == 442 && height == 645) || (width == 884 && height == 1290)
+
+    // Match the verse-block transform in build_original_png_opening_pilot.py.
+    private fun openingX(x: Float) = 442f + (x - 442f) * 1.6f
+    private fun openingY(y: Float) = 423f + (y - 423f) * 1.6f
+    private fun openingInverseX(x: Float) = 442f + (x - 442f) / 1.6f
+    private fun openingInverseY(y: Float) = 423f + (y - 423f) / 1.6f
 }

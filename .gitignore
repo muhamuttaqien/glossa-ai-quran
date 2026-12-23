@@ -7,3 +7,5 @@ local.properties
 *.iml
 *.apk
 __pycache__/
+# Local checkout of the page generator and its generated images.
+/quran.com-images/
