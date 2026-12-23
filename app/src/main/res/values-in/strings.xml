@@ -48,6 +48,8 @@
     <string name="both_languages">Inggris + Indonesia</string>
     <string name="read_arabic">Baca Arab</string>
     <string name="translation">Terjemahan</string>
+    <string name="show_arabic">Tampilkan teks Arab</string>
+    <string name="hide_arabic">Sembunyikan teks Arab</string>
     <string name="hide_controls">Sembunyikan kontrol</string>
     <string name="show_controls">Tampilkan kontrol</string>
     <string name="next_page">Halaman berikutnya</string>

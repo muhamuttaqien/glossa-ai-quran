@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -31,6 +32,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
@@ -44,14 +46,14 @@ internal enum class ReadingTheme(val key: String, @StringRes val label: Int) {
 
 internal enum class AppLanguage(val tag: String, val label: String) {
     English("en", "English"),
-    Japanese("ja", "日本語"),
+    Arabic("ar", "العربية"),
     Indonesian("id", "Indonesia")
 }
 
 internal class AppPreferences(context: Context) {
     private val prefs = context.getSharedPreferences("reader", Context.MODE_PRIVATE)
     private val storedTheme = prefs.getString("theme", null)
-    private val storedLanguage = prefs.getString("app_language", null)
+    private val storedLanguage = prefs.getString("app_language", null)?.let { if (it == "ja") "ar" else it }
     var theme by mutableStateOf(ReadingTheme.entries.find { it.key == storedTheme }
         ?: if (prefs.getBoolean("night", false)) ReadingTheme.Dark else ReadingTheme.Light)
         private set
@@ -94,7 +96,8 @@ internal fun AppTheme(theme: ReadingTheme, language: AppLanguage, content: @Comp
         }
         UiStrings(context.createConfigurationContext(localized).resources, language)
     }
-    CompositionLocalProvider(LocalUi provides ui) {
+    val direction = if (language == AppLanguage.Arabic) LayoutDirection.Rtl else LayoutDirection.Ltr
+    CompositionLocalProvider(LocalUi provides ui, LocalLayoutDirection provides direction) {
         MaterialTheme(colorScheme = readerPalette(theme), content = content)
     }
 }

@@ -159,7 +159,7 @@ internal fun LunaChat(access: LunaAccess, surah: Surah, ayah: Ayah, active: Bool
                 val prompts = when {
                     !initial -> followUps
                     access.language == LunaLanguage.Auto -> when (ui.language) {
-                        AppLanguage.Japanese -> japanesePrompts
+                        AppLanguage.Arabic -> arabicPrompts
                         AppLanguage.Indonesian -> LunaLanguage.Indonesian.prompts
                         AppLanguage.English -> LunaLanguage.English.prompts
                     }
