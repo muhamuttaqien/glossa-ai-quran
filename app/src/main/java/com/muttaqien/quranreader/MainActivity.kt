@@ -165,6 +165,8 @@ private val ReaderChromeScheme = darkColorScheme(
     errorContainer = CardsBlack, onErrorContainer = TextWhite,
 )
 
+private data class PendingPlayback(val reference: VerseReference, val range: PlaybackRange?)
+
 private data class PageTranslation(
     val reference: VerseReference, val surah: Surah, val ayah: Ayah, val chapter: Chapter
 )
@@ -246,7 +248,7 @@ private fun QuranApp(
     var currentVerse by remember { mutableIntStateOf(-1) }
     var listening by remember { mutableStateOf(false) }
     var activeRange by remember { mutableStateOf<PlaybackRange?>(null) }
-    var showRangeSheet by remember { mutableStateOf(false) }
+    var rangeSurah by remember { mutableStateOf<Surah?>(null) }
     var rangeStartInput by remember { mutableStateOf("") }
     var rangeEndInput by remember { mutableStateOf("") }
     var rangePlays by remember { mutableStateOf<Int?>(1) }
@@ -254,7 +256,7 @@ private fun QuranApp(
     var bookmarkedTarget by remember { mutableStateOf<VerseReference?>(null) }
     var pendingFocusedAyah by remember { mutableStateOf<VerseReference?>(null) }
     var pendingListen by remember { mutableStateOf<VerseReference?>(null) }
-    var pendingPlay by remember { mutableStateOf<VerseReference?>(null) }
+    var pendingPlay by remember { mutableStateOf<PendingPlayback?>(null) }
     var currentPage by rememberSaveable { mutableIntStateOf(1) }
     var pageTranslations by remember { mutableStateOf<List<PageTranslation>>(emptyList()) }
     var pageTranslationError by remember { mutableStateOf<String?>(null) }
@@ -266,7 +268,7 @@ private fun QuranApp(
         currentVerse = -1
         listening = false
         activeRange = null
-        showRangeSheet = false
+        rangeSurah = null
         focusedAyah = null
         bookmarkedTarget = null
         pendingFocusedAyah = null
@@ -462,15 +464,15 @@ private fun QuranApp(
         player.play(url) { listening = false }
     }
 
-    fun playReference(reference: VerseReference) {
+    fun playReference(reference: VerseReference, range: PlaybackRange? = null) {
         if (selected?.number == reference.surah) {
-            playVerses(reference.ayah - 1)
+            playVerses(reference.ayah - 1, range)
         } else {
             val surah = surahs.firstOrNull { it.number == reference.surah } ?: return
             val page = currentPage
             openSurah(surah, reference.ayah)
             if (reference in hitMap.versesOn(page)) currentPage = page
-            pendingPlay = reference
+            pendingPlay = PendingPlayback(reference, range)
         }
     }
 
@@ -486,12 +488,13 @@ private fun QuranApp(
         }
     }
     LaunchedEffect(pendingPlay, selected?.number, chapter, audioUrls) {
-        val reference = pendingPlay ?: return@LaunchedEffect
+        val request = pendingPlay ?: return@LaunchedEffect
+        val reference = request.reference
         if (selected?.number != reference.surah || chapter == null ||
             audioUrls[reference.ayah] == null
         ) return@LaunchedEffect
         pendingPlay = null
-        playVerses(reference.ayah - 1)
+        playVerses(reference.ayah - 1, request.range)
     }
     LaunchedEffect(pendingListen, selected?.number, chapter, audioUrls) {
         val reference = pendingListen ?: return@LaunchedEffect
@@ -507,7 +510,7 @@ private fun QuranApp(
         currentVerse = -1
         listening = false
         activeRange = null
-        showRangeSheet = false
+        rangeSurah = null
         selected = null
         focusedAyah = null
         bookmarkedTarget = null
@@ -546,9 +549,9 @@ private fun QuranApp(
             )
         } else {
             val verses = chapter?.verses.orEmpty()
-            val pageSurahNumber = hitMap.firstVerseOn(currentPage)?.surah
-            val pageSurahName = surahs.firstOrNull { it.number == pageSurahNumber }?.name
-                ?: selected!!.name
+            val firstOnPage = hitMap.firstVerseOn(currentPage)
+            val pageSurah = surahs.firstOrNull { it.number == firstOnPage?.surah }
+            val pageSurahName = pageSurah?.name ?: selected!!.name
             val topControls: @Composable () -> Unit = {
                 ReaderChrome {
                     Column {
@@ -571,17 +574,18 @@ private fun QuranApp(
                                 language = next
                                 preferences.edit { putInt("translation_language", next) }
                             },
-                            rangeAvailable = verses.isNotEmpty(),
+                            rangeAvailable = pageSurah != null,
                             rangeActive = activeRange != null,
                             onSetRange = {
-                                val start = currentVerse.takeIf { it in verses.indices }
-                                    ?: hitMap.firstVerseOn(currentPage)?.takeIf { it.surah == selected!!.number }
-                                        ?.ayah?.minus(1) ?: 0
-                                val range = activeRange
-                                rangeStartInput = ((range?.first ?: start) + 1).toString()
-                                rangeEndInput = ((range?.last ?: start) + 1).toString()
-                                rangePlays = if (range == null) 1 else range.totalPlays
-                                showRangeSheet = true
+                                if (firstOnPage != null && pageSurah != null) {
+                                    // Snapshot the visible page so playback cannot change an open form.
+                                    val first = firstOnPage.ayah.toString()
+                                    rangeStartInput = first
+                                    rangeEndInput = first
+                                    val range = activeRange
+                                    rangePlays = if (range == null) 1 else range.totalPlays
+                                    rangeSurah = pageSurah
+                                }
                             },
                             onEndRange = {
                                 player.stop()
@@ -777,19 +781,21 @@ private fun QuranApp(
         }
     }
 
-    if (showRangeSheet && selected != null && chapter != null) {
-        val count = chapter!!.verses.size
+    val targetSurah = rangeSurah
+    if (targetSurah != null) {
+        val count = targetSurah.ayahCount
+        val canStart = targetSurah.number != selected?.number || (chapter != null && audioUrls.isNotEmpty())
         val from = rangeStartInput.toIntOrNull()
         val to = rangeEndInput.toIntOrNull()
         val validRange = from != null && to != null && from in 1..count && to in from..count
         ModalBottomSheet(
-            onDismissRequest = { showRangeSheet = false },
+            onDismissRequest = { rangeSurah = null },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 12.dp)) {
                 Text("Play a range", fontWeight = FontWeight.Bold)
-                Text("${selected!!.name} • Choose ayahs from 1 to $count", color = Color.Gray, fontSize = 13.sp)
+                Text("${targetSurah.name} • Choose ayahs from 1 to $count", color = Color.Gray, fontSize = 13.sp)
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
@@ -817,9 +823,9 @@ private fun QuranApp(
                 Spacer(Modifier.height(8.dp))
                 Button(onClick = {
                     val range = PlaybackRange(from!! - 1, to!! - 1, rangePlays)
-                    showRangeSheet = false
-                    playVerses(range.first, range)
-                }, enabled = validRange && audioUrls.isNotEmpty()) {
+                    rangeSurah = null
+                    playReference(VerseReference(targetSurah.number, range.first + 1), range)
+                }, enabled = validRange && canStart) {
                     Text("Play range")
                 }
                 Spacer(Modifier.height(24.dp))
