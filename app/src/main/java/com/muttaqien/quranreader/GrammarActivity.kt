@@ -7,7 +7,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.material3.MaterialTheme
 import androidx.core.content.IntentCompat
 
 // A separate window keeps the ayah sheet intact and gives the cards the actual activity bounds.
@@ -23,8 +22,9 @@ class GrammarActivity : ComponentActivity() {
         val night = intent.getBooleanExtra(NIGHT, false)
         val bars = if (night) SystemBarStyle.dark(0) else SystemBarStyle.light(0, 0)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+        val settings = AppPreferences(applicationContext)
         setContent {
-            MaterialTheme(colorScheme = readerPalette(night)) {
+            AppTheme(night, settings.indonesian) {
                 GrammarPage(title, word, night, onBack = { finish() })
             }
         }

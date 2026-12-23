@@ -61,6 +61,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun LunaChat(access: LunaAccess, surah: Surah, ayah: Ayah, active: Boolean, modifier: Modifier) {
+    val ui = LocalUi.current
     // State is scoped to this ayah sheet, never to the activity's saved state or disk.
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
@@ -74,7 +75,7 @@ internal fun LunaChat(access: LunaAccess, surah: Surah, ayah: Ayah, active: Bool
     // Suggestions belong only to the most recent response in the selected language.
     var followUps by remember(access.language) { mutableStateOf(emptyList<String>()) }
     var pending by remember { mutableStateOf<LunaTurn?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<UiMessage?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
     val busy = job != null
     val canSend = access.enabled && active && !busy && draft.text.isNotBlank()
@@ -89,7 +90,7 @@ internal fun LunaChat(access: LunaAccess, surah: Surah, ayah: Ayah, active: Bool
         val question = draft.text.trim()
         if (looksLikeApiKey(question)) {
             draft = TextFieldValue()
-            error = "Enter API keys only in Settings."
+            error = UiMessage(R.string.enter_key_settings)
             return
         }
         focus.clearFocus()
@@ -133,14 +134,14 @@ internal fun LunaChat(access: LunaAccess, surah: Surah, ayah: Ayah, active: Bool
                     followUps = emptyList()
                     draft = TextFieldValue()
                     error = null
-                }) { Text("Clear", color = colors.onSurfaceVariant.copy(alpha = if (busy) 0.38f else 1f)) }
+                }) { Text(ui(R.string.clear_chat), color = colors.onSurfaceVariant.copy(alpha = if (busy) 0.38f else 1f)) }
             }
             if (access.configured) {
                 IconButton(enabled = !busy, onClick = { settings = true }) {
-                    Icon(Icons.Filled.Settings, "Glossa AI settings", Modifier.size(21.dp))
+                    Icon(Icons.Filled.Settings, ui(R.string.ai_settings), Modifier.size(21.dp))
                 }
             } else {
-                TextButton(onClick = { settings = true }) { Text("Set up") }
+                TextButton(onClick = { settings = true }) { Text(ui(R.string.ai_setup_action)) }
             }
         }
         LazyColumn(
@@ -152,10 +153,14 @@ internal fun LunaChat(access: LunaAccess, surah: Surah, ayah: Ayah, active: Bool
             items(turns) { turn -> LunaExchange(turn) }
             pending?.let { item { LunaExchange(it) } }
             error?.let { message ->
-                item { Text(message, color = colors.error, style = MaterialTheme.typography.bodySmall) }
+                item { Text(ui(message), color = colors.error, style = MaterialTheme.typography.bodySmall) }
             }
             if (access.enabled && !busy && error == null && draft.text.isBlank()) {
-                val prompts = if (initial) access.language.prompts else followUps
+                val prompts = when {
+                    !initial -> followUps
+                    access.language == LunaLanguage.Auto && ui.indonesian -> LunaLanguage.Indonesian.prompts
+                    else -> access.language.prompts
+                }
                 items(prompts) { prompt ->
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
@@ -180,9 +185,9 @@ internal fun LunaChat(access: LunaAccess, surah: Surah, ayah: Ayah, active: Bool
                 item {
                     Text(
                         when {
-                            !access.configured -> "Tap Set up to add your OpenAI API key."
-                            !access.enabled -> "GPT-6 Luna is off. Turn it on in Settings."
-                            else -> "Closing this panel clears the chat."
+                            !access.configured -> ui(R.string.setup_prompt)
+                            !access.enabled -> ui(R.string.disabled_prompt)
+                            else -> ui(R.string.temporary_chat)
                         },
                         style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
                     )
@@ -195,8 +200,8 @@ internal fun LunaChat(access: LunaAccess, surah: Surah, ayah: Ayah, active: Bool
                 onValueChange = { if (it.text.length <= 3000) { draft = it; error = null } },
                 readOnly = busy,
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp)
-                    .semantics { contentDescription = "Ask GPT-6 Luna about ayah $verse" },
-                placeholder = { Text("Ask about $verse…", style = MaterialTheme.typography.bodyMedium) },
+                    .semantics { contentDescription = ui(R.string.ask_luna, verse) },
+                placeholder = { Text(ui(R.string.ask_placeholder, verse), style = MaterialTheme.typography.bodyMedium) },
                 textStyle = MaterialTheme.typography.bodyMedium,
                 shape = RoundedCornerShape(26.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -211,7 +216,7 @@ internal fun LunaChat(access: LunaAccess, surah: Surah, ayah: Ayah, active: Bool
                         enabled = busy || canSend,
                         onClick = { if (busy) job?.cancel() else send() },
                         modifier = Modifier.semantics {
-                            contentDescription = if (busy) "Stop reply" else "Send question"
+                            contentDescription = if (busy) ui(R.string.stop_reply) else ui(R.string.send_question)
                         }
                     ) {
                         val enabled = busy || canSend
@@ -238,6 +243,7 @@ internal fun LunaChat(access: LunaAccess, surah: Surah, ayah: Ayah, active: Bool
 
 @Composable
 private fun LunaExchange(turn: LunaTurn) {
+    val ui = LocalUi.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             turn.question,
@@ -247,7 +253,7 @@ private fun LunaExchange(turn: LunaTurn) {
             style = MaterialTheme.typography.bodyMedium
         )
         if (turn.answer.isBlank()) {
-            Text("Processing…", style = MaterialTheme.typography.bodyMedium,
+            Text(ui(R.string.processing), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             LunaAnswer(turn.answer)

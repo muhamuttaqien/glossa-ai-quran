@@ -3,10 +3,10 @@ package com.muttaqien.quranreader
 private const val wordingEn = "Explain the Arabic wording."
 private const val wordingId = "Jelaskan susunan bahasa Arabnya."
 
-internal enum class LunaLanguage(val label: String, val replyRule: String) {
-    Auto("Auto", "Reply only in the language of the latest user question. Choose one language if mixed."),
-    English("English", "Reply exclusively in English, even if the user writes in another language."),
-    Indonesian("Indonesian", "Reply exclusively in Indonesian (Bahasa Indonesia), even if asked in English.");
+internal enum class LunaLanguage(val replyRule: String) {
+    Auto("Reply only in the language of the latest user question. Choose one language if mixed."),
+    English("Reply exclusively in English, even if the user writes in another language."),
+    Indonesian("Reply exclusively in Indonesian (Bahasa Indonesia), even if asked in English.");
 
     val prompts: List<String>
         get() = if (this == Indonesian) listOf("Apa pesan utama ayat ini?", wordingId)

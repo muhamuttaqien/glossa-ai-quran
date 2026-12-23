@@ -12,9 +12,9 @@ internal data class PlaybackRange(
         require(pass >= 1 && (totalPlays == null || pass <= totalPlays))
     }
 
-    val progress: String get() = when (totalPlays) {
+    fun progress(repeatLabel: String): String = when (totalPlays) {
         1 -> ""
-        null -> " • Repeat ∞"
+        null -> " • $repeatLabel"
         else -> " • $pass/$totalPlays"
     }
 }

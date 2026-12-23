@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 internal fun GrammarPage(
     title: String, word: MorphologyWord, night: Boolean, onBack: () -> Unit
 ) {
+    val ui = LocalUi.current
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             Row(
@@ -46,7 +47,7 @@ internal fun GrammarPage(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onBack, modifier = Modifier.semantics {
-                    contentDescription = "Back to Morphology"
+                    contentDescription = ui(R.string.back_to_morphology)
                 }) { Text("‹", fontSize = 30.sp) }
                 Text(
                     title, Modifier.weight(1f).semantics { heading() },
@@ -62,7 +63,7 @@ internal fun GrammarPage(
                 if (word.terms.isEmpty()) {
                     ReaderCard(night) {
                         Text(
-                            word.grammar ?: "Transliteration: ${word.gloss}",
+                            word.grammar ?: ui(R.string.transliteration, word.gloss),
                             Modifier.padding(20.dp), lineHeight = 24.sp
                         )
                     }
@@ -75,6 +76,7 @@ internal fun GrammarPage(
 
 @Composable
 private fun TermCard(term: GrammarTerm, night: Boolean) {
+    val ui = LocalUi.current
     var expanded by rememberSaveable { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     ReaderCard(night) {
@@ -87,11 +89,11 @@ private fun TermCard(term: GrammarTerm, night: Boolean) {
                 color = colors.onSurfaceVariant, lineHeight = 22.sp)
             Row(
                 Modifier.fillMaxWidth().semantics {
-                    stateDescription = if (expanded) "Expanded" else "Collapsed"
+                    stateDescription = if (expanded) ui(R.string.expanded) else ui(R.string.collapsed)
                 }.clickable(role = Role.Button) { expanded = !expanded }.heightIn(min = 52.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Examples", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                Text(ui(R.string.examples), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
                 Text(if (expanded) "−" else "+", color = colors.onSurfaceVariant, fontSize = 20.sp)
             }
             AnimatedVisibility(visible = expanded) {
@@ -104,7 +106,7 @@ private fun TermCard(term: GrammarTerm, night: Boolean) {
                         }
                     }
                     HorizontalDivider(color = colors.onSurface.copy(alpha = 0.12f))
-                    Text("Example in a sentence", style = MaterialTheme.typography.labelLarge)
+                    Text(ui(R.string.sentence_example), style = MaterialTheme.typography.labelLarge)
                     ArabicLine(term.sentence.substringBefore(" — "))
                     Text(term.sentence.substringAfter(" — "), lineHeight = 24.sp)
                     Text(term.analysis, style = MaterialTheme.typography.bodyMedium,
