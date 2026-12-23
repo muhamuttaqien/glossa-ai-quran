@@ -600,7 +600,7 @@ private fun QuranApp(
     }
 
     Scaffold(
-        modifier = if (showSettings) Modifier.clearAndSetSemantics { } else Modifier,
+        modifier = if (showSettings || focusedAyah != null) Modifier.clearAndSetSemantics { } else Modifier,
         containerColor = if (selected != null) Background else MaterialTheme.colorScheme.background
     ) { padding ->
         val readerSurah = selected
