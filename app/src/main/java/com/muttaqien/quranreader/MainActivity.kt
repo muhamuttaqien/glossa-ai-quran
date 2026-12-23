@@ -38,6 +38,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -97,6 +98,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
@@ -227,10 +229,15 @@ private fun QuranApp(
     var audioError by remember { mutableStateOf<String?>(null) }
     var audioRetry by remember { mutableIntStateOf(0) }
     var currentVerse by remember { mutableIntStateOf(-1) }
+    var activeRange by remember { mutableStateOf<IntRange?>(null) }
+    var showRangeSheet by remember { mutableStateOf(false) }
+    var rangeStartInput by remember { mutableStateOf("") }
+    var rangeEndInput by remember { mutableStateOf("") }
     var focusedAyah by remember { mutableStateOf<Ayah?>(null) }
     var bookmarkedTarget by remember { mutableStateOf<VerseReference?>(null) }
     var pendingFocusedAyah by remember { mutableStateOf<VerseReference?>(null) }
-    var pendingListen by remember { mutableStateOf<Pair<VerseReference, Boolean>?>(null) }
+    var pendingListen by remember { mutableStateOf<VerseReference?>(null) }
+    var pendingPlay by remember { mutableStateOf<VerseReference?>(null) }
     var currentPage by rememberSaveable { mutableIntStateOf(1) }
     var pageVerses by remember { mutableStateOf<List<PageVerse>>(emptyList()) }
     var pageTranslations by remember { mutableStateOf<List<PageTranslation>>(emptyList()) }
@@ -241,10 +248,13 @@ private fun QuranApp(
     fun openSurah(surah: Surah, ayah: Int = 1) {
         player.stop()
         currentVerse = -1
+        activeRange = null
+        showRangeSheet = false
         focusedAyah = null
         bookmarkedTarget = null
         pendingFocusedAyah = null
         pendingListen = null
+        pendingPlay = null
         chapter = null
         audioUrls = emptyMap()
         hitMap.pageFor(VerseReference(surah.number, ayah))?.let { currentPage = it }
@@ -380,14 +390,14 @@ private fun QuranApp(
         catch (_: Exception) { /* The bundled image and tap map remain usable. */ }
     }
 
-    fun startVerse(index: Int, singleAyah: Boolean = false) {
-        val verses = chapter?.verses ?: return
-        val surah = selected ?: return
-        if (index !in verses.indices) return
+    fun prepareVerse(index: Int): String? {
+        val verses = chapter?.verses ?: return null
+        val surah = selected ?: return null
+        if (index !in verses.indices) return null
         val url = audioUrls[verses[index].number]
         if (url == null) {
             audioError = "Audio for verse ${verses[index].number} is unavailable."
-            return
+            return null
         }
         currentVerse = index
         val reference = VerseReference(surah.number, verses[index].number)
@@ -395,40 +405,80 @@ private fun QuranApp(
             currentPage = hitMap.pageFor(reference) ?: verses[index].page
         }
         markRead(surah.number, verses[index].number)
+        return url
+    }
+
+    fun playVerses(index: Int, range: IntRange? = null) {
+        val verses = chapter?.verses ?: return
+        if (index !in verses.indices || (range != null && index !in range)) return
+        val url = prepareVerse(index) ?: return
+        activeRange = range
         player.play(url) {
-            if (!singleAyah && index < verses.lastIndex) startVerse(index + 1)
-            else player.stop()
+            if (index < (range?.last ?: verses.lastIndex)) playVerses(index + 1, range)
+            else {
+                activeRange = null
+                player.stop()
+            }
         }
     }
 
-    fun playReference(reference: VerseReference, singleAyah: Boolean = false) {
+    fun listenVerse(index: Int) {
+        val url = prepareVerse(index) ?: return
+        activeRange = null
+        player.play(url) { player.stop() }
+    }
+
+    fun playReference(reference: VerseReference) {
         if (selected?.number == reference.surah) {
-            startVerse(reference.ayah - 1, singleAyah)
+            playVerses(reference.ayah - 1)
         } else {
             val surah = surahs.firstOrNull { it.number == reference.surah } ?: return
             val page = currentPage
             openSurah(surah, reference.ayah)
             if (reference in hitMap.versesOn(page)) currentPage = page
-            pendingListen = reference to singleAyah
+            pendingPlay = reference
         }
     }
+
+    fun listenReference(reference: VerseReference) {
+        if (selected?.number == reference.surah) {
+            listenVerse(reference.ayah - 1)
+        } else {
+            val surah = surahs.firstOrNull { it.number == reference.surah } ?: return
+            val page = currentPage
+            openSurah(surah, reference.ayah)
+            if (reference in hitMap.versesOn(page)) currentPage = page
+            pendingListen = reference
+        }
+    }
+    LaunchedEffect(pendingPlay, selected?.number, chapter, audioUrls) {
+        val reference = pendingPlay ?: return@LaunchedEffect
+        if (selected?.number != reference.surah || chapter == null ||
+            audioUrls[reference.ayah] == null
+        ) return@LaunchedEffect
+        pendingPlay = null
+        playVerses(reference.ayah - 1)
+    }
     LaunchedEffect(pendingListen, selected?.number, chapter, audioUrls) {
-        val (reference, singleAyah) = pendingListen ?: return@LaunchedEffect
+        val reference = pendingListen ?: return@LaunchedEffect
         if (selected?.number != reference.surah || chapter == null ||
             audioUrls[reference.ayah] == null
         ) return@LaunchedEffect
         pendingListen = null
-        startVerse(reference.ayah - 1, singleAyah)
+        listenVerse(reference.ayah - 1)
     }
 
     fun backToIndex() {
         player.stop()
         currentVerse = -1
+        activeRange = null
+        showRangeSheet = false
         selected = null
         focusedAyah = null
         bookmarkedTarget = null
         pendingFocusedAyah = null
         pendingListen = null
+        pendingPlay = null
     }
     BackHandler(selected != null) { backToIndex() }
 
@@ -513,8 +563,27 @@ private fun QuranApp(
                         ReciterSelector(reciter) { next ->
                             player.stop()
                             currentVerse = -1
+                            activeRange = null
                             reciter = next
                             preferences.edit { putString("reciter", next.edition) }
+                        }
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End) {
+                            TextButton(onClick = {
+                                if (activeRange != null) {
+                                    player.stop()
+                                    currentVerse = -1
+                                    activeRange = null
+                                } else {
+                                    val start = currentVerse.takeIf { it in verses.indices }
+                                        ?: hitMap.firstVerseOn(currentPage)?.takeIf { it.surah == selected!!.number }
+                                            ?.ayah?.minus(1) ?: 0
+                                    rangeStartInput = (start + 1).toString()
+                                    rangeEndInput = (start + 1).toString()
+                                    showRangeSheet = true
+                                }
+                            }, enabled = verses.isNotEmpty()) {
+                                Text(if (activeRange == null) "Play range" else "End range")
+                            }
                         }
                         if (audioError != null) {
                             Row(
@@ -535,19 +604,19 @@ private fun QuranApp(
                             }
                         }
                         PlayerBar(
-                            player, currentVerse, verses.size,
+                            player, currentVerse, verses.size, activeRange,
                             verses.isEmpty() || (audioUrls.isEmpty() && audioError == null),
-                            onPrevious = { startVerse((currentVerse - 1).coerceAtLeast(0)) },
-                            onNext = { startVerse((currentVerse + 1).coerceAtMost(verses.lastIndex)) },
+                            onPrevious = { playVerses((currentVerse - 1).coerceAtLeast(activeRange?.first ?: 0), activeRange) },
+                            onNext = { playVerses((currentVerse + 1).coerceAtMost(activeRange?.last ?: verses.lastIndex), activeRange) },
                             onToggle = {
                                 val playingOnPage = verses.getOrNull(currentVerse)?.let {
                                     VerseReference(selected!!.number, it.number) in hitMap.versesOn(currentPage)
                                 } == true
-                                if (currentVerse < 0 || player.error != null || !playingOnPage) {
+                                if (currentVerse < 0 || !playingOnPage) {
                                     (if (mode == 0) hitMap.firstVerseOn(currentPage)
                                     else pageTranslations.firstOrNull()?.reference)?.let { playReference(it) }
-                                } else if (!player.active) {
-                                    startVerse(currentVerse)
+                                } else if (!player.active || player.error != null) {
+                                    playVerses(currentVerse, activeRange)
                                 } else player.toggle()
                             }
                         )
@@ -618,7 +687,7 @@ private fun QuranApp(
                                     isBookmarked = "${item.surah.number}:${item.ayah.number}" in bookmarks,
                                     audioReady = if (item.surah.number == selected!!.number)
                                         audioUrls.containsKey(item.ayah.number) else true,
-                                    play = { playReference(item.reference, singleAyah = true) },
+                                    play = { listenReference(item.reference) },
                                     bookmark = { toggleBookmark(item.surah.number, item.ayah.number) },
                                     share = { shareAyah(item.surah, item.ayah, item.chapter) },
                                 ) {
@@ -658,6 +727,50 @@ private fun QuranApp(
         }
     }
 
+    if (showRangeSheet && selected != null && chapter != null) {
+        val count = chapter!!.verses.size
+        val from = rangeStartInput.toIntOrNull()
+        val to = rangeEndInput.toIntOrNull()
+        val validRange = from != null && to != null && from in 1..count && to in from..count
+        ModalBottomSheet(onDismissRequest = { showRangeSheet = false }) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)) {
+                Text("Play a range", fontWeight = FontWeight.Bold)
+                Text("${selected!!.name} • Choose ayahs from 1 to $count", color = Color.Gray, fontSize = 13.sp)
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = rangeStartInput,
+                        onValueChange = { rangeStartInput = it.filter { digit -> digit in '0'..'9' }.take(3) },
+                        label = { Text("From ayah") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = rangeEndInput,
+                        onValueChange = { rangeEndInput = it.filter { digit -> digit in '0'..'9' }.take(3) },
+                        label = { Text("To ayah") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                if (!validRange) {
+                    Text("Choose a start and end between 1 and $count, in order.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                }
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = {
+                    val range = (from!! - 1)..(to!! - 1)
+                    showRangeSheet = false
+                    playVerses(range.first, range)
+                }, enabled = validRange && audioUrls.isNotEmpty()) {
+                    Text("Play range")
+                }
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+
     val ayah = focusedAyah
     if (ayah != null && selected != null) {
         ModalBottomSheet(
@@ -683,7 +796,7 @@ private fun QuranApp(
                             enabled = audioReady
                         ) {
                             focusedAyah = null
-                            startVerse(ayah.number - 1, singleAyah = true)
+                            listenVerse(ayah.number - 1)
                         }.padding(vertical = 12.dp),
                         color = if (audioReady) MaterialTheme.colorScheme.primary else Color.Gray,
                         textDecoration = TextDecoration.None
@@ -1221,27 +1334,29 @@ private fun ReciterSelector(selected: Reciter, onSelect: (Reciter) -> Unit) {
 
 @Composable
 private fun PlayerBar(
-    player: VersePlayer, verse: Int, count: Int, audioLoading: Boolean,
+    player: VersePlayer, verse: Int, count: Int, range: IntRange?, audioLoading: Boolean,
     onPrevious: () -> Unit, onNext: () -> Unit, onToggle: () -> Unit
 ) {
     Surface(color = SurfaceBlack, shadowElevation = 2.dp) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
             if (verse >= 0) {
                 Text(
-                    "Verse ${verse + 1} of $count${if (player.loading) " • Loading…" else ""}",
+                    "Verse ${verse + 1} of $count${range?.let { " • Range ${it.first + 1}–${it.last + 1}" } ?: ""}${if (player.loading) " • Loading…" else ""}",
                     Modifier.fillMaxWidth(), color = Color.Gray, fontSize = 12.sp, textAlign = TextAlign.Center
                 )
             }
             if (player.error != null) Text(player.error!!, color = Color(0xFFFFA598), fontSize = 12.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onPrevious, modifier = Modifier.semantics { contentDescription = "Previous verse" }, enabled = verse > 0 && !audioLoading) {
-                    Text("‹", color = if (verse > 0 && !audioLoading) TextWhite else Color.Gray, fontSize = 26.sp)
+                val canGoPrevious = verse > (range?.first ?: 0) && !audioLoading
+                val canGoNext = verse in 0 until (range?.last ?: count - 1) && !audioLoading
+                TextButton(onClick = onPrevious, modifier = Modifier.semantics { contentDescription = "Previous verse" }, enabled = canGoPrevious) {
+                    Text("‹", color = if (canGoPrevious) TextWhite else Color.Gray, fontSize = 26.sp)
                 }
                 Button(onClick = onToggle, enabled = !audioLoading && !player.loading) {
                     Text(if (player.playing) "Pause" else "Play")
                 }
-                TextButton(onClick = onNext, modifier = Modifier.semantics { contentDescription = "Next verse" }, enabled = verse in 0 until count - 1 && !audioLoading) {
-                    Text("›", color = if (verse in 0 until count - 1 && !audioLoading) TextWhite else Color.Gray, fontSize = 26.sp)
+                TextButton(onClick = onNext, modifier = Modifier.semantics { contentDescription = "Next verse" }, enabled = canGoNext) {
+                    Text("›", color = if (canGoNext) TextWhite else Color.Gray, fontSize = 26.sp)
                 }
             }
         }
