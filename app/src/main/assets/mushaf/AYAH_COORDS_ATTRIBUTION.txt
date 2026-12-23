@@ -16,8 +16,7 @@ The boxes for verses 69:1–8 on page 566 were realigned to the bundled image
 because that page places the basmala above the first verse line.
 The Qur'an page images and Arabic text were not changed.
 
-The interaction maps those coordinates to the bundled compact PNG images.
-Long presses close to a verse boundary do nothing because the source
-coordinate images and these compact PNGs are not pixel-identical.
-The white selection overlay draws rounded areas around the mapped ayah
-segments, tightened to their printed ink. It does not alter page artwork.
+The build script checks the verse identities on each page against this
+reference. The reader uses original_png_ayah_bounds.json for navigation,
+selection and highlights on all 604 pages. Its coordinates come from the
+Quran.com generator's glyph positions and the final ornament placement.

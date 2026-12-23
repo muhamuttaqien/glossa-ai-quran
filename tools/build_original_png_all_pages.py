@@ -1,32 +1,36 @@
-"""Rebuild all 604 app pages from the 1300-pixel Quran.com PNG generator.
+"""Build Glossa pages from the original 1300 px Docker PNGs and glyph export.
 
-Usage:
-    python3 tools/build_original_png_all_pages.py SOURCE_DIR BOUNDS_TSV TARGET_DIR
-
-BOUNDS_TSV comes from export_original_png_bounds.sql after the generator has
-rendered all pages. Keep its source PNGs unchanged. The 114 printed surah names
-and 6,236 printed ayah numerals are reused, never retyped or regenerated.
+python3 tools/build_original_png_all_pages.py SOURCE_DIR BOUNDS_TSV TARGET_DIR
+Use export_original_png_bounds.sql after generating pages 1..604. Source
+artwork is read-only. The app uses one pixel coordinate system on every page.
 """
-
 import json
 import sys
 from collections import defaultdict
+from concurrent.futures import ProcessPoolExecutor
+from functools import lru_cache
+from math import ceil, floor
 from pathlib import Path
 
 import cv2
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
-from build_original_png_opening_pilot import (
-    TITLE_SCALE, crisp_banner, crisp_circle, render as render_opening,
-)
+from build_highres_mushaf import MOTIF, RED
 
-
-SOURCE_SIZE = (1300, 2103)
-TARGET_SIZE = (884, 1430)
-SCALE_X = TARGET_SIZE[0] / SOURCE_SIZE[0]
-SCALE_Y = TARGET_SIZE[1] / SOURCE_SIZE[1]
 ROOT = Path(__file__).resolve().parent.parent
+SIZE = (1300, 2103)
+FRAME_WIDTH, FRAME_HEIGHT = 1236, 124
+RADIUS = 40
+# The two opening pages use a smaller typeface (70 vs 94 px markers).
+# Center their seven-line block on the same canvas, using one isotropic scale.
+OPENING_SCALE = 4 / 3
+OPENING_TOP = 175
+OPENING_BOTTOM = 1000
+OPENING_WIDTH = round(SIZE[0] * OPENING_SCALE)
+OPENING_HEIGHT = round((OPENING_BOTTOM - OPENING_TOP) * OPENING_SCALE)
+OPENING_X = (SIZE[0] - OPENING_WIDTH) // 2
+OPENING_Y = 613
 
 
 def read_bounds(path):
@@ -53,150 +57,210 @@ def read_bounds(path):
     return pages
 
 
-def marker_centers(alpha, ends, page):
-    centers = {}
-    for row in ends:
-        line, surah, ayah, position, x1, x2, y1, y2, kind = row
-        left, top = max(0, x1 - 10), max(0, y1 - 10)
-        right, bottom = min(1300, x2 + 10), min(2103, y2 + 10)
-        circles = cv2.HoughCircles(
-            255 - alpha[top:bottom, left:right], cv2.HOUGH_GRADIENT,
-            dp=1, minDist=30, param1=100, param2=27,
-            minRadius=24, maxRadius=48,
-        )
-        if circles is None:
-            raise ValueError(f"Page {page}, {surah}:{ayah}: source ring not found")
-        middle = ((x1 + x2) / 2, (y1 + y2) / 2)
-        cx, cy, _ = min(circles[0], key=lambda item:
-                        (item[0] + left - middle[0]) ** 2 +
-                        (item[1] + top - middle[1]) ** 2)
-        cx, cy = round(float(cx + left)), round(float(cy + top))
-        if not (x1 - 5 <= cx <= x2 + 5 and y1 - 8 <= cy <= y2 + 8):
-            raise ValueError(f"Page {page}, {surah}:{ayah}: ring outside its glyph box")
-        centers[(line, surah, ayah)] = (cx, cy)
-    if len(centers) != len(ends):
-        raise ValueError(f"Page {page}: duplicate verse markers")
-    return centers
+def body_point(page, x, y):
+    if page > 2:
+        return x, y
+    return (OPENING_X + x * OPENING_WIDTH / SIZE[0],
+            OPENING_Y + (y - OPENING_TOP) * OPENING_HEIGHT / (OPENING_BOTTOM - OPENING_TOP))
 
 
-def printed_titles(pixels, labels, stats, page):
-    frames = [(index, int(y), int(h))
-              for index, (x, y, w, h, area) in enumerate(stats)
-              if index and (w, h, area) == (1162, 141, 52048) and x == 67]
-    # Remove only the source frame component when extracting printed titles.
-    title_pixels = pixels.copy()
-    for index, _, _ in frames:
-        frame_mask = cv2.dilate((labels == index).astype(np.uint8),
-                                np.ones((3, 3), np.uint8)).astype(bool)
-        title_pixels[frame_mask] = 0
-    title_pixels[:, :, 3] = np.minimum(
-        title_pixels[:, :, 3], 255 - title_pixels[:, :, 0]
-    )
-    title_pixels[:, :, :3] = 0
-    title_image = Image.fromarray(title_pixels, "RGBA")
+@lru_cache
+def ring_templates(source):
+    # A few ornaments touch a neighbouring word. Isolate just the ornament
+    # using clean examples of the same printed size from this edition.
+    masks = []
+    for page, x, y, w, h in [
+        (3, 317, 298, 101, 93), (578, 525, 310, 98, 90), (566, 1008, 1391, 101, 93)
+    ]:
+        ink = np.asarray(Image.open(source / f"{page}.png")) > 0
+        _, labels, stats, _ = cv2.connectedComponentsWithStats(ink.astype("uint8"))
+        index, = np.where(np.all(stats[:, :4] == [x, y, w, h], axis=1))[0]
+        masks.append((labels[y:y+h, x:x+w] == index).astype("uint8"))
+    return masks
+
+
+def remove_ring(source, ink, labels, stats, row):
+    _, surah, ayah, _, x1, x2, y1, y2, _ = row
+    for index in np.unique(labels[y1:y2, x1:x2]):
+        x, y, w, h, count = map(int, stats[index])
+        if (74 <= w <= 105 and 70 <= h <= 93 and 900 <= count <= 1610
+                and x1 - 4 <= x <= x2 - w + 14 and y1 - 4 <= y <= y2 - h + 4):
+            mask = labels[y:y+h, x:x+w] == index
+            break
+    else:
+        # Match in a small window around the exported end glyph. Do not
+        # clear its bounding box, which also contains the printed number.
+        left, top = x1 - 15, y1 - 10
+        patch = (ink[top:y2+10, left:x2+15] > 0).astype("uint8")
+        matches = []
+        for sample in ring_templates(source):
+            scores = cv2.matchTemplate(patch, sample, cv2.TM_CCORR)
+            _, overlap, _, pos = cv2.minMaxLoc(scores)
+            matches.append((overlap / sample.sum(), pos, sample))
+        score, (dx, dy), sample = max(matches, key=lambda item: item[0])
+        if score < .93:
+            raise ValueError(f"Uncertain ornament at {surah}:{ayah}: {score:.3f}")
+        x, y = left + dx, top + dy
+        h, w = sample.shape
+        # Include subpixel variations of the outline only on its own
+        # connected component, leaving nearby letters and digits intact.
+        segment = labels[y:y+h, x:x+w]
+        index = np.bincount(segment[sample > 0]).argmax()
+        mask = (segment == index) & (cv2.dilate(sample, np.ones((3, 3), "uint8")) > 0)
+    crop = ink[y:y+h, x:x+w]
+    crop[mask] = 0
+    if not crop[h//4:3*h//4, w//4:3*w//4].any():
+        raise ValueError(f"Missing numeral at {surah}:{ayah}")
+    return x + w//2, y + h//2
+
+
+@lru_cache
+def banner():
+    frame = Image.new("L", (FRAME_WIDTH, FRAME_HEIGHT))
+    ImageDraw.Draw(frame).rectangle((0, 0, FRAME_WIDTH - 1, FRAME_HEIGHT - 1),
+                                    outline=255, width=4)
+    for start, end in [(0, 82), (272, 357)]:
+        width = round((end - start) * FRAME_HEIGHT / MOTIF.height)
+        alpha = MOTIF.getchannel("A").crop((start, 0, end, MOTIF.height))
+        mask = alpha.resize((width * 4, FRAME_HEIGHT * 4), Image.Resampling.LANCZOS)
+        mask = mask.point(lambda v: 255 if v >= 128 else 0)
+        mask = mask.resize((width, FRAME_HEIGHT), Image.Resampling.LANCZOS)
+        frame.paste(255, (0 if not start else FRAME_WIDTH - width, 0), mask)
+    return frame
+
+
+@lru_cache
+def circle():
+    size = 2 * RADIUS + 1
+    image = Image.new("L", (size * 4, size * 4))
+    ImageDraw.Draw(image).ellipse((0, 0, size * 4 - 1, size * 4 - 1), outline=255, width=16)
+    return image.resize((size, size), Image.Resampling.LANCZOS)
+
+
+def extract_titles(ink, labels, stats):
     titles = []
-    for _, y, height in frames:
-        middle = title_image.crop((450, y, 850, y + height))
-        box = middle.getbbox()
-        if box is None or box[0] < 8 or box[2] > 392 or box[1] < 3 or box[3] > 137:
-            raise ValueError(f"Page {page}: source surah title is missing or clipped: {box}")
-        titles.append((y, height, middle.crop(box)))
-        # Every title occupies its own printed line; clear the black frame and
-        # its detached flourishes without touching adjacent verse lines.
-        pixels[max(0, y - 2):min(2103, y + height + 2)] = 0
+    for index, (x, y, w, h, area) in enumerate(stats):
+        if (x, w, h, area) != (67, 1162, 141, 52048):
+            continue
+        y, h = int(y), int(h)
+        strip = ink[y:y+h, 450:850].copy()
+        strip[labels[y:y+h, 450:850] == index] = 0
+        title = Image.fromarray(strip)
+        rect = title.getbbox()
+        if not rect or rect[0] < 8 or rect[2] > 392 or rect[1] < 3 or rect[3] > 137:
+            raise ValueError(f"Clipped title at {y}: {rect}")
+        title = title.crop(rect)
+        # Preserve aspect ratio. Reserve at least ten pixels above and below.
+        scale = min(1.35, (FRAME_HEIGHT - 20) / title.height, 520 / title.width)
+        titles.append((y + h//2, title.resize(
+            (round(title.width * scale), round(title.height * scale)), Image.Resampling.LANCZOS
+        )))
+        ink[y:y+h] = 0
     return titles
 
 
-def erase_source_ring(pixels, center):
-    cx, cy = center
-    left, right = max(0, cx - 52), min(1300, cx + 53)
-    top, bottom = max(0, cy - 55), min(2103, cy + 56)
-    yy, xx = np.ogrid[top:bottom, left:right]
-    dx, dy = xx - cx, yy - cy
-    numeral = dx * dx + dy * dy <= 18 ** 2
-    pixels[top:bottom, left:right][~numeral] = 0
-
-
-def page_bounds(rows, centers):
+def page_bounds(page, rows, centers):
     groups = defaultdict(list)
-    for line, surah, ayah, position, x1, x2, y1, y2, kind in rows:
+    for line, surah, ayah, _, x1, x2, y1, y2, kind in rows:
+        key = line, surah, ayah
         if kind == "end":
-            cx, cy = centers[(line, surah, ayah)]
-            x1, x2, y1, y2 = cx - 41, cx + 41, cy - 44, cy + 44
-        if x2 > x1 and y2 > y1:
-            groups[(line, surah, ayah)].append((x1, x2, y1, y2))
+            cx, cy = centers[key]
+            groups[key].append((cx - RADIUS, cx + RADIUS + 1, cy - RADIUS, cy + RADIUS + 1))
+        else:
+            left, top = body_point(page, min(x1, x2), min(y1, y2))
+            right, bottom = body_point(page, max(x1, x2), max(y1, y2))
+            groups[key].append((floor(left), ceil(right), floor(top), ceil(bottom)))
     result = []
-    for (line, surah, ayah), boxes in groups.items():
-        left = max(0, int(min(b[0] for b in boxes) * SCALE_X))
-        right = min(TARGET_SIZE[0], int(np.ceil(max(b[1] for b in boxes) * SCALE_X)))
-        top = max(0, int(min(b[2] for b in boxes) * SCALE_Y))
-        bottom = min(TARGET_SIZE[1], int(np.ceil(max(b[3] for b in boxes) * SCALE_Y)))
-        if right <= left or bottom <= top:
-            raise ValueError(f"Empty ayah area: {line}, {surah}:{ayah}")
-        result.append([line, surah, ayah, left, right, top, bottom])
+    for key, boxes in groups.items():
+        left, right, top, bottom = (fn(values) for fn, values in
+                                    zip((min, max, min, max), zip(*boxes)))
+        if not (0 <= left < right <= SIZE[0] and 0 <= top < bottom <= SIZE[1]):
+            raise ValueError(f"Invalid area on page {page}: {key}")
+        result.append([*key, left, right, top, bottom])
     result.sort(key=lambda box: (box[0], -box[4]))
+    # Navigation consumes the same right-to-left order as hit testing.
+    ordered = [box[1:3] for box in result]
+    if ordered != sorted(ordered):
+        raise ValueError(f"Unexpected verse order on page {page}")
+    for key, boxes in groups.items():
+        for left, right, top, bottom in boxes:
+            x, y = (left + right) / 2, (top + bottom) / 2
+            hits = {(s, a) for _, s, a, x1, x2, y1, y2 in result
+                    if x1 <= x < x2 and y1 <= y < y2}
+            if hits != {key[1:]}:
+                raise ValueError(f"Ambiguous glyph on page {page}: {key}")
     return result
 
 
-def render_regular(source, page, rows):
-    image = Image.open(source / f"{page}.png").convert("RGBA")
-    if image.size != SOURCE_SIZE:
-        raise ValueError(f"Page {page}: unexpected generator size {image.size}")
-    pixels = np.asarray(image).copy()
-    alpha = pixels[:, :, 3].copy()
-    _, labels, stats, _ = cv2.connectedComponentsWithStats(
-        (alpha > 16).astype(np.uint8), 8
-    )
-    titles = printed_titles(pixels, labels, stats, page)
-    ends = [row for row in rows if row[-1] == "end"]
-    centers = marker_centers(alpha, ends, page)
-    for center in centers.values():
-        erase_source_ring(pixels, center)
-    pixels[:, :, 3] = np.minimum(pixels[:, :, 3], 255 - pixels[:, :, 0])
-    pixels[:, :, :3] = 0
-    output = Image.fromarray(pixels, "RGBA").resize(
-        TARGET_SIZE, Image.Resampling.LANCZOS
-    )
-    for y, height, title in titles:
-        top = round(y * SCALE_Y)
-        bottom = round((y + height) * SCALE_Y) - 1
-        title = title.resize(
-            (round(title.width * SCALE_X * TITLE_SCALE),
-             round(title.height * SCALE_Y * TITLE_SCALE)),
-            Image.Resampling.LANCZOS,
-        )
-        if title.width > 400 or title.height > bottom - top - 18:
-            raise ValueError(f"Page {page}: enlarged surah title would touch frame")
-        output.alpha_composite(title, ((output.width - title.width) // 2,
-                                       (top + bottom - title.height) // 2))
-        crisp_banner(output, top, bottom)
+def render(source, page, rows, target):
+    cv2.setNumThreads(1)
+    with Image.open(source / f"{page}.png") as image:
+        if image.size != SIZE or image.mode != "P" or image.info.get("transparency") != 0:
+            raise ValueError(f"Unexpected Docker PNG on page {page}")
+        ink = 255 - np.asarray(image.convert("L"))
+    _, labels, stats, _ = cv2.connectedComponentsWithStats((ink > 0).astype("uint8"))
+    titles = extract_titles(ink, labels, stats)
+    centers = {}
+    for row in rows:
+        if row[-1] == "end":
+            x, y = remove_ring(source, ink, labels, stats, row)
+            centers[row[:3]] = tuple(round(v) for v in body_point(page, x, y))
+    body = Image.fromarray(ink)
+    if page <= 2:
+        left, top, right, bottom = body.getbbox()
+        if (top < OPENING_TOP or bottom > OPENING_BOTTOM or
+                body_point(page, left, top)[0] < 0 or body_point(page, right, bottom)[0] > SIZE[0]):
+            raise ValueError(f"Opening crop would clip page {page}")
+        block = body.crop((0, OPENING_TOP, SIZE[0], OPENING_BOTTOM)).resize(
+            (OPENING_WIDTH, OPENING_HEIGHT), Image.Resampling.LANCZOS)
+        body = Image.new("L", SIZE)
+        body.paste(block, (OPENING_X, OPENING_Y))
+    ornaments = Image.new("L", SIZE)
+    for cy, title in titles:
+        if page <= 2:
+            cy = 450
+        top = cy - FRAME_HEIGHT//2
+        if body.crop((0, top, SIZE[0], top + FRAME_HEIGHT)).getbbox():
+            raise ValueError(f"Frame overlaps text on page {page}")
+        body.paste(title, ((SIZE[0] - title.width)//2, cy - title.height//2))
+        ornaments.paste(banner(), ((SIZE[0] - FRAME_WIDTH)//2, top))
     for cx, cy in centers.values():
-        crisp_circle(output, round(cx * SCALE_X), round(cy * SCALE_Y))
-    return output, page_bounds(rows, centers), len(titles), len(ends)
+        ornaments.paste(circle(), (cx - RADIUS, cy - RADIUS))
+
+    # Two alpha ramps retain the original grayscale ink levels and Glossa red.
+    # Only the antialiasing of newly resized artwork needs intermediate levels.
+    pixels = np.asarray(body) >> 1
+    red = np.asarray(ornaments) >> 1
+    # Where a trace of printed ink reaches a ring, the ink wins.
+    np.copyto(pixels, red + 128, where=(red > 0) & (pixels == 0))
+    output = Image.fromarray(pixels)
+    output.putpalette([0, 0, 0] * 128 + list(RED[:3]) * 128)
+    alpha = bytes([*range(0, 254, 2), 255] * 2)
+    output.save(target / f"{page}.png", transparency=alpha, optimize=True)
+    return page_bounds(page, rows, centers), len(titles), len(centers)
 
 
 def main(source, bounds_file, target):
+    if source.resolve() == target.resolve():
+        raise ValueError("Keep the Docker output intact")
     target.mkdir(parents=True, exist_ok=True)
     bounds = read_bounds(bounds_file)
-    for page in (1, 2):
-        render_opening(source, page).save(target / f"{page}.png", optimize=True)
     mapping = {}
-    titles = 2
-    markers = 12
-    for page in range(3, 605):
-        image, areas, count_titles, count_markers = render_regular(source, page, bounds[page])
-        image.save(target / f"{page}.png", optimize=True)
-        mapping[str(page)] = areas
-        titles += count_titles
-        markers += count_markers
-        if page % 25 == 0 or page == 604:
-            print(f"Rendered {page}/604 pages", flush=True)
+    titles = markers = 0
+    with ProcessPoolExecutor(max_workers=4) as pool:
+        jobs = {p: pool.submit(render, source, p, bounds[p], target) for p in range(1, 605)}
+        for page, job in jobs.items():
+            areas, count_titles, count_markers = job.result()
+            mapping[str(page)] = areas
+            titles += count_titles
+            markers += count_markers
+            if page % 50 == 0:
+                print(f"Rendered {page}/604", flush=True)
     if titles != 114 or markers != 6236:
-        raise ValueError(f"Expected 114 titles and 6,236 circles; got {titles}, {markers}")
+        raise ValueError(f"Expected 114 titles and 6236 markers, got {titles} and {markers}")
     (target / "original_png_ayah_bounds.json").write_text(
-        json.dumps(mapping, ensure_ascii=False, separators=(",", ":")) + "\n"
-    )
-    print("PASS: 604 pages, 114 printed titles, 6,236 printed numerals and red circles")
+        json.dumps(mapping, separators=(",", ":")) + "\n")
+    print(f"PASS: 604 pages, {titles} titles, {markers} markers")
 
 
 if __name__ == "__main__":
