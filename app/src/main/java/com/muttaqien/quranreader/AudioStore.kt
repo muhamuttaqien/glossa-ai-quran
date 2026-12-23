@@ -5,7 +5,15 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+
+internal data class AudioTask(
+    val reciter: Reciter, val surah: Surah, val deleting: Boolean, val total: Int,
+    val done: Int = 0, val saved: Map<Int, Int> = emptyMap()
+) {
+    val bulk get() = total > surah.ayahCount
+}
 
 /** Keys come exclusively from Reciter.urls. Each recording has a separate directory. */
 internal class AudioStore(
@@ -35,6 +43,45 @@ internal class AudioStore(
             }
         }
         return counts
+    }
+
+    // One writer per queue. Start from the actual files, including non-contiguous
+    // downloads from earlier sessions, so resuming never resets overall progress.
+    suspend fun transfer(
+        reciter: Reciter, surahs: List<Surah>, deleting: Boolean,
+        prepareChapter: suspend (Int) -> Unit, report: suspend (AudioTask) -> Unit
+    ) {
+        require(surahs.isNotEmpty() && (!deleting || surahs.size == 1))
+        val total = surahs.sumOf { it.ayahCount }
+        var saved = counts(reciter, surahs)
+        var done = if (deleting) 0 else saved.values.sum()
+        for (surah in surahs) {
+            currentCoroutineContext().ensureActive()
+            var count = saved[surah.number] ?: 0
+            if (!deleting && count == surah.ayahCount) continue
+            report(AudioTask(reciter, surah, deleting, total, done, saved))
+            if (!deleting) prepareChapter(surah.number)
+            for (url in reciter.urls(surah).values) {
+                currentCoroutineContext().ensureActive()
+                if (deleting) {
+                    if (local(url) != null) count--
+                    remove(url)
+                } else {
+                    if (local(url) != null) continue
+                    try {
+                        download(url)
+                    } catch (failure: IOException) {
+                        if (surahs.size == 1) throw failure
+                        delay(1500)
+                        download(url)
+                    }
+                    count++
+                }
+                done++
+                saved = saved + (surah.number to count)
+                report(AudioTask(reciter, surah, deleting, total, done, saved))
+            }
+        }
     }
 
     suspend fun download(url: String) {

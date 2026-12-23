@@ -10,11 +10,8 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-internal data class AudioTask(val reciter: Reciter, val surah: Surah, val deleting: Boolean, val done: Int = 0)
 
 // Activity-scoped so navigating back to the reader or rotating the phone keeps the job.
 internal class AudioDownloads(app: Application) : AndroidViewModel(app) {
@@ -30,25 +27,29 @@ internal class AudioDownloads(app: Application) : AndroidViewModel(app) {
     fun cancel() { if (task?.deleting == false) job?.cancel() }
 
     fun run(reciter: Reciter, surah: Surah, repository: QuranRepository, deleting: Boolean = false) {
+        start(reciter, listOf(surah), repository, deleting)
+    }
+
+    fun downloadAll(reciter: Reciter, surahs: List<Surah>, repository: QuranRepository) {
+        if (surahs.size != 114 || surahs.sumOf { it.ayahCount } != 6236) return
+        start(reciter, surahs.toList(), repository, deleting = false)
+    }
+
+    private fun start(reciter: Reciter, surahs: List<Surah>, repository: QuranRepository, deleting: Boolean) {
         if (task != null) return
-        val request = AudioTask(reciter, surah, deleting)
         failure = null
-        task = request
+        task = AudioTask(reciter, surahs.first(), deleting, surahs.sumOf { it.ayahCount })
         job = viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    // Play also needs the chapter and index when the phone is offline.
-                    if (!deleting) repository.prepareOfflineChapter(surah.number)
-                    for ((ayah, url) in reciter.urls(surah)) {
-                        ensureActive()
-                        if (deleting) store.remove(url) else store.download(url)
-                        withContext(Dispatchers.Main.immediate) { task = request.copy(done = ayah) }
+                    store.transfer(reciter, surahs, deleting, repository::prepareOfflineChapter) { progress ->
+                        withContext(Dispatchers.Main.immediate) { task = progress }
                     }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                failure = request
+                failure = task
             } finally {
                 revision++
                 task = null

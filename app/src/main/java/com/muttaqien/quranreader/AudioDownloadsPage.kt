@@ -31,6 +31,7 @@ internal fun AudioDownloadsPage(
     val task = downloads.task
     var menu by remember { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
+    var confirmAll by remember(reciter) { mutableStateOf(false) }
     var removing by remember(reciter) { mutableStateOf<Surah?>(null) }
     val counts by key(reciter, surahs) {
         produceState<Map<Int, Int>?>(null, downloads.revision) {
@@ -38,6 +39,20 @@ internal fun AudioDownloadsPage(
         }
     }
     fun title(s: Surah) = if (ui.language == AppLanguage.Arabic) s.arabicName else s.name
+    if (confirmAll) {
+        AlertDialog(
+            onDismissRequest = { confirmAll = false },
+            title = { Text(ui(R.string.download_all)) },
+            text = { Text(ui(R.string.download_all_hint, reciter.label)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmAll = false
+                    downloads.downloadAll(reciter, surahs, repository)
+                }) { Text(ui(R.string.download)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmAll = false }) { Text(ui(R.string.cancel)) } }
+        )
+    }
     removing?.let { surah ->
         AlertDialog(
             onDismissRequest = { removing = null },
@@ -87,11 +102,15 @@ internal fun AudioDownloadsPage(
                 Row(inset, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(task.reciter.label, style = type.labelMedium, color = colors.onSurfaceVariant)
-                        Text("${title(task.surah)}  ·  ${task.done} / ${task.surah.ayahCount}", style = type.titleSmall)
+                        val label = if (task.bulk) "${task.surah.number}/114  ·  ${title(task.surah)}"
+                            else title(task.surah)
+                        Text(label, style = type.titleSmall)
+                        Text(ui(R.string.verse_progress, task.done, task.total),
+                            style = type.bodySmall, color = colors.onSurfaceVariant)
                     }
                     if (!task.deleting) TextButton(onClick = downloads::cancel) { Text(ui(R.string.cancel)) }
                 }
-                LinearProgressIndicator(progress = { task.done.toFloat() / task.surah.ayahCount },
+                LinearProgressIndicator(progress = { task.done.toFloat() / task.total },
                     modifier = inset.padding(vertical = 8.dp))
             }
             LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -101,6 +120,21 @@ internal fun AudioDownloadsPage(
                     downloads.failure?.takeIf { it.reciter == reciter }?.let {
                         Text(ui(if (it.deleting) R.string.remove_failed else R.string.download_failed, title(it.surah)),
                             inset.padding(vertical = 6.dp), style = type.bodySmall, color = colors.error)
+                    }
+                    if (task == null && surahs.size == 114 && listError == null) {
+                        counts?.let { files ->
+                            val complete = surahs.all { files[it.number] == it.ayahCount }
+                            FilledTonalButton(
+                                onClick = { focus.clearFocus(); confirmAll = true },
+                                enabled = !complete, modifier = inset.padding(vertical = 4.dp)
+                            ) {
+                                Text(ui(when {
+                                    complete -> R.string.all_audio_saved
+                                    files.isNotEmpty() -> R.string.resume_all
+                                    else -> R.string.download_all
+                                }))
+                            }
+                        }
                     }
                     OutlinedTextField(query, { query = it }, singleLine = true, modifier = inset.padding(vertical = 8.dp),
                         shape = MaterialTheme.shapes.medium, placeholder = { Text(ui(R.string.search_surahs)) })
@@ -121,7 +155,8 @@ internal fun AudioDownloadsPage(
                     }
                     matches.isEmpty() -> item { Text(ui(R.string.no_surahs), inset.padding(vertical = 12.dp)) }
                     else -> items(matches, key = { it.number }) { surah ->
-                        val count = saved[surah.number] ?: 0
+                        val count = task?.takeIf { it.reciter == reciter }?.saved?.get(surah.number)
+                            ?: saved[surah.number] ?: 0
                         val complete = count == surah.ayahCount
                         Row(inset.heightIn(min = 68.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f).padding(vertical = 8.dp)) {

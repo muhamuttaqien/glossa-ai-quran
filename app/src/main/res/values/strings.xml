@@ -154,4 +154,8 @@
     <string name="remove_recording">Delete the downloaded audio for %1$s by %2$s from this device?</string>
     <string name="download_failed">Could not finish downloading %1$s. Check your connection and available space, then try again.</string>
     <string name="remove_failed">Could not delete all recordings for %1$s. Please try again.</string>
+    <string name="download_all">Download all 114 surahs</string>
+    <string name="resume_all">Resume all 114 surahs</string>
+    <string name="all_audio_saved">All 114 surahs available offline</string>
+    <string name="download_all_hint">Download all 114 surahs by %1$s? Saved ayahs will be skipped. This can use a lot of data and storage. Wi-Fi is recommended.</string>
 </resources>
