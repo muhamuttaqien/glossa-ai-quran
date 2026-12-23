@@ -16,7 +16,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.EaseInOut
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -78,6 +80,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -103,6 +106,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -124,11 +128,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -261,7 +267,7 @@ private fun QuranApp(
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var mode by remember { mutableIntStateOf(preferences.getInt("mode", 0).coerceIn(0, 1)) } // 0: Arabic page, 1: translation
     var chromeVisible by rememberSaveable { mutableStateOf(false) }
-    var language by remember { mutableIntStateOf(preferences.getInt("translation_language", 1).coerceIn(0, 2)) }
+    val language = settings.translation
     var surahs by remember { mutableStateOf<List<Surah>>(emptyList()) }
     var listError by remember { mutableStateOf<UiMessage?>(null) }
     var listRetry by remember { mutableIntStateOf(0) }
@@ -363,9 +369,9 @@ private fun QuranApp(
 
     fun shareAyah(surah: Surah, ayah: Ayah, sourceChapter: Chapter) {
         val translations = when (language) {
-            1 -> "${ayah.translationEn}\n${sourceChapter.translatorEn}"
-            2 -> "${ayah.translationEn}\n${sourceChapter.translatorEn}\n\n${ayah.translationId}\n${sourceChapter.translatorId}"
-            else -> "${ayah.translationId}\n${sourceChapter.translatorId}"
+            TranslationLanguage.English -> "${ayah.translationEn}\n${sourceChapter.translatorEn}"
+            TranslationLanguage.Both -> "${ayah.translationEn}\n${sourceChapter.translatorEn}\n\n${ayah.translationId}\n${sourceChapter.translatorId}"
+            TranslationLanguage.Indonesian -> "${ayah.translationId}\n${sourceChapter.translatorId}"
         }
         val text = "${surah.name} ${surah.number}:${ayah.number}\n${ayah.arabic}\n\n$translations"
         val intent = Intent(Intent.ACTION_SEND).apply {
@@ -646,10 +652,7 @@ private fun QuranApp(
                                 preferences.edit { putString("reciter", next.key) }
                             },
                             language = language,
-                            onLanguageSelect = { next ->
-                                language = next
-                                preferences.edit { putInt("translation_language", next) }
-                            },
+                            onLanguageSelect = settings::chooseTranslation,
                             rangeAvailable = pageSurah != null,
                             rangeActive = activeRange != null,
                             onSetRange = {
@@ -954,9 +957,9 @@ private fun QuranApp(
                                 )
                             }
                         }
-                    ) {
-                        ArabicDisclosure(showArabic) { showArabic = !showArabic }
-                        TranslationContent(ayah, language, night, showArabic)
+                    ) { maxHeight ->
+                        ArabicDisclosure(ayah, night, maxHeight, showArabic) { showArabic = !showArabic }
+                        TranslationContent(ayah, language)
                         Text(
                             ui(R.string.translation_credit, chapter?.let { translationCredits(it, language) }.orEmpty()),
                             Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1259,13 +1262,12 @@ private fun SurahRow(surah: Surah, night: Boolean, open: () -> Unit) {
 private fun ReaderHeader(
     title: String, back: () -> Unit, openSettings: () -> Unit,
     reciter: Reciter, onReciterSelect: (Reciter) -> Unit,
-    language: Int, onLanguageSelect: (Int) -> Unit,
+    language: TranslationLanguage, onLanguageSelect: (TranslationLanguage) -> Unit,
     rangeAvailable: Boolean, rangeActive: Boolean,
     onSetRange: () -> Unit, onEndRange: () -> Unit
 ) {
     val ui = LocalUi.current
     var expanded by remember { mutableStateOf(false) }
-    val languages = listOf(ui(R.string.indonesian), ui(R.string.english), ui(R.string.both_languages))
     var menuPage by remember { mutableIntStateOf(0) }
     fun closeMenu() { expanded = false; menuPage = 0 }
     Surface(color = SurfaceBlack) {
@@ -1294,8 +1296,8 @@ private fun ReaderHeader(
                         }
                         2 -> {
                             DropdownMenuItem(text = { Text(ui(R.string.back_to_menu)) }, onClick = { menuPage = 0 })
-                            listOf(1, 0, 2).forEach { value ->
-                                val label = languages[value]
+                            TranslationLanguage.entries.forEach { value ->
+                                val label = ui(value.label)
                                 DropdownMenuItem(text = { Text("${if (value == language) "✓  " else ""}$label") },
                                     onClick = { closeMenu(); onLanguageSelect(value) })
                             }
@@ -1312,7 +1314,7 @@ private fun ReaderHeader(
                                     Text(reciter.label, color = Color.Gray, fontSize = 12.sp)
                                 }
                             }, onClick = { menuPage = 1 })
-                            val languageName = languages[language]
+                            val languageName = ui(language.label)
                             DropdownMenuItem(text = {
                                 Column {
                                     Text(ui(R.string.translation_language))
@@ -1465,15 +1467,21 @@ private fun MushafPage(
     }
 }
 
-private fun translationCredits(chapter: Chapter, language: Int): String = when (language) {
-    1 -> chapter.translatorEn
-    2 -> "${chapter.translatorEn} • ${chapter.translatorId}"
-    else -> chapter.translatorId
+private fun translationCredits(chapter: Chapter, language: TranslationLanguage): String = when (language) {
+    TranslationLanguage.English -> chapter.translatorEn
+    TranslationLanguage.Both -> "${chapter.translatorEn} • ${chapter.translatorId}"
+    TranslationLanguage.Indonesian -> chapter.translatorId
 }
 
 @Composable
-private fun ArabicDisclosure(expanded: Boolean, toggle: () -> Unit) {
+private fun ArabicDisclosure(ayah: Ayah, night: Boolean, maxHeight: Dp, expanded: Boolean, toggle: () -> Unit) {
     val ui = LocalUi.current
+    val progress = animateFloatAsState(
+        targetValue = if (expanded) 1f else 0f,
+        animationSpec = tween(if (expanded) 320 else 280, easing = EaseInOut),
+        label = "Arabic disclosure"
+    )
+    val visible by remember(progress) { derivedStateOf { progress.value > 0f } }
     Row(
         Modifier.fillMaxWidth().semantics {
             stateDescription = ui(if (expanded) R.string.expanded else R.string.collapsed)
@@ -1483,38 +1491,51 @@ private fun ArabicDisclosure(expanded: Boolean, toggle: () -> Unit) {
         val tint = MaterialTheme.colorScheme.onSurfaceVariant
         Text(ui(if (expanded) R.string.hide_arabic else R.string.show_arabic),
             Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = tint)
-        Text(if (expanded) "▴" else "▾", color = tint, fontSize = 16.sp,
-            modifier = Modifier.clearAndSetSemantics {})
+        Text("▾", color = tint, fontSize = 16.sp,
+            modifier = Modifier.clearAndSetSemantics {}.graphicsLayer { rotationZ = 180f * progress.value })
+    }
+    if (expanded || visible) {
+        val reveal = Modifier
+            .graphicsLayer { clip = true; alpha = progress.value }
+            .layout { measurable, constraints ->
+                val passage = measurable.measure(constraints)
+                val height = arabicRevealHeight(passage.height, maxHeight.roundToPx(), progress.value)
+                layout(passage.width, height) { passage.placeRelative(0, 0) }
+            }
+        ArabicPassage(ayah, night, reveal)
+    }
+}
+
+// Only the part that can be seen should determine the speed of a long ayah.
+// Once open, expose the entire passage to the sheet's existing scroll container.
+internal fun arabicRevealHeight(fullHeight: Int, viewport: Int, progress: Float): Int =
+    if (progress >= 1f) fullHeight else (minOf(fullHeight, viewport) * progress).roundToInt()
+
+@Composable
+private fun ArabicPassage(ayah: Ayah, night: Boolean, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(
+            ayah.arabic, Modifier.fillMaxWidth().padding(vertical = 10.dp),
+            color = if (night) TextWhite else ArabicBlack,
+            textAlign = TextAlign.Right, fontSize = 29.sp, lineHeight = 53.sp,
+            style = TextStyle(textDirection = TextDirection.Rtl, fontFamily = QuranArabicFont)
+        )
+        HorizontalDivider()
+        Spacer(Modifier.height(12.dp))
     }
 }
 
 @Composable
-private fun TranslationContent(ayah: Ayah, language: Int, night: Boolean, showArabic: Boolean = true) {
+private fun TranslationContent(ayah: Ayah, language: TranslationLanguage) {
     val ui = LocalUi.current
     Column {
-        AnimatedVisibility(
-            visible = showArabic,
-            enter = expandVertically(expandFrom = Alignment.Top, animationSpec = tween(180)) + fadeIn(tween(150)),
-            exit = shrinkVertically(shrinkTowards = Alignment.Top, animationSpec = tween(160)) + fadeOut(tween(120))
-        ) {
-            Column {
-                Text(
-                    ayah.arabic, Modifier.fillMaxWidth().padding(vertical = 10.dp),
-                    color = if (night) TextWhite else ArabicBlack,
-                    textAlign = TextAlign.Right, fontSize = 29.sp, lineHeight = 53.sp,
-                    style = TextStyle(textDirection = TextDirection.Rtl, fontFamily = QuranArabicFont)
-                )
-                HorizontalDivider()
-                Spacer(Modifier.height(12.dp))
-            }
-        }
-        if (language != 0) {
-            if (language == 2) Text(ui(R.string.english_heading), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        if (language != TranslationLanguage.Indonesian) {
+            if (language == TranslationLanguage.Both) Text(ui(R.string.english_heading), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Text(ayah.translationEn, lineHeight = 25.sp)
         }
-        if (language == 2) Spacer(Modifier.height(14.dp))
-        if (language != 1) {
-            if (language == 2) Text(ui(R.string.indonesian_heading), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        if (language == TranslationLanguage.Both) Spacer(Modifier.height(14.dp))
+        if (language != TranslationLanguage.English) {
+            if (language == TranslationLanguage.Both) Text(ui(R.string.indonesian_heading), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Text(ayah.translationId, lineHeight = 25.sp)
         }
     }
@@ -1534,7 +1555,7 @@ internal fun ReaderCard(night: Boolean, content: @Composable () -> Unit) {
 
 @Composable
 private fun AyahCard(
-    ayah: Ayah, night: Boolean, language: Int, chapter: Chapter,
+    ayah: Ayah, night: Boolean, language: TranslationLanguage, chapter: Chapter,
     label: String, isBookmarked: Boolean, audioReady: Boolean,
     listen: () -> Unit, bookmark: () -> Unit, share: () -> Unit, read: () -> Unit
 ) {
@@ -1581,7 +1602,8 @@ private fun AyahCard(
                 }
             }
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                TranslationContent(ayah, language, night)
+                ArabicPassage(ayah, night)
+                TranslationContent(ayah, language)
                 Text(translationCredits(chapter, language), Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             }
         }

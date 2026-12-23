@@ -8,7 +8,7 @@
     <string name="sepia_theme">ورقي</string>
     <string name="dark_theme">داكن</string>
     <string name="app_language">لغة التطبيق</string>
-    <string name="language_hint">يمكنك اختيار لغة الترجمة ولغة إجابات الذكاء الاصطناعي كلًّا على حدة.</string>
+    <string name="language_hint">عند تغيير لغة التطبيق تتغيّر الترجمة أيضًا. إذا اخترت العربية، تظهر الترجمتان الإنجليزية والإندونيسية معًا. يمكنك تغيير الترجمة من قائمة القراءة.</string>
     <string name="reading">القراءة</string>
     <string name="keep_awake">إبقاء الشاشة مضاءة أثناء القراءة</string>
     <string name="ai_on">مفعّل</string>

@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.withLink
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -64,7 +65,7 @@ internal fun AyahStudyPanel(
     onOpenWord: (Int) -> Unit,
     lunaPage: @Composable (Boolean, Modifier) -> Unit,
     translationActions: @Composable () -> Unit,
-    translation: @Composable () -> Unit
+    translation: @Composable (maxHeight: Dp) -> Unit
 ) {
     val ui = LocalUi.current
     val translationPage = @Composable { pageModifier: Modifier ->
@@ -74,7 +75,7 @@ internal fun AyahStudyPanel(
             Column(
                 Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = maxHeight)
                     .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp)
-            ) { translation() }
+            ) { translation(maxHeight) }
             translationActions()
         }
     }

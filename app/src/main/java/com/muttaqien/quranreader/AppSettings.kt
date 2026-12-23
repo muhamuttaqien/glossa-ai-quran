@@ -44,10 +44,17 @@ internal enum class ReadingTheme(val key: String, @StringRes val label: Int) {
     Dark("dark", R.string.dark_theme)
 }
 
-internal enum class AppLanguage(val tag: String, val label: String) {
-    English("en", "English"),
-    Arabic("ar", "العربية"),
-    Indonesian("id", "Indonesia")
+// Keep the existing preference IDs independent of the menu order.
+internal enum class TranslationLanguage(val id: Int, @StringRes val label: Int) {
+    English(1, R.string.english),
+    Indonesian(0, R.string.indonesian),
+    Both(2, R.string.both_languages)
+}
+
+internal enum class AppLanguage(val tag: String, val label: String, val defaultTranslation: TranslationLanguage) {
+    English("en", "English", TranslationLanguage.English),
+    Arabic("ar", "العربية", TranslationLanguage.Both),
+    Indonesian("id", "Indonesia", TranslationLanguage.Indonesian)
 }
 
 internal class AppPreferences(context: Context) {
@@ -59,6 +66,10 @@ internal class AppPreferences(context: Context) {
         private set
     var language by mutableStateOf(AppLanguage.entries.find { it.tag == storedLanguage } ?: AppLanguage.English)
         private set
+    private val storedTranslation = prefs.getInt("translation_language", language.defaultTranslation.id)
+    var translation by mutableStateOf(TranslationLanguage.entries.find { it.id == storedTranslation }
+        ?: language.defaultTranslation)
+        private set
     var keepAwake by mutableStateOf(prefs.getBoolean("keep_awake", false))
         private set
 
@@ -68,8 +79,18 @@ internal class AppPreferences(context: Context) {
     }
 
     fun chooseLanguage(value: AppLanguage) {
+        if (value == language) return
         language = value
-        prefs.edit { putString("app_language", value.tag) }
+        translation = value.defaultTranslation
+        prefs.edit {
+            putString("app_language", value.tag)
+            putInt("translation_language", value.defaultTranslation.id)
+        }
+    }
+
+    fun chooseTranslation(value: TranslationLanguage) {
+        translation = value
+        prefs.edit { putInt("translation_language", value.id) }
     }
 
     fun chooseKeepAwake(value: Boolean) {

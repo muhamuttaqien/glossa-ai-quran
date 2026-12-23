@@ -8,7 +8,7 @@
     <string name="sepia_theme">Sepia</string>
     <string name="dark_theme">Gelap</string>
     <string name="app_language">Bahasa aplikasi</string>
-    <string name="language_hint">Bahasa terjemahan dan jawaban AI diatur terpisah.</string>
+    <string name="language_hint">Saat bahasa aplikasi berubah, terjemahan ikut berubah. Bahasa Arab mengaktifkan terjemahan Inggris dan Indonesia sekaligus. Anda tetap bisa memilih terjemahan di menu pembaca.</string>
     <string name="reading">Membaca</string>
     <string name="keep_awake">Biarkan layar menyala saat membaca</string>
     <string name="ai_on">Aktif</string>
