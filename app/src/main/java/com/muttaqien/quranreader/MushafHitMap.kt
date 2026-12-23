@@ -12,6 +12,11 @@ import kotlin.math.abs
  * positions. A long press near a verse boundary leaves the page unchanged.
  */
 class MushafHitMap(private val context: Context) {
+    private val visiblePageBounds: JSONObject by lazy {
+        context.assets.open("mushaf/visible_bounds.json").bufferedReader().use {
+            JSONObject(it.readText())
+        }
+    }
     private val originalPngPages: JSONObject by lazy {
         context.assets.open("mushaf/original_png_ayah_bounds.json").bufferedReader().use {
             JSONObject(it.readText())
@@ -36,6 +41,12 @@ class MushafHitMap(private val context: Context) {
     }
 
     fun pageFor(reference: VerseReference): Int? = versePages[reference]
+
+    fun visibleBounds(page: Int): RectF? {
+        val box = visiblePageBounds.optJSONArray(page.toString()) ?: return null
+        return RectF(box.getInt(0).toFloat(), box.getInt(1).toFloat(),
+            box.getInt(2).toFloat(), box.getInt(3).toFloat())
+    }
 
     /** Ayahs in their printed order, including pages shared by multiple surahs. */
     fun versesOn(page: Int): List<VerseReference> {
