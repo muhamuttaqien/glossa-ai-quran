@@ -94,7 +94,6 @@
     <string name="surahs_error">Daftar surah gagal dimuat. Periksa koneksi internet Anda.</string>
     <string name="juz_error">Juz %1$d tidak dapat dibuka. Coba lagi.</string>
     <string name="chapter_error">Ayat gagal dimuat. Coba lagi.</string>
-    <string name="recitation_error">Murotal gagal dimuat. Coba lagi.</string>
     <string name="translation_error">Terjemahan halaman ini gagal dimuat. Coba lagi.</string>
     <string name="audio_missing">Audio ayat %1$d tidak tersedia.</string>
     <string name="playback_error">Audio gagal diputar. Periksa koneksi Anda dan coba lagi.</string>

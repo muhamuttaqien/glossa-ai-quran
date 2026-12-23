@@ -94,7 +94,6 @@
     <string name="surahs_error">スーラを読み込めませんでした。インターネット接続を確認してください。</string>
     <string name="juz_error">ジュズ %1$d を開けませんでした。もう一度お試しください。</string>
     <string name="chapter_error">節を読み込めませんでした。もう一度お試しください。</string>
-    <string name="recitation_error">朗誦を読み込めませんでした。もう一度お試しください。</string>
     <string name="translation_error">このページの翻訳を読み込めませんでした。もう一度お試しください。</string>
     <string name="audio_missing">第%1$d節の音声は利用できません。</string>
     <string name="playback_error">音声を再生できませんでした。接続を確認してもう一度お試しください。</string>

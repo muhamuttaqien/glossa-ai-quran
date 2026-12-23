@@ -35,15 +35,23 @@ data class Ayah(
 data class Chapter(val verses: List<Ayah>, val translatorId: String, val translatorEn: String)
 data class VerseReference(val surah: Int, val ayah: Int)
 
-data class Reciter(val label: String, val edition: String) {
+enum class Reciter(val label: String, val key: String, private val directory: String) {
+    Sudais("Abdurrahman As-Sudais", "ar.sudais", "Abdurrahmaan_As-Sudais_192kbps"),
+    Shatri("Abu Bakr Ash-Shatri", "ar.shaatree", "Abu_Bakr_Ash-Shaatree_128kbps"),
+    Rifai("Hani Ar-Rifai", "ar.hanirifai", "Hani_Rifai_192kbps"),
+    Muaiqly("Maher Al Muaiqly", "ar.mahermuaiqly", "MaherAlMuaiqly128kbps"),
+    Afasy("Mishary Al-Afasy", "ar.alafasy", "Alafasy_128kbps"),
+    Ghamdi("Saad Al-Ghamdi", "ar.ghamdi", "Ghamadi_40kbps");
+
+    // EveryAyah uses a three-digit surah and a three-digit local ayah, always ASCII.
+    fun urls(surah: Surah): Map<Int, String> {
+        val prefix = "https://everyayah.com/data/$directory/" + surah.number.toString().padStart(3, '0')
+        return (1..surah.ayahCount).associateWith { ayah -> prefix + ayah.toString().padStart(3, '0') + ".mp3" }
+    }
+
     companion object {
-        val choices = listOf(
-            Reciter("Mishary Rashid Alafasy", "ar.alafasy"),
-            Reciter("Mahmoud Khalil Al-Husary", "ar.husary"),
-            Reciter("Muhammad Siddiq Al-Minshawi", "ar.minshawi"),
-            Reciter("Abdul Rahman Al-Sudais", "ar.sudais"),
-            Reciter("Saud Al-Shuraim", "ar.shuraim")
-        )
+        // Keys are stable local preferences, independent of the recording folder or display name.
+        fun fromKey(key: String?): Reciter = entries.firstOrNull { it.key == key } ?: Afasy
     }
 }
 
@@ -139,21 +147,6 @@ class QuranRepository(private val context: Context) {
                 indonesian.getJSONObject("edition").getString("name"),
                 english.getJSONObject("edition").getString("name")
             )
-        }
-    }
-
-    suspend fun audio(surah: Int, edition: String): Map<Int, String> = withContext(Dispatchers.IO) {
-        require(Reciter.choices.any { it.edition == edition })
-        val numbers = verseNumbers(surah)
-        fetch("surah/$surah/$edition", "audio-$surah-$edition.json") { root ->
-            val data = root.getJSONObject("data")
-            require(data.getJSONObject("edition").getString("identifier") == edition)
-            val rows = data.verifiedAyahs(surah, numbers)
-            (0 until rows.length()).associate { i ->
-                val url = rows.getJSONObject(i).getString("audio")
-                require(url.startsWith("https://", ignoreCase = true))
-                (i + 1) to url
-            }
         }
     }
 

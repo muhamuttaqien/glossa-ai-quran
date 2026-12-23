@@ -246,9 +246,7 @@ private fun QuranApp(
     var showSettings by rememberSaveable { mutableStateOf(false) }
     val hitMap = remember { MushafHitMap(context.applicationContext) }
     var reciter by remember {
-        val savedEdition = preferences.getString("reciter", "ar.alafasy")
-        val savedReciter = Reciter.choices.firstOrNull { (_, edition) -> edition == savedEdition }
-        mutableStateOf(savedReciter ?: Reciter.choices.first())
+        mutableStateOf(Reciter.fromKey(preferences.getString("reciter", null)))
     }
     var bookmarks by remember { mutableStateOf(preferences.getStringSet("bookmarks", emptySet()).orEmpty().toSet()) }
     var lastRead by remember {
@@ -271,9 +269,8 @@ private fun QuranApp(
     var chapter by remember { mutableStateOf<Chapter?>(null) }
     var chapterError by remember { mutableStateOf<UiMessage?>(null) }
     var chapterRetry by remember { mutableIntStateOf(0) }
-    var audioUrls by remember { mutableStateOf<Map<Int, String>>(emptyMap()) }
+    val audioUrls = remember(selected, reciter) { selected?.let(reciter::urls).orEmpty() }
     var audioError by remember { mutableStateOf<UiMessage?>(null) }
-    var audioRetry by remember { mutableIntStateOf(0) }
     var currentVerse by remember { mutableIntStateOf(-1) }
     var listening by remember { mutableStateOf(false) }
     var activeRange by remember { mutableStateOf<PlaybackRange?>(null) }
@@ -316,7 +313,6 @@ private fun QuranApp(
         chapter = null
         chapterError = null
         audioError = null
-        audioUrls = emptyMap()
         hitMap.pageFor(VerseReference(surah.number, ayah))?.let { currentPage = it }
         selected = surah
         chromeVisible = false
@@ -405,15 +401,6 @@ private fun QuranApp(
         try { chapter = repository.chapter(surah.number) }
         catch (e: CancellationException) { throw e }
         catch (_: Exception) { chapterError = UiMessage(R.string.chapter_error) }
-    }
-    LaunchedEffect(selected?.number, openRevision, reciter.edition, audioRetry, surahs) {
-        val surah = selected ?: return@LaunchedEffect
-        if (surahs.isEmpty()) return@LaunchedEffect
-        audioUrls = emptyMap()
-        audioError = null
-        try { audioUrls = repository.audio(surah.number, reciter.edition) }
-        catch (e: CancellationException) { throw e }
-        catch (_: Exception) { audioError = UiMessage(R.string.recitation_error) }
     }
     LaunchedEffect(chapterError, audioError, player.error, pendingFocusedAyah, pendingPlay, pendingListen) {
         if (player.error != null) {
@@ -646,13 +633,13 @@ private fun QuranApp(
                                 if (reciter == next) return@ReaderHeader
                                 pendingPlay = null
                                 pendingListen = null
-                                audioUrls = emptyMap()
+                                audioError = null
                                 player.stop()
                                 currentVerse = -1
                                 listening = false
                                 activeRange = null
                                 reciter = next
-                                preferences.edit { putString("reciter", next.edition) }
+                                preferences.edit { putString("reciter", next.key) }
                             },
                             language = language,
                             onLanguageSelect = { next ->
@@ -720,7 +707,7 @@ private fun QuranApp(
                             "$currentPage / 604 — ${reciter.label}",
                             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
                             textAlign = TextAlign.Center, fontSize = 13.sp,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis
+                            maxLines = 2, overflow = TextOverflow.Ellipsis
                         )
                         audioError?.let { message ->
                             Row(
@@ -728,7 +715,7 @@ private fun QuranApp(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(ui(message), Modifier.weight(1f), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                                TextButton(onClick = { audioRetry++ }) { Text(ui(R.string.retry)) }
+                                TextButton(onClick = { audioError = null; chapterRetry++ }) { Text(ui(R.string.retry)) }
                             }
                         }
                         chapterError?.takeIf { mode == 0 }?.let { message ->
@@ -1288,9 +1275,10 @@ private fun ReaderHeader(
                     when (menuPage) {
                         1 -> {
                             DropdownMenuItem(text = { Text(ui(R.string.back_to_menu)) }, onClick = { menuPage = 0 })
-                            Reciter.choices.forEach { item ->
+                            Reciter.entries.forEach { item ->
                                 DropdownMenuItem(
-                                    text = { Text("${if (item == reciter) "✓  " else ""}${item.label}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    text = { Text(item.label) },
+                                    trailingIcon = { if (item == reciter) Text("✓", color = Brand) },
                                     onClick = { closeMenu(); onReciterSelect(item) }
                                 )
                             }
@@ -1312,8 +1300,7 @@ private fun ReaderHeader(
                             DropdownMenuItem(text = {
                                 Column {
                                     Text(ui(R.string.reciter))
-                                    Text(reciter.label, color = Color.Gray, fontSize = 12.sp,
-                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(reciter.label, color = Color.Gray, fontSize = 12.sp)
                                 }
                             }, onClick = { menuPage = 1 })
                             val languageName = languages[language]
