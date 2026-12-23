@@ -590,9 +590,10 @@ private fun QuranApp(
                 ReaderChrome {
                     Column {
                         Text(
-                            "$currentPage / 604",
-                            Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                            textAlign = TextAlign.Center, fontSize = 13.sp
+                            "$currentPage / 604 — ${reciter.label}",
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                            textAlign = TextAlign.Center, fontSize = 13.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
                         if (audioError != null) {
                             Row(
@@ -920,7 +921,7 @@ private fun IndexScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text("Juz $number", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                            Text("Open ›", color = MaterialTheme.colorScheme.onSurface)
+                            Text("›", color = MaterialTheme.colorScheme.onSurface)
                         }
                         HorizontalDivider()
                     }
