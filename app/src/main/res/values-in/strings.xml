@@ -145,4 +145,13 @@
     <string name="reply_mismatch">Bahasa jawaban tidak dapat dipastikan sesuai dengan pilihan Anda. Silakan coba lagi.</string>
     <string name="full_glossary">Glosarium lengkap</string>
     <string name="glossary_error">Glosarium tidak dapat dimuat.</string>
+    <string name="download_audio">Unduh audio</string>
+    <string name="download_hint">Qari ini juga digunakan untuk pemutaran. Unduhan memakai data seluler atau Wi-Fi. Ayat yang selesai diunduh tersimpan di perangkat ini.</string>
+    <string name="download">Unduh</string>
+    <string name="resume_download">Lanjutkan</string>
+    <string name="audio_saved">Tersedia offline</string>
+    <string name="remove_audio">Hapus audio</string>
+    <string name="remove_recording">Hapus unduhan audio %1$s oleh %2$s dari perangkat ini?</string>
+    <string name="download_failed">Unduhan %1$s belum selesai. Periksa koneksi dan ruang penyimpanan, lalu coba lagi.</string>
+    <string name="remove_failed">Sebagian audio %1$s gagal dihapus. Coba lagi.</string>
 </resources>

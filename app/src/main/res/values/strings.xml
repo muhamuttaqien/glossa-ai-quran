@@ -145,4 +145,13 @@
     <string name="reply_mismatch">The reply could not be verified in your chosen language. Please try again.</string>
     <string name="full_glossary">Full glossary</string>
     <string name="glossary_error">The glossary could not be loaded.</string>
+    <string name="download_audio">Audio downloads</string>
+    <string name="download_hint">This reciter is also used for playback. Downloads use mobile data or Wi-Fi. Completed ayahs stay on this device.</string>
+    <string name="download">Download</string>
+    <string name="resume_download">Resume</string>
+    <string name="audio_saved">Available offline</string>
+    <string name="remove_audio">Delete audio</string>
+    <string name="remove_recording">Delete the downloaded audio for %1$s by %2$s from this device?</string>
+    <string name="download_failed">Could not finish downloading %1$s. Check your connection and available space, then try again.</string>
+    <string name="remove_failed">Could not delete all recordings for %1$s. Please try again.</string>
 </resources>

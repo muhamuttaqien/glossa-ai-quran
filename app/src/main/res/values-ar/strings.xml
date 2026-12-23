@@ -145,4 +145,13 @@
     <string name="reply_mismatch">تعذّر التحقق من أن الإجابة باللغة المختارة. حاول مرة أخرى.</string>
     <string name="full_glossary">المعجم الكامل</string>
     <string name="glossary_error">تعذّر تحميل المعجم.</string>
+    <string name="download_audio">تنزيل التلاوات</string>
+    <string name="download_hint">يُستخدم هذا القارئ أيضًا للتشغيل. يتم التنزيل عبر بيانات الهاتف أو الواي فاي. تُحفظ الآيات المكتملة على هذا الجهاز.</string>
+    <string name="download">تنزيل</string>
+    <string name="resume_download">استئناف</string>
+    <string name="audio_saved">متاح دون اتصال</string>
+    <string name="remove_audio">حذف التلاوة</string>
+    <string name="remove_recording">هل تريد حذف تلاوة %1$s بصوت %2$s من هذا الجهاز؟</string>
+    <string name="download_failed">تعذّر إكمال تنزيل %1$s. تحقّق من الاتصال والمساحة المتاحة ثم أعد المحاولة.</string>
+    <string name="remove_failed">تعذّر حذف جميع تسجيلات %1$s. أعد المحاولة.</string>
 </resources>

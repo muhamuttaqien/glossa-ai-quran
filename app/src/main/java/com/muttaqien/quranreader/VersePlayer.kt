@@ -7,7 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /** Activity-scoped playback. MediaPlayer callbacks and commands run on the main thread. */
-class VersePlayer {
+class VersePlayer(private val localPath: (String) -> String? = { null }) {
     var playing by mutableStateOf(false)
         private set
     var loading by mutableStateOf(false)
@@ -21,6 +21,8 @@ class VersePlayer {
         var media: MediaPlayer? = null
         var ready = false
         var linked = false
+        var local = false
+        var triedLocal = false
 
         fun release() {
             val old = media
@@ -76,7 +78,10 @@ class VersePlayer {
                 if (track.media === failed) handleFailure(track)
                 true
             }
-            media.setDataSource(track.url)
+            val file = if (track.triedLocal) null else localPath(track.url)
+            track.triedLocal = true
+            track.local = file != null
+            media.setDataSource(file ?: track.url)
             media.prepareAsync()
         } catch (_: Exception) {
             handleFailure(track)
@@ -128,6 +133,13 @@ class VersePlayer {
     }
 
     private fun handleFailure(track: Track) {
+        // A removed or unreadable file may fail between lookup and preparation.
+        if (track.local && !track.ready && (track === current || track === queued)) {
+            track.release()
+            track.local = false
+            prepare(track)
+            return
+        }
         if (track === queued) {
             // A failed prefetch must not interrupt a recitation. Retry when due.
             if (track.linked) runCatching { current?.media?.setNextMediaPlayer(null) }
