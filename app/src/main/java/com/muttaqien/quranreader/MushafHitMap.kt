@@ -6,18 +6,12 @@ import org.json.JSONObject
 import kotlin.math.abs
 
 /**
- * Verse order comes from the bundled ayah metadata; image hit areas are
- * generated from the marker positions of the high-resolution page artwork.
- * The older coordinates are adapted from GitCreativeCode/quran-ayah-coords
- * (CC BY-SA 4.0) and remain available for the legacy image fallback.
- * A long press near a verse boundary leaves the page unchanged.
+ * Hit boxes for the bundled Madinah Mushaf images. The source coordinates are
+ * adapted from GitCreativeCode/quran-ayah-coords (CC BY-SA 4.0); see the
+ * attribution beside ayah_bounds.json. A long press near a verse boundary
+ * returns null, leaving the page unchanged.
  */
 class MushafHitMap(private val context: Context) {
-    private val highResolution: JSONObject by lazy {
-        context.assets.open("mushaf/highres_ayah_bounds.json").bufferedReader().use {
-            JSONObject(it.readText())
-        }
-    }
     private val pages: JSONObject by lazy {
         context.assets.open("mushaf/ayah_bounds.json").bufferedReader().use {
             JSONObject(it.readText())
@@ -61,19 +55,6 @@ class MushafHitMap(private val context: Context) {
         if (page !in 1..604 || width <= 0 || height <= 0 ||
             x !in 0f..width.toFloat() || y !in 0f..height.toFloat()
         ) return null
-        highResAreas(page, width, height)?.let { areas ->
-            var result: VerseReference? = null
-            for (index in 0 until areas.length()) {
-                val area = areas.getJSONArray(index)
-                if (x < area.getInt(2) + 26f || x > area.getInt(4) - 26f ||
-                    y < area.getInt(3) + 4f || y > area.getInt(5) - 4f
-                ) continue
-                val verse = VerseReference(area.getInt(0), area.getInt(1))
-                if (result != null && result != verse) return null
-                result = verse
-            }
-            return result
-        }
         // The opening pages have ornamental frames and a different text canvas.
         if (page <= 2 && (width != 442 || height != 645)) return null
 
@@ -120,19 +101,9 @@ class MushafHitMap(private val context: Context) {
 
     /** Image-pixel rectangles for a selected ayah; no artwork is modified. */
     fun areasFor(page: Int, reference: VerseReference, width: Int, height: Int): List<RectF> {
-        if (page !in 1..604 || width <= 0 || height <= 0) return emptyList()
-        highResAreas(page, width, height)?.let { areas ->
-            return buildList {
-                for (index in 0 until areas.length()) {
-                    val area = areas.getJSONArray(index)
-                    if (area.getInt(0) == reference.surah && area.getInt(1) == reference.ayah) {
-                        add(RectF(area.getInt(2).toFloat(), area.getInt(3).toFloat(),
-                            area.getInt(4).toFloat(), area.getInt(5).toFloat()))
-                    }
-                }
-            }
-        }
-        if (page <= 2 && (width != 442 || height != 645)) return emptyList()
+        if (page !in 1..604 || width <= 0 || height <= 0 ||
+            (page <= 2 && (width != 442 || height != 645))
+        ) return emptyList()
         val bounds = pages.optJSONArray(page.toString()) ?: return emptyList()
         val areas = mutableListOf<RectF>()
         for (index in 0 until bounds.length()) {
@@ -152,10 +123,4 @@ class MushafHitMap(private val context: Context) {
     private fun imageY(page: Int, sourceY: Float, height: Int): Float =
         if (page <= 2) (200f + (sourceY - 125f) * 245f / 589f) * height / 645f
         else (sourceY - 24f) * height / 1590f
-
-    private fun highResAreas(page: Int, width: Int, height: Int) =
-        highResolution.optJSONObject(page.toString())?.takeIf {
-            val size = it.getJSONArray("size")
-            size.getInt(0) == width && size.getInt(1) == height
-        }?.getJSONArray("areas")
 }
