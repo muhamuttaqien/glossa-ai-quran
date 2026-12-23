@@ -20,8 +20,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -93,14 +91,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -1324,7 +1318,7 @@ private fun MushafPage(
     val image = remember(bitmap) { bitmap.asImageBitmap() }
     val previousImage = bitmaps[page - 1]?.asImageBitmap()
     val nextImage = bitmaps[page + 1]?.asImageBitmap()
-    val inkFilter = if (night) mushafNightFilter else null
+    val layout = hitMap.layoutFor(page)
     val pageColor = if (night) Color.Black else Paper
     val swipeThreshold = with(LocalDensity.current) { 64.dp.toPx() }
     var pageWidth by remember { mutableIntStateOf(0) }
@@ -1383,25 +1377,15 @@ private fun MushafPage(
             }
         ) {
             if (dragOffset > 0f && nextImage != null) {
-                Image(
-                    bitmap = nextImage, contentDescription = null,
-                    modifier = Modifier.fillMaxSize().graphicsLayer {
-                        translationX = dragOffset - pageWidth
-                    },
-                    colorFilter = inkFilter,
-                    contentScale = ContentScale.Fit,
-                    filterQuality = FilterQuality.High
+                MushafArtwork(
+                    nextImage, hitMap.layoutFor(page + 1), night,
+                    Modifier.fillMaxSize().graphicsLayer { translationX = dragOffset - pageWidth }
                 )
             }
             if (dragOffset < 0f && previousImage != null) {
-                Image(
-                    bitmap = previousImage, contentDescription = null,
-                    modifier = Modifier.fillMaxSize().graphicsLayer {
-                        translationX = dragOffset + pageWidth
-                    },
-                    colorFilter = inkFilter,
-                    contentScale = ContentScale.Fit,
-                    filterQuality = FilterQuality.High
+                MushafArtwork(
+                    previousImage, hitMap.layoutFor(page - 1), night,
+                    Modifier.fillMaxSize().graphicsLayer { translationX = dragOffset + pageWidth }
                 )
             }
             Column(
@@ -1428,9 +1412,9 @@ private fun MushafPage(
                             detectTapGestures(
                                 onTap = { latestToggleControls() },
                                 onLongPress = { tap ->
-                                    val fit = MushafPageFit(size.width, size.height, image.width, image.height)
-                                    val x = (tap.x - fit.left) / fit.scale
-                                    val y = (tap.y - fit.top) / fit.scale
+                                    val fit = MushafPageFit(size.width, size.height, layout)
+                                    val y = fit.sourceY(tap.y) ?: return@detectTapGestures
+                                    val x = fit.sourceX(tap.x)
                                     if (x in 0f..image.width.toFloat() &&
                                         y in 0f..image.height.toFloat()
                                     ) latestLongPressAt(x, y, image.width, image.height)
@@ -1438,27 +1422,7 @@ private fun MushafPage(
                             )
                         }
                 ) {
-                    Image(
-                        bitmap = image,
-                        contentDescription = null,
-                        modifier = Modifier.matchParentSize(),
-                        colorFilter = inkFilter,
-                        contentScale = ContentScale.Fit,
-                        filterQuality = FilterQuality.High
-                    )
-                    if (highlightAreas.isNotEmpty()) {
-                        Canvas(Modifier.matchParentSize()) {
-                            val fit = MushafPageFit(size.width.toInt(), size.height.toInt(), image.width, image.height)
-                            highlightAreas.forEach { area ->
-                                drawRoundRect(
-                                    color = if (night) Color.White.copy(alpha = 0.24f) else Color.Black.copy(alpha = 0.10f),
-                                    topLeft = Offset(fit.left + area.left * fit.scale, fit.top + area.top * fit.scale),
-                                    size = Size(area.width() * fit.scale, area.height() * fit.scale),
-                                    cornerRadius = CornerRadius(3.dp.toPx())
-                                )
-                            }
-                        }
-                    }
+                    MushafArtwork(image, layout, night, Modifier.matchParentSize(), highlightAreas)
                 }
             }
         }

@@ -192,6 +192,90 @@ def page_bounds(page, rows, centers):
     return result
 
 
+# Logical reader canvas shared with MushafPageFit. These are layout units, not
+# resampled pixels. The Android canvas scales each source band only once.
+READING_SIZE = (1300, 2360)
+BODY_WIDTH, BODY_HEIGHT = 1230, 2304
+OPENING_BODY_WIDTH, OPENING_HEIGHT_WITH_FRAME = 1080, 1344
+
+
+def reading_layout(page, pixels, areas, frame_tops):
+    """Find transparent seams without splitting ink, marks, or a selectable segment."""
+    mask = pixels != 0
+    occupied = mask.any(axis=1)
+    for *_, top, bottom in areas:
+        occupied[top:bottom] = True
+
+    titles = {}
+    for top in frame_tops:
+        bottom = top + FRAME_HEIGHT
+        strip = pixels[top:bottom]
+        # The center contains the intact title, isolated from both floral ends.
+        y, x = np.where((strip > 0) & (strip < 128))
+        if (x.min() < 404 or x.max() >= 896 or y.min() < 9 or y.max() >= FRAME_HEIGHT - 9
+                or (strip[6:-6, 400:900] >= 128).any()):
+            raise ValueError(f"Title cannot be isolated on page {page}")
+        titles[top] = int(y.max() - y.min() + 1)
+        mask[top:bottom] = False
+
+    cols = np.flatnonzero(mask.any(axis=0))
+    left, right = int(cols[0]), int(cols[-1] + 1)
+    rows = np.flatnonzero(occupied)
+    # Keep adjacent lines together if even a single stroke crosses their gap.
+    groups = np.split(rows, np.flatnonzero(np.diff(rows) > 2) + 1)
+    bands = [(int(g[0]), int(g[-1] + 1)) for g in groups]
+    if len(bands) < 2 or bands[0][0] < 1 or bands[-1][1] >= SIZE[1]:
+        raise ValueError(f"Missing transparent band margins on page {page}")
+    if page <= 2:
+        bands = [bands[0], (bands[1][0], bands[-1][1])]
+    if any((top, top + FRAME_HEIGHT) not in bands for top in titles):
+        raise ValueError(f"Frame touches a line on page {page}")
+    if any(not any(a <= t < b <= z and a not in titles for a, z in bands)
+           for *_, t, b in areas):
+        raise ValueError(f"Hit area crosses a band on page {page}")
+
+    width, height = ((OPENING_BODY_WIDTH, OPENING_HEIGHT_WITH_FRAME)
+                     if page <= 2 else (BODY_WIDTH, BODY_HEIGHT))
+    scale = width / (right - left)
+    if scale < 1 or max(width, FRAME_WIDTH) > READING_SIZE[0]:
+        raise ValueError(f"Invalid reading width on page {page}")
+    # Keep letters and circles proportional. Add any spare height to blank
+    # gaps only, treating each title as a fixed-height independent band.
+    fixed = FRAME_HEIGHT * len(titles)
+    span = (bands[-1][1] - bands[0][0] - fixed) * scale + fixed
+    extra = (height - span) / (len(bands) - 1)
+    # On the opening pair the only gap is between frame and seven-line block.
+    if page <= 2:
+        if height - fixed - (bands[-1][1] - bands[-1][0]) * scale < 120:
+            raise ValueError(f"Opening frame too close to text on page {page}")
+    elif extra < 0:
+        raise ValueError(f"Insufficient vertical space on page {page}")
+    y = (READING_SIZE[1] - height) / 2
+    result = [page, left, right, width]
+    previous = bands[0][0]
+    gaps = []
+    last_end = None
+    for top, bottom in bands:
+        y += (top - previous) * scale
+        if last_end is not None:
+            gaps.append(round(y) - last_end)
+        values = [top, bottom, round(y)]
+        if top in titles:
+            values.append(titles[top])
+        result.append(",".join(map(str, values)))
+        band_height = (bottom - top) * (1 if top in titles else scale)
+        last_end = round(y) + band_height
+        y += band_height + extra
+        previous = bottom
+    # Short screens shrink the same gaps proportionally down to the original
+    # canvas height. Even there, the padded source bands must not overlap.
+    if page > 2:
+        compact_ratio = 1 - (READING_SIZE[1] - SIZE[1]) / sum(gaps)
+        if compact_ratio * min(gaps) < 2 * scale:
+            raise ValueError(f"Insufficient space between lines on compact page {page}")
+    return "\t".join(map(str, result))
+
+
 def render(source, page, rows, target):
     cv2.setNumThreads(1)
     with Image.open(source / f"{page}.png") as image:
@@ -216,10 +300,12 @@ def render(source, page, rows, target):
         body = Image.new("L", SIZE)
         body.paste(block, (OPENING_X, OPENING_Y))
     ornaments = Image.new("L", SIZE)
+    frame_tops = []
     for cy, title in titles:
         if page <= 2:
             cy = 450
         top = cy - FRAME_HEIGHT//2
+        frame_tops.append(top)
         if body.crop((0, top, SIZE[0], top + FRAME_HEIGHT)).getbbox():
             raise ValueError(f"Frame overlaps text on page {page}")
         body.paste(title, ((SIZE[0] - title.width)//2, cy - title.height//2))
@@ -237,7 +323,8 @@ def render(source, page, rows, target):
     output.putpalette([0, 0, 0] * 128 + list(RED[:3]) * 128)
     alpha = bytes([*range(0, 254, 2), 255] * 2)
     output.save(target / f"{page}.png", transparency=alpha, optimize=True)
-    return page_bounds(page, rows, centers), len(titles), len(centers)
+    areas = page_bounds(page, rows, centers)
+    return areas, len(titles), len(centers), reading_layout(page, pixels, areas, frame_tops)
 
 
 def main(source, bounds_file, target):
@@ -246,11 +333,13 @@ def main(source, bounds_file, target):
     target.mkdir(parents=True, exist_ok=True)
     bounds = read_bounds(bounds_file)
     mapping = {}
+    layouts = []
     titles = markers = 0
     with ProcessPoolExecutor(max_workers=4) as pool:
         jobs = {p: pool.submit(render, source, p, bounds[p], target) for p in range(1, 605)}
         for page, job in jobs.items():
-            areas, count_titles, count_markers = job.result()
+            areas, count_titles, count_markers, layout = job.result()
+            layouts.append(layout)
             mapping[str(page)] = areas
             titles += count_titles
             markers += count_markers
@@ -260,6 +349,7 @@ def main(source, bounds_file, target):
         raise ValueError(f"Expected 114 titles and 6236 markers, got {titles} and {markers}")
     (target / "original_png_ayah_bounds.json").write_text(
         json.dumps(mapping, separators=(",", ":")) + "\n")
+    (target / "reading_layout.tsv").write_text("\n".join(layouts) + "\n")
     print(f"PASS: 604 pages, {titles} titles, {markers} markers")
 
 
