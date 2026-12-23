@@ -21,15 +21,15 @@ from build_highres_mushaf import MOTIF, RED
 BODY_SCALE = 1.6
 BODY_CENTER_X = 442
 BODY_FIRST_LINE_Y = 423
-TITLE_SCALE = 1.16
+TITLE_SCALE = 1.22
 TITLE_FRAME_TOP = 238
 TITLE_FRAME_BOTTOM = 329
 
 
-def crisp_banner(image):
+def crisp_banner(image, top=TITLE_FRAME_TOP, bottom=TITLE_FRAME_BOTTOM):
     """Keep the supplied floral silhouette, without magnifying its soft alpha."""
     draw = ImageDraw.Draw(image)
-    left, top, right, bottom = 5, TITLE_FRAME_TOP, image.width - 6, TITLE_FRAME_BOTTOM
+    left, right = 5, image.width - 6
     draw.rectangle((left, top, right, bottom), outline=RED, width=3)
     for crop, on_right in ((MOTIF.crop((0, 0, 82, 32)), False),
                            (MOTIF.crop((272, 0, 357, 32)), True)):
