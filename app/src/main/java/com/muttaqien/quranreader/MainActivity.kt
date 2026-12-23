@@ -853,7 +853,17 @@ private fun QuranApp(
                     )
                     AyahStudyPanel(
                         ayah.morphology, Modifier.weight(1f, fill = false),
-                        onOpenWord = { selectedWord = it }
+                        onOpenWord = { selectedWord = it },
+                        translationActions = {
+                            HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = if (night) DarkLine else LightLine)
+                            AyahActions(
+                                isBookmarked = "${surah.number}:${ayah.number}" in bookmarks,
+                                audioReady = audioUrls.containsKey(ayah.number),
+                                bookmark = { toggleBookmark(surah.number, ayah.number) },
+                                share = { chapter?.let { shareAyah(surah, ayah, it) } },
+                                listen = { listenVerse(ayah.number - 1) }
+                            )
+                        }
                     ) {
                         TranslationContent(ayah, language, night)
                         Text(
@@ -866,14 +876,6 @@ private fun QuranApp(
                         GrammarPage(label, selectedWord + 1, word, night, onBack = { selectedWord = -1 })
                     }
                 }
-                HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = if (night) DarkLine else LightLine)
-                AyahActions(
-                    isBookmarked = "${surah.number}:${ayah.number}" in bookmarks,
-                    audioReady = audioUrls.containsKey(ayah.number),
-                    bookmark = { toggleBookmark(surah.number, ayah.number) },
-                    share = { chapter?.let { shareAyah(surah, ayah, it) } },
-                    listen = { listenVerse(ayah.number - 1) }
-                )
             }
         }
     }

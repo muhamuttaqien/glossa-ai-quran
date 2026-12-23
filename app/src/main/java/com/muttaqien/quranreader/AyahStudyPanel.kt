@@ -53,16 +53,23 @@ internal fun AyahStudyPanel(
     words: List<MorphologyWord>,
     modifier: Modifier,
     onOpenWord: (Int) -> Unit,
+    translationActions: @Composable () -> Unit,
     translation: @Composable () -> Unit
 ) {
     val translationPage = @Composable { pageModifier: Modifier ->
-        Column(
-            pageModifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 12.dp)
-        ) { translation() }
+        // Measure the pinned actions with Translation so Morphology can use the whole height.
+        Column(pageModifier.fillMaxWidth()) {
+            val limit = if (words.isEmpty()) Modifier else
+                Modifier.heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.42f)
+            Column(
+                Modifier.fillMaxWidth().weight(1f, fill = false).then(limit)
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp)
+            ) { translation() }
+            translationActions()
+        }
     }
     if (words.isEmpty()) {
-        Column(modifier) { translationPage(Modifier) }
+        translationPage(modifier)
         return
     }
 
@@ -93,7 +100,7 @@ internal fun AyahStudyPanel(
             state = pager,
             beyondViewportPageCount = 1,
             verticalAlignment = Alignment.Top,
-            modifier = Modifier.fillMaxWidth().heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.42f)
+            modifier = Modifier.fillMaxWidth()
         ) { page ->
             if (page == 0) {
                 translationPage(Modifier.onSizeChanged { translationHeightPx = it.height })
