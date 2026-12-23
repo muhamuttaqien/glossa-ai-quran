@@ -43,7 +43,7 @@ internal class Morphology(open: (String) -> InputStream) {
             glossary[if (name == "Majrur") "Majrur / Isim Majrur" else name]
         }.orEmpty()
 
-    private val byJuz = (1..2).associateWith { juz ->
+    private val byJuz = (1..5).associateWith { juz ->
         lazy {
             try {
                 open("morphology/juz$juz.tsv").bufferedReader().useLines { lines ->

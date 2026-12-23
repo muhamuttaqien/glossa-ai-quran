@@ -1,4 +1,4 @@
-"""Convert the two reviewed Juz notes (UTF-8 plain text exports) to ordered word rows."""
+"""Convert reviewed Juz 1–5 notes (UTF-8 plain text exports) to ordered word rows."""
 import argparse
 import re
 from pathlib import Path
@@ -7,14 +7,27 @@ OUTPUT = Path(__file__).resolve().parents[1] / "app/src/main/assets/morphology"
 REFERENCES = {
     1: [f"1:{i}" for i in range(1, 8)] + [f"2:{i}" for i in range(1, 142)],
     2: [f"2:{i}" for i in range(142, 253)],
+    3: [f"2:{i}" for i in range(253, 287)] + [f"3:{i}" for i in range(1, 93)],
+    4: [f"3:{i}" for i in range(93, 201)] + [f"4:{i}" for i in range(1, 24)],
+    5: [f"4:{i}" for i in range(24, 148)],
 }
 
 
 def convert(source: Path, juz: int) -> str:
     lines = [s.strip() for s in source.read_text(encoding="utf-8-sig").splitlines() if s.strip()]
+    glossary = {
+        line.split("\t", 1)[0]
+        for line in (OUTPUT / "grammar.tsv").read_text(encoding="utf-8").splitlines()
+        if line and not line.startswith("#")
+    }
+    # Match the same alias used when the app looks up each term card.
+    if "Majrur / Isim Majrur" in glossary:
+        glossary.add("Majrur")
     cursor = 0
     rows = []
     for ref in REFERENCES[juz]:
+        if cursor + 1 >= len(lines):
+            raise ValueError(f"Missing heading or text for {ref}")
         if not lines[cursor].startswith(f"{ref} — "):
             raise ValueError(f"Expected heading for {ref} at {lines[cursor]!r}")
         verse = lines[cursor + 1]
@@ -33,8 +46,12 @@ def convert(source: Path, juz: int) -> str:
             gloss, _, grammar = meaning.partition(" — ")
             if int(position) != len(words) + 1 or "\t" in line or not gloss:
                 raise ValueError(f"Invalid word at {ref}: {line!r}")
-            if not grammar and ref != "2:1":
+            if not grammar and ref not in {"2:1", "3:1"}:
                 raise ValueError(f"Missing grammar at {ref}, word {position}")
+            if grammar:
+                for term in grammar.split("; "):
+                    if term not in glossary:
+                        raise ValueError(f"Unknown term at {ref}, word {position}: {term!r}")
             words.append(arabic)
             fields = [ref, arabic, gloss]
             if grammar:
@@ -44,7 +61,7 @@ def convert(source: Path, juz: int) -> str:
         if not words or " ".join(words) != verse:
             raise ValueError(f"Word sequence does not match the complete Arabic text at {ref}")
 
-    if lines[cursor] != "Notes on Grammar Terminology" or not any(
+    if cursor >= len(lines) or lines[cursor] != "Notes on Grammar Terminology" or not any(
         s.startswith("Tanzil Quran Text") for s in lines[cursor:]
     ):
         raise ValueError("Missing notes or attribution")
@@ -59,10 +76,11 @@ def convert(source: Path, juz: int) -> str:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("juz1", type=Path)
-    parser.add_argument("juz2", type=Path)
+    parser.add_argument("exports", type=Path, nargs="+", help="Plain-text files in Juz order starting with Juz 1")
     args = parser.parse_args()
-    exports = [convert(args.juz1, 1), convert(args.juz2, 2)]
+    if len(args.exports) > len(REFERENCES):
+        parser.error(f"Expected at most {len(REFERENCES)} files")
+    exports = [convert(path, juz) for juz, path in enumerate(args.exports, 1)]
     OUTPUT.mkdir(parents=True, exist_ok=True)
     for number, data in enumerate(exports, 1):
         (OUTPUT / f"juz{number}.tsv").write_text(data, encoding="utf-8")
