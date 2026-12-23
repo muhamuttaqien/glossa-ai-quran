@@ -9,7 +9,7 @@ import kotlin.math.abs
  * Hit boxes for the bundled Madinah Mushaf images. Opening-page coordinates
  * use the original mapping adapted from GitCreativeCode/quran-ayah-coords
  * (CC BY-SA 4.0); regular-page boxes come from the PNG generator's glyph
- * positions. A long press near a verse boundary leaves the page unchanged.
+ * positions. A press in a genuine overlap between two ayahs is left unchanged.
  */
 class MushafHitMap(private val context: Context) {
     private val visiblePageBounds: JSONObject by lazy {
@@ -69,57 +69,42 @@ class MushafHitMap(private val context: Context) {
 
     fun verseAt(page: Int, x: Float, y: Float, width: Int, height: Int): VerseReference? {
         if (page !in 1..604 || width <= 0 || height <= 0 ||
-            x !in 0f..width.toFloat() || y !in 0f..height.toFloat()
+            x !in 0f..width.toFloat() || y !in 0f..height.toFloat() ||
+            (page <= 2 && !openingPageSize(width, height)) ||
+            (page > 2 && (width != 884 || height != 1430))
         ) return null
-        if (page > 2) {
-            if (width != 884 || height != 1430) return null
-            return originalPngVerseAt(page, x, y)
+        val bounds = (if (page <= 2) pages else originalPngPages)
+            .optJSONArray(page.toString()) ?: return null
+        val areas = buildList {
+            for (index in 0 until bounds.length()) {
+                val box = bounds.getJSONArray(index)
+                add(VerseReference(box.getInt(1), box.getInt(2)) to imageArea(page, box, width, height))
+            }
         }
-        if (page <= 2 && width == 884 && height == 1290) {
-            return verseAt(page, openingInverseX(x) / 2f, openingInverseY(y) / 2f, 442, 645)
-        }
-        // The opening pages have ornamental frames and a different text canvas.
-        if (page <= 2 && (width != 442 || height != 645)) return null
+        // An exact press on a printed segment should always select it. The old
+        // fixed boundary exclusion rejected most of the short 2:1 segment.
+        val exact = areas.filter { (_, area) -> area.contains(x, y) }.map { it.first }.distinct()
+        if (exact.size > 1) return null
+        if (exact.size == 1) return exact.first()
 
-        val sourceX = 54f + x * 940f / width
-        val sourceY = if (page <= 2) {
-            125f + (y * 645f / height - 200f) * 589f / 245f
-        } else {
-            24f + y * 1590f / height
+        // Allow a small miss beside a printed segment, but choose the nearest
+        // ayah only when another one is clearly farther away.
+        val horizontalSlop = if (width == 442) 7f else 14f
+        val verticalSlop = if (width == 442) 5f else 10f
+        val distances = mutableMapOf<VerseReference, Float>()
+        for ((reference, area) in areas) {
+            val dx = maxOf(area.left - x, 0f, x - area.right)
+            val dy = maxOf(area.top - y, 0f, y - area.bottom)
+            if (dx > horizontalSlop || dy > verticalSlop) continue
+            val distance = (dx / horizontalSlop) * (dx / horizontalSlop) +
+                (dy / verticalSlop) * (dy / verticalSlop)
+            if (distance <= 1f) {
+                distances[reference] = minOf(distances[reference] ?: Float.POSITIVE_INFINITY, distance)
+            }
         }
-        val verticalInset = if (page <= 2) 3f * 589f * 645f / (245f * height)
-            else 3f * 1590f / height
-        val bounds = pages.optJSONArray(page.toString()) ?: return null
-        var match: VerseReference? = null
-        var matchLine = -1
-
-        for (index in 0 until bounds.length()) {
-            val box = bounds.getJSONArray(index)
-            if (sourceX < box.getInt(3) || sourceX > box.getInt(4) ||
-                sourceY < box.getInt(5) + verticalInset ||
-                sourceY > box.getInt(6) - verticalInset
-            ) continue
-            val reference = VerseReference(box.getInt(1), box.getInt(2))
-            if (match != null && match != reference) return null
-            match = reference
-            matchLine = box.getInt(0)
-        }
-        val reference = match ?: return null
-
-        // Source and bundled images differ slightly at mid-line verse endings.
-        // Treat presses close to another verse's box as ambiguous instead of
-        // opening the wrong ayah.
-        val boundaryMargin = 40f * 940f / width
-        for (index in 0 until bounds.length()) {
-            val box = bounds.getJSONArray(index)
-            if (box.getInt(0) != matchLine ||
-                (box.getInt(1) == reference.surah && box.getInt(2) == reference.ayah)
-            ) continue
-            if (abs(sourceX - box.getInt(3)) < boundaryMargin ||
-                abs(sourceX - box.getInt(4)) < boundaryMargin
-            ) return null
-        }
-        return reference
+        val nearest = distances.entries.sortedBy { it.value }
+        if (nearest.size > 1 && abs(nearest[1].value - nearest[0].value) < 0.1f) return null
+        return nearest.firstOrNull()?.key
     }
 
     /** Image-pixel rectangles for a selected ayah; no artwork is modified. */
@@ -127,70 +112,36 @@ class MushafHitMap(private val context: Context) {
         if (page !in 1..604 || width <= 0 || height <= 0 ||
             (page <= 2 && !openingPageSize(width, height))
         ) return emptyList()
-        if (page > 2) {
-            if (width != 884 || height != 1430) return emptyList()
-            val bounds = originalPngPages.optJSONArray(page.toString()) ?: return emptyList()
-            return buildList {
-                for (index in 0 until bounds.length()) {
-                    val box = bounds.getJSONArray(index)
-                    if (box.getInt(1) == reference.surah && box.getInt(2) == reference.ayah) {
-                        add(RectF(box.getInt(3).toFloat(), box.getInt(5).toFloat(),
-                            box.getInt(4).toFloat(), box.getInt(6).toFloat()))
-                    }
+        if (page > 2 && (width != 884 || height != 1430)) return emptyList()
+        val bounds = (if (page <= 2) pages else originalPngPages)
+            .optJSONArray(page.toString()) ?: return emptyList()
+        return buildList {
+            for (index in 0 until bounds.length()) {
+                val box = bounds.getJSONArray(index)
+                if (box.getInt(1) == reference.surah && box.getInt(2) == reference.ayah) {
+                    val area = imageArea(page, box, width, height)
+                    if (area.right > area.left && area.bottom > area.top) add(area)
                 }
             }
         }
-        val bounds = pages.optJSONArray(page.toString()) ?: return emptyList()
-        val areas = mutableListOf<RectF>()
-        for (index in 0 until bounds.length()) {
-            val box = bounds.getJSONArray(index)
-            if (box.getInt(1) != reference.surah || box.getInt(2) != reference.ayah) continue
-            val left = ((box.getInt(3) - 54f) * width / 940f).coerceIn(0f, width.toFloat())
-            val right = ((box.getInt(4) - 54f) * width / 940f).coerceIn(0f, width.toFloat())
-            val top = imageY(page, box.getInt(5).toFloat(), height).coerceIn(0f, height.toFloat())
-            val bottom = imageY(page, box.getInt(6).toFloat(), height).coerceIn(0f, height.toFloat())
-            val area = if (page <= 2 && width == 884 && height == 1290) {
-                RectF(
-                    openingX(left).coerceIn(0f, width.toFloat()),
-                    openingY(top).coerceIn(0f, height.toFloat()),
-                    openingX(right).coerceIn(0f, width.toFloat()),
-                    openingY(bottom).coerceIn(0f, height.toFloat())
-                )
-            } else RectF(left, top, right, bottom)
-            if (area.right > area.left && area.bottom > area.top) {
-                areas.add(area)
-            }
-        }
-        return areas
     }
 
-    private fun imageY(page: Int, sourceY: Float, height: Int): Float =
-        if (page <= 2) (200f + (sourceY - 125f) * 245f / 589f) * height / 645f
-        else (sourceY - 24f) * height / 1590f
-
-    private fun originalPngVerseAt(page: Int, x: Float, y: Float): VerseReference? {
-        val bounds = originalPngPages.optJSONArray(page.toString()) ?: return null
-        var match: VerseReference? = null
-        var line = -1
-        for (index in 0 until bounds.length()) {
-            val box = bounds.getJSONArray(index)
-            if (x < box.getInt(3) || x > box.getInt(4) ||
-                y < box.getInt(5) + 3 || y > box.getInt(6) - 3
-            ) continue
-            val reference = VerseReference(box.getInt(1), box.getInt(2))
-            if (match != null && match != reference) return null
-            match = reference
-            line = box.getInt(0)
-        }
-        val reference = match ?: return null
-        for (index in 0 until bounds.length()) {
-            val box = bounds.getJSONArray(index)
-            if (box.getInt(0) != line ||
-                (box.getInt(1) == reference.surah && box.getInt(2) == reference.ayah)
-            ) continue
-            if (abs(x - box.getInt(3)) < 10f || abs(x - box.getInt(4)) < 10f) return null
-        }
-        return reference
+    private fun imageArea(page: Int, box: org.json.JSONArray, width: Int, height: Int): RectF {
+        if (page > 2) return RectF(box.getInt(3).toFloat(), box.getInt(5).toFloat(),
+            box.getInt(4).toFloat(), box.getInt(6).toFloat())
+        val left = ((box.getInt(3) - 54f) * width / 940f).coerceIn(0f, width.toFloat())
+        val right = ((box.getInt(4) - 54f) * width / 940f).coerceIn(0f, width.toFloat())
+        val top = ((200f + (box.getInt(5) - 125f) * 245f / 589f) * height / 645f)
+            .coerceIn(0f, height.toFloat())
+        val bottom = ((200f + (box.getInt(6) - 125f) * 245f / 589f) * height / 645f)
+            .coerceIn(0f, height.toFloat())
+        if (width == 442) return RectF(left, top, right, bottom)
+        return RectF(
+            openingX(left).coerceIn(0f, width.toFloat()),
+            openingY(top).coerceIn(0f, height.toFloat()),
+            openingX(right).coerceIn(0f, width.toFloat()),
+            openingY(bottom).coerceIn(0f, height.toFloat())
+        )
     }
 
     private fun openingPageSize(width: Int, height: Int): Boolean =
@@ -199,6 +150,4 @@ class MushafHitMap(private val context: Context) {
     // Match the verse-block transform in build_original_png_opening_pilot.py.
     private fun openingX(x: Float) = 442f + (x - 442f) * 1.6f
     private fun openingY(y: Float) = 423f + (y - 423f) * 1.6f
-    private fun openingInverseX(x: Float) = 442f + (x - 442f) / 1.6f
-    private fun openingInverseY(y: Float) = 423f + (y - 423f) / 1.6f
 }

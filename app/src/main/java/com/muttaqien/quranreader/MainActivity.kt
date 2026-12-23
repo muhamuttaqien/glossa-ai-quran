@@ -39,8 +39,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -49,7 +47,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -289,12 +286,12 @@ private fun QuranApp(
             openReadArabic(surah, reference.ayah)
             pendingFocusedAyah = reference
         } else {
-            val ayah = chapter?.verses?.firstOrNull { it.number == reference.ayah }
-                ?: return
             bookmarkedTarget = null
+            val ayah = chapter?.verses?.firstOrNull { it.number == reference.ayah }
             focusedAyah = ayah
-            markRead(reference.surah, reference.ayah)
+            pendingFocusedAyah = if (ayah == null) reference else null
         }
+        markRead(reference.surah, reference.ayah)
     }
 
     fun toggleBookmark(surah: Int, ayah: Int) {
@@ -644,6 +641,7 @@ private fun QuranApp(
                         MushafPage(
                             currentPage, night, hitMap,
                             selectedAyah = focusedAyah?.let { VerseReference(selected!!.number, it.number) }
+                                ?: pendingFocusedAyah
                                 ?: (if (player.active) verses.getOrNull(currentVerse)?.let {
                                     VerseReference(selected!!.number, it.number)
                                 } else null)
@@ -988,8 +986,9 @@ private fun ReaderHeader(
             Text(title, Modifier.weight(1f), color = TextWhite, textAlign = TextAlign.Center,
                 fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Box {
-                IconButton(onClick = { menuPage = 0; expanded = true }) {
-                    Icon(Icons.Outlined.Settings, contentDescription = "Reader settings", tint = TextWhite)
+                IconButton(onClick = { menuPage = 0; expanded = true },
+                    modifier = Modifier.semantics { contentDescription = "Reader settings" }) {
+                    Text("⋮", color = TextWhite, fontSize = 26.sp)
                 }
                 DropdownMenu(expanded = expanded, onDismissRequest = { closeMenu() }) {
                     when (menuPage) {
@@ -1341,7 +1340,8 @@ private fun PlayerBar(
             if (verse >= 0) {
                 Text(
                     "Verse ${verse + 1} of $count${range?.let { " • Range ${it.first + 1}–${it.last + 1}" } ?: ""}${if (player.loading) " • Loading…" else ""}",
-                    Modifier.fillMaxWidth(), color = Color.Gray, fontSize = 12.sp, textAlign = TextAlign.Center
+                    Modifier.fillMaxWidth(), color = Color.Gray, fontSize = 12.sp, textAlign = TextAlign.Center,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
             }
             if (player.error != null) Text(player.error!!, color = Color(0xFFFFA598), fontSize = 12.sp)
