@@ -1,5 +1,6 @@
 package com.muttaqien.quranreader
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -11,26 +12,27 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.dialog
 import androidx.compose.ui.semantics.dismiss
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
 
-// A dialog has no sheet-wide drag or nested-scroll dismissal. Only the handle owns the gesture.
+// Only the handle owns dismissal. The full-screen surface intercepts touches outside the panel.
 @Composable
 internal fun AyahDialog(onClosed: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    Dialog(
-        onDismissRequest = {},
-        properties = DialogProperties(
-            dismissOnBackPress = false, dismissOnClickOutside = false,
-            usePlatformDefaultWidth = false, decorFitsSystemWindows = false
-        )
+    BackHandler { /* Keep the panel open until the handle is dragged. */ }
+    // Measure inside the activity window. A full-width Compose dialog can measure itself
+    // against the display height instead of the space above the system navigation bar.
+    Surface(
+        modifier = Modifier.fillMaxSize().semantics { dialog() },
+        color = Color.Black.copy(alpha = 0.45f)
     ) {
         val scope = rememberCoroutineScope()
         var height by remember { mutableIntStateOf(0) }
@@ -46,7 +48,10 @@ internal fun AyahDialog(onClosed: () -> Unit, content: @Composable ColumnScope.(
             }
         }
         LaunchedEffect(Unit) { settle(false) }
-        Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.BottomCenter) {
+        Box(
+            Modifier.fillMaxSize().safeDrawingPadding().clipToBounds(),
+            contentAlignment = Alignment.BottomCenter
+        ) {
             Surface(
                 modifier = Modifier.fillMaxWidth().onSizeChanged { height = it.height }
                     .graphicsLayer { translationY = size.height * fraction },
