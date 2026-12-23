@@ -844,18 +844,26 @@ private fun QuranApp(
         ) {
             Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
                 key(surah.number, ayah.number) {
+                    val label = "${surah.name} • ${surah.number}:${ayah.number}"
+                    var selectedWord by rememberSaveable { mutableIntStateOf(-1) }
                     Text(
-                        "${surah.name} • ${surah.number}:${ayah.number}",
+                        label,
                         Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                         fontWeight = FontWeight.Bold
                     )
-                    AyahStudyPanel(ayah.morphology, Modifier.weight(1f, fill = false)) {
-                        TranslationContent(ayah, language)
+                    AyahStudyPanel(
+                        ayah.morphology, Modifier.weight(1f, fill = false),
+                        onOpenWord = { selectedWord = it }
+                    ) {
+                        TranslationContent(ayah, language, night)
                         Text(
                             "Translation: ${chapter?.let { translationCredits(it, language) }.orEmpty()}",
                             Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 12.sp
                         )
+                    }
+                    ayah.morphology.getOrNull(selectedWord)?.let { word ->
+                        GrammarPage(label, selectedWord + 1, word, night, onBack = { selectedWord = -1 })
                     }
                 }
                 HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = if (night) DarkLine else LightLine)
@@ -1377,8 +1385,16 @@ private fun translationCredits(chapter: Chapter, language: Int): String = when (
 }
 
 @Composable
-private fun TranslationContent(ayah: Ayah, language: Int) {
+private fun TranslationContent(ayah: Ayah, language: Int, night: Boolean) {
     Column {
+        Text(
+            ayah.arabic, Modifier.fillMaxWidth().padding(vertical = 10.dp),
+            color = if (night) TextWhite else ArabicBlack,
+            textAlign = TextAlign.Right, fontSize = 29.sp, lineHeight = 53.sp,
+            style = TextStyle(textDirection = TextDirection.Rtl, fontFamily = QuranArabicFont)
+        )
+        HorizontalDivider()
+        Spacer(Modifier.height(12.dp))
         if (language != 0) {
             if (language == 2) Text("ENGLISH", color = Color.Gray, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Text(ayah.translationEn, lineHeight = 25.sp)
@@ -1392,18 +1408,25 @@ private fun TranslationContent(ayah: Ayah, language: Int) {
 }
 
 @Composable
-private fun AyahCard(
-    ayah: Ayah, night: Boolean, language: Int, chapter: Chapter,
-    label: String, isBookmarked: Boolean, audioReady: Boolean,
-    play: () -> Unit, bookmark: () -> Unit, share: () -> Unit, read: () -> Unit
-) {
-    var actionsExpanded by remember { mutableStateOf(value = false) }
+internal fun ReaderCard(night: Boolean, content: @Composable () -> Unit) {
     Card(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, if (night) DarkLine else LightLine),
         colors = CardDefaults.cardColors(containerColor = if (night) CardsBlack else Paper)
     ) {
+        content()
+    }
+}
+
+@Composable
+private fun AyahCard(
+    ayah: Ayah, night: Boolean, language: Int, chapter: Chapter,
+    label: String, isBookmarked: Boolean, audioReady: Boolean,
+    play: () -> Unit, bookmark: () -> Unit, share: () -> Unit, read: () -> Unit
+) {
+    var actionsExpanded by remember { mutableStateOf(value = false) }
+    ReaderCard(night) {
         Column(
             Modifier.fillMaxWidth().clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -1444,15 +1467,7 @@ private fun AyahCard(
                     }
                 }
             }
-            Text(
-                ayah.arabic, Modifier.fillMaxWidth().padding(vertical = 10.dp),
-                color = if (night) TextWhite else ArabicBlack,
-                textAlign = TextAlign.Right, fontSize = 29.sp, lineHeight = 53.sp,
-                style = TextStyle(textDirection = TextDirection.Rtl, fontFamily = QuranArabicFont)
-            )
-            HorizontalDivider()
-            Spacer(Modifier.height(12.dp))
-            TranslationContent(ayah, language)
+            TranslationContent(ayah, language, night)
             Text(translationCredits(chapter, language), Modifier.padding(top = 12.dp), color = Color.Gray, fontSize = 11.sp)
         }
     }
