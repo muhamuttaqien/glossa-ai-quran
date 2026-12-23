@@ -48,8 +48,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
+internal enum class StudyTab(val label: String) {
+    Translation("Translation"), Morphology("Morphology"), GlossaAI("Glossa AI");
+
+    companion object {
+        fun forAyah(hasMorphology: Boolean) =
+            if (hasMorphology) entries else listOf(Translation, GlossaAI)
+    }
+}
+
 @Composable
 internal fun AyahStudyPanel(
+    reference: VerseReference,
     words: List<MorphologyWord>,
     modifier: Modifier,
     onOpenWord: (Int) -> Unit,
@@ -57,24 +67,20 @@ internal fun AyahStudyPanel(
     translation: @Composable () -> Unit
 ) {
     val translationPage = @Composable { pageModifier: Modifier ->
-        // Measure the pinned actions with Translation so Morphology can use the whole height.
+        // Include the pinned actions in the height available to both study tabs.
         Column(pageModifier.fillMaxWidth()) {
-            val limit = if (words.isEmpty()) Modifier else
-                Modifier.heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.42f)
+            val maxHeight = LocalConfiguration.current.screenHeightDp.dp * 0.42f
             Column(
-                Modifier.fillMaxWidth().weight(1f, fill = false).then(limit)
+                Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = maxHeight)
                     .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp)
             ) { translation() }
             translationActions()
         }
     }
-    if (words.isEmpty()) {
-        translationPage(modifier)
-        return
-    }
 
+    val tabs = StudyTab.forAyah(words.isNotEmpty())
     var translationHeightPx by remember { mutableIntStateOf(0) }
-    val pager = rememberPagerState(pageCount = { 2 })
+    val pager = rememberPagerState(pageCount = { tabs.size })
     val scope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme
     Column(modifier.fillMaxWidth()) {
@@ -82,31 +88,34 @@ internal fun AyahStudyPanel(
             selectedTabIndex = pager.currentPage,
             containerColor = Color.Transparent,
             contentColor = colors.primary,
-            modifier = Modifier.padding(horizontal = 20.dp)
+            modifier = Modifier.padding(horizontal = 12.dp)
         ) {
-            listOf("Translation", "Morphology").forEachIndexed { index, label ->
+            tabs.forEachIndexed { index, tab ->
                 Tab(
                     selected = pager.currentPage == index,
                     onClick = { scope.launch { pager.animateScrollToPage(index) } },
                     selectedContentColor = colors.onSurface,
                     unselectedContentColor = colors.onSurfaceVariant,
-                    text = { Text(label) }
-                )
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(tab.label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+                }
             }
         }
-        // Keep Translation measured offscreen. Only constrain Morphology, so Translation
-        // can reflow freely when the screen width, text scale or language changes.
+        // Keep Translation measured even on the last tab so the sheet never resizes on swipe.
         HorizontalPager(
             state = pager,
-            beyondViewportPageCount = 1,
+            beyondViewportPageCount = tabs.lastIndex,
             verticalAlignment = Alignment.Top,
             modifier = Modifier.fillMaxWidth()
         ) { page ->
-            if (page == 0) {
-                translationPage(Modifier.onSizeChanged { translationHeightPx = it.height })
-            } else if (translationHeightPx > 0) {
-                val height = with(LocalDensity.current) { translationHeightPx.toDp() }
-                MorphologyList(words, Modifier.height(height), onOpenWord)
+            val tab = tabs[page]
+            if (tab != StudyTab.Translation && translationHeightPx == 0) return@HorizontalPager
+            val viewport = Modifier.height(with(LocalDensity.current) { translationHeightPx.toDp() })
+            when (tab) {
+                StudyTab.Translation -> translationPage(Modifier.onSizeChanged { translationHeightPx = it.height })
+                StudyTab.Morphology -> MorphologyList(words, viewport, onOpenWord)
+                StudyTab.GlossaAI -> GlossaAiPreview(reference, pager.currentPage == page, viewport)
             }
         }
     }
