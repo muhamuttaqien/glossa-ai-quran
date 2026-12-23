@@ -154,4 +154,8 @@
     <string name="remove_recording">Hapus unduhan audio %1$s oleh %2$s dari perangkat ini?</string>
     <string name="download_failed">Unduhan %1$s belum selesai. Periksa koneksi dan ruang penyimpanan, lalu coba lagi.</string>
     <string name="remove_failed">Sebagian audio %1$s gagal dihapus. Coba lagi.</string>
+    <string name="download_all">Unduh semua 114 surah</string>
+    <string name="resume_all">Lanjutkan unduhan 114 surah</string>
+    <string name="all_audio_saved">Semua 114 surah tersedia offline</string>
+    <string name="download_all_hint">Unduh semua 114 surah dengan bacaan %1$s? Ayat yang sudah tersimpan akan dilewati. Unduhan ini membutuhkan banyak data dan ruang penyimpanan. Sebaiknya gunakan Wi-Fi.</string>
 </resources>
