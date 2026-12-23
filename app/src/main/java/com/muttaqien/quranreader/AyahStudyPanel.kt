@@ -1,5 +1,6 @@
 package com.muttaqien.quranreader
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,6 +14,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -27,10 +29,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -48,16 +52,24 @@ import kotlinx.coroutines.launch
 internal fun AyahStudyPanel(
     words: List<MorphologyWord>,
     modifier: Modifier,
+    onOpenWord: (Int) -> Unit,
+    translationActions: @Composable () -> Unit,
     translation: @Composable () -> Unit
 ) {
     val translationPage = @Composable { pageModifier: Modifier ->
-        Column(
-            pageModifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 12.dp)
-        ) { translation() }
+        // Measure the pinned actions with Translation so Morphology can use the whole height.
+        Column(pageModifier.fillMaxWidth()) {
+            val limit = if (words.isEmpty()) Modifier else
+                Modifier.heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.42f)
+            Column(
+                Modifier.fillMaxWidth().weight(1f, fill = false).then(limit)
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp)
+            ) { translation() }
+            translationActions()
+        }
     }
     if (words.isEmpty()) {
-        Column(modifier) { translationPage(Modifier) }
+        translationPage(modifier)
         return
     }
 
@@ -88,28 +100,32 @@ internal fun AyahStudyPanel(
             state = pager,
             beyondViewportPageCount = 1,
             verticalAlignment = Alignment.Top,
-            modifier = Modifier.fillMaxWidth().heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.42f)
+            modifier = Modifier.fillMaxWidth()
         ) { page ->
             if (page == 0) {
                 translationPage(Modifier.onSizeChanged { translationHeightPx = it.height })
             } else if (translationHeightPx > 0) {
                 val height = with(LocalDensity.current) { translationHeightPx.toDp() }
-                MorphologyList(words, Modifier.height(height))
+                MorphologyList(words, Modifier.height(height), onOpenWord)
             }
         }
     }
 }
 
 @Composable
-private fun MorphologyList(words: List<MorphologyWord>, modifier: Modifier) {
+private fun MorphologyList(words: List<MorphologyWord>, modifier: Modifier, onOpenWord: (Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 4.dp)
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
     ) {
         itemsIndexed(words) { index, word ->
-            if (index > 0) HorizontalDivider(color = colors.onSurface.copy(alpha = 0.10f))
-            Column(Modifier.padding(vertical = 12.dp)) {
+            if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = colors.onSurface.copy(alpha = 0.10f))
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                    .clickable(role = Role.Button, onClickLabel = "Open word ${index + 1}") { onOpenWord(index) }
+                    .padding(12.dp)
+            ) {
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -124,6 +140,7 @@ private fun MorphologyList(words: List<MorphologyWord>, modifier: Modifier) {
                             textAlign = TextAlign.Right, fontSize = 26.sp, lineHeight = 42.sp
                         )
                     )
+                    Text("›", color = colors.onSurfaceVariant, fontSize = 22.sp)
                 }
                 word.grammar?.let {
                     Text(it, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium,
@@ -142,7 +159,7 @@ private fun MorphologyList(words: List<MorphologyWord>, modifier: Modifier) {
                     append(" and ")
                     withLink(LinkAnnotation.Url("https://doi.org/10.17632/9yvrzxktmr.6", links)) { append("MASAQ") }
                 },
-                Modifier.padding(vertical = 12.dp), style = MaterialTheme.typography.bodySmall,
+                Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant, lineHeight = 20.sp
             )
         }

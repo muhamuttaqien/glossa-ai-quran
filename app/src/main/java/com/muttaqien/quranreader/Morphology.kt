@@ -3,10 +3,40 @@ package com.muttaqien.quranreader
 import java.io.IOException
 import java.io.InputStream
 
-data class MorphologyWord(val arabic: String, val gloss: String, val grammar: String?)
+data class MorphologyWord(
+    val arabic: String, val gloss: String, val grammar: String?,
+    val terms: List<GrammarTerm> = emptyList()
+)
+
+data class GrammarTerm(
+    val name: String, val arabic: String, val definition: String, val explanation: String,
+    val examples: List<String>, val sentence: String, val analysis: String
+)
 
 // Read each study file once, on the same IO dispatcher as the chapter that needs it.
 internal class Morphology(open: (String) -> InputStream) {
+    private val glossary by lazy {
+        try {
+            open("morphology/grammar.tsv").bufferedReader().useLines { lines ->
+                lines.filterNot { it.startsWith('#') || it.isBlank() }.map { line ->
+                    val fields = line.split('\t')
+                    if (fields.size != 9) throw IOException("Invalid grammar entry")
+                    GrammarTerm(
+                        fields[0], fields[1], fields[2], fields[3],
+                        fields.subList(4, 7), fields[7], fields[8]
+                    )
+                }.associateBy { it.name }
+            }
+        } catch (_: IOException) {
+            emptyMap()
+        }
+    }
+
+    private fun termsFor(grammar: String?): List<GrammarTerm> =
+        grammar?.split("; ")?.mapNotNull { name ->
+            glossary[if (name == "Majrur") "Majrur / Isim Majrur" else name]
+        }.orEmpty()
+
     private val byJuz = (1..2).associateWith { juz ->
         lazy {
             try {
@@ -21,8 +51,9 @@ internal class Morphology(open: (String) -> InputStream) {
                         val ayah = key.substringAfter(':', "").toIntOrNull()
                         if (surah == null || ayah == null) throw IOException("Invalid verse reference")
                         val ref = VerseReference(surah, ayah)
+                        val grammar = fields.getOrNull(3)
                         verses.getOrPut(ref) { mutableListOf() }
-                            .add(MorphologyWord(fields[1], fields[2], fields.getOrNull(3)))
+                            .add(MorphologyWord(fields[1], fields[2], grammar, termsFor(grammar)))
                     }
                     verses
                 }
