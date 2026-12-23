@@ -69,7 +69,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -214,6 +216,7 @@ private fun QuranApp(
     var surahs by remember { mutableStateOf<List<Surah>>(emptyList()) }
     var listError by remember { mutableStateOf<String?>(null) }
     var listRetry by remember { mutableIntStateOf(0) }
+    val juzTabState = rememberSaveableStateHolder()
     var pendingJuz by remember { mutableStateOf<Int?>(null) }
     var juzError by remember { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<Surah?>(null) }
@@ -278,6 +281,15 @@ private fun QuranApp(
             putInt("last_surah", surah)
             putInt("last_ayah", ayah)
         }
+    }
+
+    fun openSectionPage(page: Int) {
+        val first = hitMap.firstVerseOn(page) ?: return
+        val surah = surahs.firstOrNull { it.number == first.surah } ?: return
+        pendingJuz = null
+        juzError = null
+        openReadArabic(surah, first.ayah)
+        markRead(first.surah, first.ayah)
     }
 
     fun openPageAyah(reference: VerseReference) {
@@ -509,6 +521,7 @@ private fun QuranApp(
                 open = ::openReadArabic,
                 openBookmarked = ::openBookmarked,
                 openJuz = { pendingJuz = it },
+                juzTabState = juzTabState, openSectionPage = ::openSectionPage,
                 night = night,
                 modifier = Modifier.padding(padding)
             )
@@ -852,6 +865,7 @@ private fun IndexScreen(
     error: String?, juzError: String?, retry: () -> Unit,
     open: (Surah, Int) -> Unit, openBookmarked: (Surah, Int) -> Unit,
     openJuz: (Int) -> Unit,
+    juzTabState: SaveableStateHolder, openSectionPage: (Int) -> Unit,
     night: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -914,17 +928,8 @@ private fun IndexScreen(
             }
             1 -> {
                 juzError?.let { Text(it, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error) }
-                LazyColumn(Modifier.weight(1f)) {
-                    items((1..30).toList()) { number ->
-                        Row(
-                            Modifier.fillMaxWidth().clickable { openJuz(number) }.padding(22.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Juz $number", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                            Text("›", color = MaterialTheme.colorScheme.onSurface)
-                        }
-                        HorizontalDivider()
-                    }
+                juzTabState.SaveableStateProvider("juz") {
+                    JuzList(night, openJuz, openSectionPage, Modifier.weight(1f))
                 }
             }
             else -> {
@@ -948,6 +953,70 @@ private fun IndexScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun JuzList(
+    night: Boolean, openJuz: (Int) -> Unit, openPage: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var expandedJuz by rememberSaveable { mutableIntStateOf(0) }
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+
+    LazyColumn(modifier, state = listState) {
+        items(juzSections.size, key = { it + 1 }) { index ->
+            val number = index + 1
+            val parts = juzSections[index]
+            val expanded = expandedJuz == number
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Juz $number",
+                    Modifier.weight(1f).clickable { openJuz(number) }
+                        .padding(horizontal = 22.dp, vertical = 18.dp),
+                    fontWeight = FontWeight.SemiBold
+                )
+                TextButton(
+                    onClick = {
+                        expandedJuz = if (expanded) 0 else number
+                        if (!expanded) scope.launch { listState.animateScrollToItem(index) }
+                    },
+                    modifier = Modifier.padding(end = 10.dp).semantics {
+                        contentDescription = "Juz $number sections A to D"
+                        stateDescription = if (expanded) "Expanded" else "Collapsed"
+                    }
+                ) {
+                    Text(
+                        if (expanded) "A–D  ▴" else "A–D  ▾",
+                        fontSize = 14.sp,
+                        color = if (expanded) Brand else MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+            if (expanded) {
+                Column(Modifier.fillMaxWidth().background(if (night) CardsBlack else Paper)) {
+                    parts.forEach { part ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { openPage(part.pages.first) }
+                                .padding(start = 36.dp, end = 22.dp, top = 14.dp, bottom = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(part.label, fontWeight = FontWeight.Medium)
+                            Text(
+                                "Pages ${part.pages.first}–${part.pages.last}",
+                                Modifier.weight(1f).padding(horizontal = 12.dp),
+                                textAlign = TextAlign.End,
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+                            )
+                            Text("›", fontSize = 18.sp)
+                        }
+                    }
+                }
+            }
+            HorizontalDivider(Modifier.padding(horizontal = 22.dp), color = if (night) DarkLine else LightLine)
         }
     }
 }
