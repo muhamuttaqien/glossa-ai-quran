@@ -13,6 +13,11 @@ internal enum class LunaLanguage(val label: String, val replyRule: String) {
         else listOf("What is the main message of this ayah?", wordingEn)
 }
 
+// Catch a pasted credential even when it follows prose or spans a separate line.
+private val pastedKey = Regex("""\bsk-[A-Za-z0-9_-]{16,}""")
+internal fun looksLikeApiKey(question: String): Boolean =
+    (question.startsWith("sk-") && question.none { it.isWhitespace() }) || pastedKey.containsMatchIn(question)
+
 internal fun isWordingQuestion(question: String): Boolean {
     val text = question.trim().trimEnd('.', '?', '!')
     return text.equals(wordingEn.dropLast(1), ignoreCase = true) ||

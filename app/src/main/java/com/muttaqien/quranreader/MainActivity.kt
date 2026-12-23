@@ -232,14 +232,14 @@ private fun QuranApp(
         val savedReciter = Reciter.choices.firstOrNull { (_, edition) -> edition == savedEdition }
         mutableStateOf(savedReciter ?: Reciter.choices.first())
     }
-    var bookmarks by remember { mutableStateOf(preferences.getStringSet("bookmarks", emptySet())!!.toSet()) }
+    var bookmarks by remember { mutableStateOf(preferences.getStringSet("bookmarks", emptySet()).orEmpty().toSet()) }
     var lastRead by remember {
         mutableStateOf(VerseReference(
             preferences.getInt("last_surah", 0), preferences.getInt("last_ayah", 1)
         ))
     }
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    var mode by remember { mutableIntStateOf(preferences.getInt("mode", 0)) } // 0: Arabic page, 1: translation
+    var mode by remember { mutableIntStateOf(preferences.getInt("mode", 0).coerceIn(0, 1)) } // 0: Arabic page, 1: translation
     var chromeVisible by rememberSaveable { mutableStateOf(false) }
     var language by remember { mutableIntStateOf(preferences.getInt("translation_language", 1).coerceIn(0, 2)) }
     var surahs by remember { mutableStateOf<List<Surah>>(emptyList()) }
@@ -248,7 +248,7 @@ private fun QuranApp(
     val juzTabState = rememberSaveableStateHolder()
     var pendingJuz by remember { mutableStateOf<Int?>(null) }
     var juzError by remember { mutableStateOf<String?>(null) }
-    var selected by remember { mutableStateOf<Surah?>(null) }
+    var selected by rememberSaveable { mutableStateOf<Surah?>(null) }
     var openRevision by remember { mutableIntStateOf(0) }
     var chapter by remember { mutableStateOf<Chapter?>(null) }
     var chapterError by remember { mutableStateOf<String?>(null) }
@@ -269,12 +269,22 @@ private fun QuranApp(
     var pendingListen by remember { mutableStateOf<VerseReference?>(null) }
     var pendingPlay by remember { mutableStateOf<PendingPlayback?>(null) }
     var currentPage by rememberSaveable { mutableIntStateOf(1) }
-    var pageTranslations by remember { mutableStateOf<List<PageTranslation>>(emptyList()) }
-    var pageTranslationError by remember { mutableStateOf<String?>(null) }
+    var pageTranslations by remember(mode, currentPage, selected?.number) { mutableStateOf<List<PageTranslation>>(emptyList()) }
+    var pageTranslationError by remember(mode, currentPage, selected?.number) { mutableStateOf<String?>(null) }
     var pageTranslationRetry by remember { mutableIntStateOf(0) }
     val verseListState = rememberLazyListState()
 
+    fun markRead(surah: Int, ayah: Int) {
+        lastRead = VerseReference(surah, ayah)
+        preferences.edit {
+            putInt("last_surah", surah)
+            putInt("last_ayah", ayah)
+        }
+    }
+
     fun openSurah(surah: Surah, ayah: Int = 1) {
+        pendingJuz = null
+        juzError = null
         player.stop()
         currentVerse = -1
         listening = false
@@ -286,6 +296,8 @@ private fun QuranApp(
         pendingListen = null
         pendingPlay = null
         chapter = null
+        chapterError = null
+        audioError = null
         audioUrls = emptyMap()
         hitMap.pageFor(VerseReference(surah.number, ayah))?.let { currentPage = it }
         selected = surah
@@ -295,6 +307,7 @@ private fun QuranApp(
 
     fun openReadArabic(surah: Surah, ayah: Int) {
         openSurah(surah, ayah)
+        markRead(surah.number, ayah)
         mode = 0
         preferences.edit { putInt("mode", 0) }
     }
@@ -304,21 +317,10 @@ private fun QuranApp(
         bookmarkedTarget = VerseReference(surah.number, ayah)
     }
 
-    fun markRead(surah: Int, ayah: Int) {
-        lastRead = VerseReference(surah, ayah)
-        preferences.edit {
-            putInt("last_surah", surah)
-            putInt("last_ayah", ayah)
-        }
-    }
-
     fun openSectionPage(page: Int) {
         val first = hitMap.firstVerseOn(page) ?: return
         val surah = surahs.firstOrNull { it.number == first.surah } ?: return
-        pendingJuz = null
-        juzError = null
         openReadArabic(surah, first.ayah)
-        markRead(first.surah, first.ayah)
     }
 
     fun openPageAyah(reference: VerseReference) {
@@ -331,8 +333,8 @@ private fun QuranApp(
             val ayah = chapter?.verses?.firstOrNull { it.number == reference.ayah }
             focusedAyah = ayah
             pendingFocusedAyah = if (ayah == null) reference else null
+            markRead(reference.surah, reference.ayah)
         }
-        markRead(reference.surah, reference.ayah)
     }
 
     fun toggleBookmark(surah: Int, ayah: Int) {
@@ -359,40 +361,55 @@ private fun QuranApp(
         listError = null
         try { surahs = repository.surahs() }
         catch (e: CancellationException) { throw e }
-        catch (_: Exception) { listError = "Couldn't load surahs. Check your internet connection." }
+        catch (_: Exception) {
+            selected = null
+            listError = "Couldn't load surahs. Check your internet connection."
+        }
     }
     LaunchedEffect(pendingJuz) {
         val number = pendingJuz ?: return@LaunchedEffect
         juzError = null
         try {
             val reference = repository.juzStart(number)
-            val surah = surahs.firstOrNull { it.number == reference.surah }
-                ?: error("Surah list is not ready")
+            if (pendingJuz != number || tab != 1 || selected != null) return@LaunchedEffect
+            val surah = surahs.firstOrNull { it.number == reference.surah && reference.ayah in 1..it.ayahCount }
+                ?: error("Unknown Juz start")
             openReadArabic(surah, reference.ayah)
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { juzError = "Couldn't open Juz $number. Try again." }
-        finally { pendingJuz = null }
+        finally { if (pendingJuz == number) pendingJuz = null }
     }
-    LaunchedEffect(selected?.number, openRevision, chapterRetry) {
+    LaunchedEffect(selected?.number, openRevision, chapterRetry, surahs) {
         val surah = selected ?: return@LaunchedEffect
+        if (surahs.isEmpty()) return@LaunchedEffect
         chapter = null
         chapterError = null
         try { chapter = repository.chapter(surah.number) }
         catch (e: CancellationException) { throw e }
         catch (_: Exception) { chapterError = "Couldn't load verses. Try again." }
     }
-    LaunchedEffect(selected?.number, openRevision, reciter.edition, audioRetry) {
+    LaunchedEffect(selected?.number, openRevision, reciter.edition, audioRetry, surahs) {
         val surah = selected ?: return@LaunchedEffect
+        if (surahs.isEmpty()) return@LaunchedEffect
         audioUrls = emptyMap()
         audioError = null
         try { audioUrls = repository.audio(surah.number, reciter.edition) }
         catch (e: CancellationException) { throw e }
         catch (_: Exception) { audioError = "Couldn't load recitation. Try again." }
     }
-    LaunchedEffect(mode, currentPage, selected?.number, chapter, pageTranslationRetry) {
+    LaunchedEffect(chapterError, audioError, player.error, pendingFocusedAyah, pendingPlay, pendingListen) {
+        if (player.error != null) {
+            listening = false
+            chromeVisible = true
+        }
+        if ((chapterError != null && pendingFocusedAyah != null) ||
+            ((audioError != null || chapterError != null) && (pendingPlay != null || pendingListen != null))
+        ) chromeVisible = true
+    }
+    LaunchedEffect(mode, currentPage, selected?.number, chapter, pageTranslationRetry, surahs) {
         pageTranslations = emptyList()
         pageTranslationError = null
-        if (mode != 1) return@LaunchedEffect
+        if (mode != 1 || surahs.isEmpty()) return@LaunchedEffect
         val selectedChapter = chapter ?: return@LaunchedEffect
         val selectedSurah = selected ?: return@LaunchedEffect
         try {
@@ -412,9 +429,13 @@ private fun QuranApp(
     LaunchedEffect(mode, currentPage, pageTranslations) {
         if (mode == 1 && pageTranslations.isNotEmpty()) verseListState.scrollToItem(0)
     }
-    LaunchedEffect(chapter, selected?.number, pendingFocusedAyah) {
+    LaunchedEffect(chapter, selected?.number, pendingFocusedAyah, currentPage) {
         val reference = pendingFocusedAyah ?: return@LaunchedEffect
         if (selected?.number != reference.surah) return@LaunchedEffect
+        if (reference !in hitMap.versesOn(currentPage)) {
+            pendingFocusedAyah = null
+            return@LaunchedEffect
+        }
         val ayah = chapter?.verses?.firstOrNull { it.number == reference.ayah }
             ?: return@LaunchedEffect
         focusedAyah = ayah
@@ -516,6 +537,22 @@ private fun QuranApp(
         listenVerse(reference.ayah - 1)
     }
 
+    fun turnPage(page: Int) {
+        if (page !in 1..604) return
+        val first = hitMap.firstVerseOn(page) ?: return
+        pendingFocusedAyah = null
+        pendingPlay = null
+        pendingListen = null
+        bookmarkedTarget = null
+        if (!player.active && first.surah != selected?.number) {
+            val keepControls = chromeVisible
+            surahs.firstOrNull { it.number == first.surah }?.let { openSurah(it, first.ayah) }
+            chromeVisible = keepControls
+        }
+        currentPage = page
+        markRead(first.surah, first.ayah)
+    }
+
     fun backToIndex() {
         player.stop()
         currentVerse = -1
@@ -546,9 +583,13 @@ private fun QuranApp(
     }
 
     Scaffold(containerColor = if (selected != null) Background else MaterialTheme.colorScheme.background) { padding ->
-        if (selected == null) {
+        val readerSurah = selected
+        if (readerSurah == null) {
             IndexScreen(
-                surahs, tab, onTab = { tab = it }, bookmarks, lastRead,
+                surahs, tab, onTab = {
+                    tab = it
+                    pendingJuz = null
+                }, bookmarks, lastRead,
                 error = listError, juzError = juzError,
                 retry = { listRetry++ },
                 open = ::openReadArabic,
@@ -560,9 +601,13 @@ private fun QuranApp(
             )
         } else {
             val verses = chapter?.verses.orEmpty()
+            // Lazy items outlive the composition that supplied them while a new page loads.
+            val translations = pageTranslations
+            val translationFailure = pageTranslationError
+            val chapterFailure = chapterError
             val firstOnPage = hitMap.firstVerseOn(currentPage)
             val pageSurah = surahs.firstOrNull { it.number == firstOnPage?.surah }
-            val pageSurahName = pageSurah?.name ?: selected!!.name
+            val pageSurahName = pageSurah?.name ?: readerSurah.name
             val topControls: @Composable () -> Unit = {
                 ReaderChrome {
                     Column {
@@ -574,6 +619,10 @@ private fun QuranApp(
                             back = ::backToIndex,
                             reciter = reciter,
                             onReciterSelect = { next ->
+                                if (reciter == next) return@ReaderHeader
+                                pendingPlay = null
+                                pendingListen = null
+                                audioUrls = emptyMap()
                                 player.stop()
                                 currentVerse = -1
                                 listening = false
@@ -610,6 +659,7 @@ private fun QuranApp(
                             listOf("Read Arabic", "Translation").forEachIndexed { index, label ->
                                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                                     TextButton(onClick = {
+                                        pendingFocusedAyah = null
                                         mode = index
                                         chromeVisible = false
                                         preferences.edit { putInt("mode", index) }
@@ -639,6 +689,7 @@ private fun QuranApp(
                     }
                 }
             }
+            var topControlsHeightPx by remember { mutableIntStateOf(0) }
             var bottomControlsHeightPx by remember { mutableIntStateOf(0) }
             val bottomControls: @Composable () -> Unit = {
                 ReaderChrome {
@@ -649,41 +700,42 @@ private fun QuranApp(
                             textAlign = TextAlign.Center, fontSize = 13.sp,
                             maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
-                        if (audioError != null) {
+                        audioError?.let { message ->
                             Row(
                                 Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(audioError!!, Modifier.weight(1f), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                                Text(message, Modifier.weight(1f), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                                 TextButton(onClick = { audioRetry++ }) { Text("Retry") }
                             }
                         }
-                        if (mode == 0 && chapterError != null) {
+                        chapterError?.takeIf { mode == 0 }?.let { message ->
                             Row(
                                 Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(chapterError!!, Modifier.weight(1f), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                                Text(message, Modifier.weight(1f), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                                 TextButton(onClick = { chapterRetry++ }) { Text("Retry") }
                             }
                         }
                         PlayerBar(
                             player, currentVerse, verses.size, activeRange, listening,
-                            verses.isEmpty() || (audioUrls.isEmpty() && audioError == null),
+                            verses.isEmpty() || audioUrls.isEmpty(),
                             onPrevious = { playVerses((currentVerse - 1).coerceAtLeast(activeRange?.first ?: 0), activeRange) },
                             onNext = { playVerses((currentVerse + 1).coerceAtMost(activeRange?.last ?: verses.lastIndex), activeRange) },
                             onToggle = {
                                 val playingOnPage = verses.getOrNull(currentVerse)?.let {
-                                    VerseReference(selected!!.number, it.number) in hitMap.versesOn(currentPage)
+                                    VerseReference(readerSurah.number, it.number) in hitMap.versesOn(currentPage)
                                 } == true
-                                if (listening && playingOnPage) {
+                                if (player.active && !listening) {
+                                    player.toggle()
+                                } else if (listening && playingOnPage) {
                                     playVerses(currentVerse)
                                 } else if (currentVerse < 0 || !playingOnPage) {
-                                    (if (mode == 0) hitMap.firstVerseOn(currentPage)
-                                    else pageTranslations.firstOrNull()?.reference)?.let { playReference(it) }
-                                } else if (!player.active || player.error != null) {
+                                    hitMap.firstVerseOn(currentPage)?.let { playReference(it) }
+                                } else {
                                     playVerses(currentVerse, activeRange)
-                                } else player.toggle()
+                                }
                             }
                         )
                     }
@@ -695,32 +747,16 @@ private fun QuranApp(
                     if (mode == 0) {
                         MushafPage(
                             currentPage, night, hitMap,
-                            selectedAyah = focusedAyah?.let { VerseReference(selected!!.number, it.number) }
+                            selectedAyah = focusedAyah?.let { VerseReference(readerSurah.number, it.number) }
                                 ?: pendingFocusedAyah
                                 ?: (if (player.active) verses.getOrNull(currentVerse)?.let {
-                                    VerseReference(selected!!.number, it.number)
+                                    VerseReference(readerSurah.number, it.number)
                                 } else null)
                                 ?: bookmarkedTarget,
                             chromeVisible = chromeVisible,
                             onToggleControls = { chromeVisible = !chromeVisible },
-                            onPrevious = {
-                                if (currentPage > 1) {
-                                    currentPage--
-                                    bookmarkedTarget = null
-                                    hitMap.firstVerseOn(currentPage)?.let {
-                                        markRead(it.surah, it.ayah)
-                                    }
-                                }
-                            },
-                            onNext = {
-                                if (currentPage < 604) {
-                                    currentPage++
-                                    bookmarkedTarget = null
-                                    hitMap.firstVerseOn(currentPage)?.let {
-                                        markRead(it.surah, it.ayah)
-                                    }
-                                }
-                            },
+                            onPrevious = { turnPage(currentPage - 1) },
+                            onNext = { turnPage(currentPage + 1) },
                             onLongPressAt = { x, y, width, height ->
                                 hitMap.verseAt(currentPage, x, y, width, height)
                                     ?.let(::openPageAyah)
@@ -728,9 +764,9 @@ private fun QuranApp(
                             modifier = Modifier.fillMaxSize()
                         )
                     } else {
-                        if (pageTranslationError != null) {
-                            Failure(pageTranslationError!!) { pageTranslationRetry++ }
-                        } else if (pageTranslations.isEmpty()) {
+                        if (translationFailure != null) {
+                            Failure(translationFailure) { pageTranslationRetry++ }
+                        } else if (translations.isEmpty()) {
                             Loading()
                         } else LazyColumn(
                             Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
@@ -747,18 +783,19 @@ private fun QuranApp(
                             state = verseListState,
                             // The player overlays the list and can grow for playback status or errors.
                             contentPadding = PaddingValues(
+                                top = if (chromeVisible) with(LocalDensity.current) { topControlsHeightPx.toDp() } else 0.dp,
                                 bottom = if (chromeVisible) with(LocalDensity.current) {
                                     bottomControlsHeightPx.toDp()
                                 } else 0.dp
                             )
                         ) {
-                            items(pageTranslations, key = { "${it.reference.surah}:${it.reference.ayah}" }) { item ->
+                            items(translations, key = { "${it.reference.surah}:${it.reference.ayah}" }) { item ->
                                 AyahCard(
                                     item.ayah, night, language, item.chapter,
-                                    label = if (pageTranslations.any { it.surah.number != item.surah.number })
+                                    label = if (translations.any { it.surah.number != item.surah.number })
                                         "${item.surah.name} • Ayah ${item.ayah.number}" else "Ayah ${item.ayah.number}",
                                     isBookmarked = "${item.surah.number}:${item.ayah.number}" in bookmarks,
-                                    audioReady = if (item.surah.number == selected!!.number)
+                                    audioReady = if (item.surah.number == readerSurah.number)
                                         audioUrls.containsKey(item.ayah.number) else true,
                                     play = { listenReference(item.reference) },
                                     bookmark = { toggleBookmark(item.surah.number, item.ayah.number) },
@@ -770,7 +807,7 @@ private fun QuranApp(
                             }
                             item {
                                 Text(
-                                    "Arabic: King Fahd Qur'an Printing Complex (Hafs v22) • Translation: ${translationCredits(pageTranslations.first().chapter, language)}",
+                                    "Arabic: King Fahd Qur'an Printing Complex (Hafs v22) • Translation: ${translationCredits(translations.first().chapter, language)}",
                                     Modifier.fillMaxWidth().padding(20.dp),
                                     color = Color.Gray, fontSize = 12.sp, textAlign = TextAlign.Center
                                 )
@@ -779,7 +816,8 @@ private fun QuranApp(
                     }
                     AnimatedVisibility(
                         visible = chromeVisible,
-                        modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
+                        modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                            .onSizeChanged { topControlsHeightPx = it.height },
                         enter = slideInVertically(animationSpec = tween(ReaderChromeAnimationDurationMs)) { -it } + fadeIn(tween(ReaderChromeAnimationDurationMs)),
                         exit = slideOutVertically(animationSpec = tween(ReaderChromeAnimationDurationMs)) { -it } + fadeOut(tween(ReaderChromeAnimationDurationMs))
                     ) { topControls() }
@@ -794,7 +832,7 @@ private fun QuranApp(
             } else {
                 Column(Modifier.fillMaxSize().padding(padding).background(MaterialTheme.colorScheme.background)) {
                     topControls()
-                    if (chapterError != null) Failure(chapterError!!) { chapterRetry++ }
+                    if (chapterFailure != null) Failure(chapterFailure) { chapterRetry++ }
                     else if (chapter == null) Loading()
                 }
             }
@@ -842,7 +880,8 @@ private fun QuranApp(
                 RangeRepeatSelector(rangePlays, onSelect = { rangePlays = it })
                 Spacer(Modifier.height(8.dp))
                 Button(onClick = {
-                    val range = PlaybackRange(from!! - 1, to!! - 1, rangePlays)
+                    if (!validRange) return@Button
+                    val range = PlaybackRange(from - 1, to - 1, rangePlays)
                     rangeSurah = null
                     playReference(VerseReference(targetSurah.number, range.first + 1), range)
                 }, enabled = validRange && canStart) {
@@ -1292,12 +1331,14 @@ private fun MushafPage(
     var dragOffset by remember(page) { mutableFloatStateOf(0f) }
     var settling by remember(page) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val visiblePage by rememberUpdatedState(page)
     fun settle(target: Float) {
         if (settling) return
         settling = true
         scope.launch {
             val animation = Animatable(dragOffset)
             animation.animateTo(target, tween(220)) { dragOffset = value }
+            if (visiblePage != page) return@launch
             when {
                 target > 0f -> onNext()
                 target < 0f -> onPrevious()
@@ -1533,7 +1574,7 @@ private fun PlayerBar(
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
             }
-            if (player.error != null) Text(player.error!!, color = Color(0xFFFFA598), fontSize = 12.sp)
+            player.error?.let { Text(it, color = Color(0xFFFFA598), fontSize = 12.sp) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 val canGoPrevious = verse > (range?.first ?: 0) && !audioLoading
                 val canGoNext = verse in 0 until (range?.last ?: count - 1) && !audioLoading

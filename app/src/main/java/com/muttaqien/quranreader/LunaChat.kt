@@ -85,7 +85,7 @@ internal fun LunaChat(access: LunaAccess, surah: Surah, ayah: Ayah, active: Bool
     fun send() {
         if (!canSend || job != null) return
         val question = draft.text.trim()
-        if (question.startsWith("sk-") && !question.contains(' ')) {
+        if (looksLikeApiKey(question)) {
             draft = TextFieldValue()
             error = "Enter API keys only in Settings."
             return
