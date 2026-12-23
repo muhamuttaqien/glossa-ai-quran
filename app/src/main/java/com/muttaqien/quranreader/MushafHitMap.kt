@@ -6,12 +6,17 @@ import org.json.JSONObject
 import kotlin.math.abs
 
 /**
- * Hit boxes for the bundled Madinah Mushaf images. The source coordinates are
- * adapted from GitCreativeCode/quran-ayah-coords (CC BY-SA 4.0); see the
- * attribution beside ayah_bounds.json. A long press near a verse boundary
- * returns null, leaving the page unchanged.
+ * Hit boxes for the bundled Madinah Mushaf images. Opening-page coordinates
+ * use the original mapping adapted from GitCreativeCode/quran-ayah-coords
+ * (CC BY-SA 4.0); regular-page boxes come from the PNG generator's glyph
+ * positions. A long press near a verse boundary leaves the page unchanged.
  */
 class MushafHitMap(private val context: Context) {
+    private val originalPngPages: JSONObject by lazy {
+        context.assets.open("mushaf/original_png_ayah_bounds.json").bufferedReader().use {
+            JSONObject(it.readText())
+        }
+    }
     private val pages: JSONObject by lazy {
         context.assets.open("mushaf/ayah_bounds.json").bufferedReader().use {
             JSONObject(it.readText())
@@ -55,6 +60,10 @@ class MushafHitMap(private val context: Context) {
         if (page !in 1..604 || width <= 0 || height <= 0 ||
             x !in 0f..width.toFloat() || y !in 0f..height.toFloat()
         ) return null
+        if (page > 2) {
+            if (width != 884 || height != 1430) return null
+            return originalPngVerseAt(page, x, y)
+        }
         if (page <= 2 && width == 884 && height == 1290) {
             return verseAt(page, openingInverseX(x) / 2f, openingInverseY(y) / 2f, 442, 645)
         }
@@ -107,6 +116,19 @@ class MushafHitMap(private val context: Context) {
         if (page !in 1..604 || width <= 0 || height <= 0 ||
             (page <= 2 && !openingPageSize(width, height))
         ) return emptyList()
+        if (page > 2) {
+            if (width != 884 || height != 1430) return emptyList()
+            val bounds = originalPngPages.optJSONArray(page.toString()) ?: return emptyList()
+            return buildList {
+                for (index in 0 until bounds.length()) {
+                    val box = bounds.getJSONArray(index)
+                    if (box.getInt(1) == reference.surah && box.getInt(2) == reference.ayah) {
+                        add(RectF(box.getInt(3).toFloat(), box.getInt(5).toFloat(),
+                            box.getInt(4).toFloat(), box.getInt(6).toFloat()))
+                    }
+                }
+            }
+        }
         val bounds = pages.optJSONArray(page.toString()) ?: return emptyList()
         val areas = mutableListOf<RectF>()
         for (index in 0 until bounds.length()) {
@@ -134,6 +156,31 @@ class MushafHitMap(private val context: Context) {
     private fun imageY(page: Int, sourceY: Float, height: Int): Float =
         if (page <= 2) (200f + (sourceY - 125f) * 245f / 589f) * height / 645f
         else (sourceY - 24f) * height / 1590f
+
+    private fun originalPngVerseAt(page: Int, x: Float, y: Float): VerseReference? {
+        val bounds = originalPngPages.optJSONArray(page.toString()) ?: return null
+        var match: VerseReference? = null
+        var line = -1
+        for (index in 0 until bounds.length()) {
+            val box = bounds.getJSONArray(index)
+            if (x < box.getInt(3) || x > box.getInt(4) ||
+                y < box.getInt(5) + 3 || y > box.getInt(6) - 3
+            ) continue
+            val reference = VerseReference(box.getInt(1), box.getInt(2))
+            if (match != null && match != reference) return null
+            match = reference
+            line = box.getInt(0)
+        }
+        val reference = match ?: return null
+        for (index in 0 until bounds.length()) {
+            val box = bounds.getJSONArray(index)
+            if (box.getInt(0) != line ||
+                (box.getInt(1) == reference.surah && box.getInt(2) == reference.ayah)
+            ) continue
+            if (abs(x - box.getInt(3)) < 10f || abs(x - box.getInt(4)) < 10f) return null
+        }
+        return reference
+    }
 
     private fun openingPageSize(width: Int, height: Int): Boolean =
         (width == 442 && height == 645) || (width == 884 && height == 1290)
