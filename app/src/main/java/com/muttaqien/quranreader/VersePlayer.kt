@@ -6,7 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-/** Playback remains in the activity for this first version (no background service). */
+/** Activity-scoped playback. MediaPlayer callbacks and commands run on the main thread. */
 class VersePlayer {
     var playing by mutableStateOf(false)
         private set
@@ -17,68 +17,146 @@ class VersePlayer {
     var error by mutableStateOf<String?>(null)
         private set
 
-    private var media: MediaPlayer? = null
-    private var generation = 0
+    private class Track(val url: String, val onAdvance: () -> Unit = {}) {
+        var media: MediaPlayer? = null
+        var ready = false
+        var linked = false
+
+        fun release() {
+            val old = media
+            media = null
+            ready = false
+            linked = false
+            old?.release()
+        }
+    }
+
+    private val attributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+        .build()
+    private var current: Track? = null
+    private var queued: Track? = null
+    private var finished: (() -> Unit)? = null
 
     fun play(url: String, onFinished: () -> Unit) {
         stop()
-        error = null
+        finished = onFinished
+        active = true
         loading = true
-        val current = generation
+        val first = Track(url)
+        current = first
+        prepare(first)
+    }
+
+    /** Only continuous playback queues a successor. Listen always plays one track. */
+    fun enqueue(url: String, onAdvance: () -> Unit) {
+        if (current == null) return
+        check(queued == null)
+        val next = Track(url, onAdvance)
+        queued = next
+        prepare(next)
+    }
+
+    private fun prepare(track: Track) {
         try {
-            val player = MediaPlayer()
-            media = player
-            player.setAudioAttributes(
-                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
-            )
-            player.setOnPreparedListener {
-                if (current == generation) {
-                    loading = false
-                    it.start()
-                    playing = true
+            val media = MediaPlayer()
+            track.media = media
+            media.setAudioAttributes(attributes)
+            media.setOnPreparedListener {
+                if (track.media === it) {
+                    track.ready = true
+                    if (current === track) start(track) else linkIfReady()
                 }
             }
-            player.setOnCompletionListener {
-                if (current == generation) {
-                    playing = false
-                    active = false
-                    onFinished()
-                }
+            media.setOnCompletionListener {
+                if (current === track && track.media === it) advance(track)
             }
-            player.setOnErrorListener { _, _, _ ->
-                if (current == generation) {
-                    loading = false
-                    playing = false
-                    active = false
-                    error = "Couldn't play audio. Check your connection and try again."
-                }
+            media.setOnErrorListener { failed, _, _ ->
+                if (track.media === failed) handleFailure(track)
                 true
             }
-            player.setDataSource(url)
-            player.prepareAsync()
-            active = true
+            media.setDataSource(track.url)
+            media.prepareAsync()
         } catch (_: Exception) {
+            handleFailure(track)
+        }
+    }
+
+    private fun start(track: Track) {
+        try {
+            // Android starts a linked successor automatically at the stream boundary.
+            if (!track.linked) track.media!!.start()
+            loading = false
+            playing = true
+            linkIfReady()
+        } catch (_: IllegalStateException) {
+            handleFailure(track)
+        }
+    }
+
+    private fun linkIfReady() {
+        val now = current ?: return
+        val next = queued ?: return
+        if (!now.ready || !next.ready || next.linked) return
+        try {
+            val media = now.media ?: return
+            if (playing && !media.isPlaying) return
+            media.setNextMediaPlayer(next.media)
+            next.linked = true
+        } catch (_: RuntimeException) {
+            // Some devices reject chaining. Keep the prepared track for manual start.
+        }
+    }
+
+    private fun advance(previous: Track) {
+        val next = queued
+        queued = null
+        current = next
+        previous.release()
+        if (next == null) {
+            val done = finished
+            stop()
+            done?.invoke()
+            return
+        }
+        // A slow connection may still be preparing this same track. Do not reopen it.
+        playing = false
+        loading = true
+        next.onAdvance()
+        if (next.ready) start(next) else if (next.media == null) prepare(next)
+    }
+
+    private fun handleFailure(track: Track) {
+        if (track === queued) {
+            // A failed prefetch must not interrupt a recitation. Retry when due.
+            if (track.linked) runCatching { current?.media?.setNextMediaPlayer(null) }
+            track.release()
+        } else if (track === current) {
             stop()
             error = "Couldn't play audio. Check your connection and try again."
         }
     }
 
     fun toggle() {
-        val player = media ?: return
+        val media = current?.media ?: return
         if (loading) return
         try {
-            if (player.isPlaying) player.pause() else player.start()
-            playing = player.isPlaying
+            if (playing) media.pause() else media.start()
+            playing = !playing
+            linkIfReady()
         } catch (_: IllegalStateException) { stop() }
     }
 
     fun stop() {
-        generation++
-        media?.release()
-        media = null
+        current?.release()
+        queued?.release()
+        current = null
+        queued = null
+        finished = null
         playing = false
         loading = false
         active = false
+        error = null
     }
 }
