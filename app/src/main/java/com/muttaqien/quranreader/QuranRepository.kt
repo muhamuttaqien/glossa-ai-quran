@@ -29,7 +29,6 @@ data class Ayah(
 
 data class Chapter(val verses: List<Ayah>, val translatorId: String, val translatorEn: String)
 data class VerseReference(val surah: Int, val ayah: Int)
-data class PageVerse(val reference: VerseReference, val surahName: String, val juz: Int)
 
 data class Reciter(val label: String, val edition: String) {
     companion object {
@@ -57,19 +56,6 @@ class QuranRepository(private val context: Context) {
         }
     }
 
-    suspend fun pageVerses(page: Int): List<PageVerse> = withContext(Dispatchers.IO) {
-        require(page in 1..604)
-        val ayahs = fetch("page/$page/quran-uthmani", "mushaf-page-$page.json")
-            .getJSONObject("data").getJSONArray("ayahs")
-        (0 until ayahs.length()).map { index ->
-            val ayah = ayahs.getJSONObject(index)
-            val surah = ayah.getJSONObject("surah")
-            PageVerse(
-                VerseReference(surah.getInt("number"), ayah.getInt("numberInSurah")),
-                surah.getString("englishName"), ayah.getInt("juz")
-            )
-        }
-    }
     suspend fun juzStart(juz: Int): VerseReference = withContext(Dispatchers.IO) {
         require(juz in 1..30)
         val first = fetch("juz/$juz/quran-uthmani?limit=1", "juz-start-$juz.json")

@@ -9,12 +9,17 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -37,6 +42,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -73,6 +80,7 @@ import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -107,6 +115,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import android.graphics.BitmapFactory
 
@@ -239,7 +248,6 @@ private fun QuranApp(
     var pendingListen by remember { mutableStateOf<VerseReference?>(null) }
     var pendingPlay by remember { mutableStateOf<VerseReference?>(null) }
     var currentPage by rememberSaveable { mutableIntStateOf(1) }
-    var pageVerses by remember { mutableStateOf<List<PageVerse>>(emptyList()) }
     var pageTranslations by remember { mutableStateOf<List<PageTranslation>>(emptyList()) }
     var pageTranslationError by remember { mutableStateOf<String?>(null) }
     var pageTranslationRetry by remember { mutableIntStateOf(0) }
@@ -391,13 +399,6 @@ private fun QuranApp(
         focusedAyah = ayah
         markRead(reference.surah, reference.ayah)
         pendingFocusedAyah = null
-    }
-    LaunchedEffect(currentPage, selected?.number) {
-        if (selected == null) return@LaunchedEffect
-        pageVerses = emptyList()
-        try { pageVerses = repository.pageVerses(currentPage) }
-        catch (e: CancellationException) { throw e }
-        catch (_: Exception) { /* The bundled image and tap map remain usable. */ }
     }
 
     fun prepareVerse(index: Int): String? {
@@ -592,8 +593,11 @@ private fun QuranApp(
                                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text(pageSurahName, fontSize = 13.sp)
-                                Text(pageVerses.firstOrNull()?.let { "Juz ${it.juz}" } ?: "", fontSize = 13.sp)
+                                Text(
+                                    pageSurahName, Modifier.weight(1f).padding(end = 12.dp),
+                                    fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+                                )
+                                Text(juzSectionForPage(currentPage)?.label.orEmpty(), fontSize = 13.sp)
                             }
                         }
                     }
@@ -957,6 +961,7 @@ private fun IndexScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun JuzList(
     night: Boolean, openJuz: (Int) -> Unit, openPage: (Int) -> Unit,
@@ -964,54 +969,67 @@ private fun JuzList(
 ) {
     var expandedJuz by rememberSaveable { mutableIntStateOf(0) }
     val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
 
     LazyColumn(modifier, state = listState) {
         items(juzSections.size, key = { it + 1 }) { index ->
             val number = index + 1
             val parts = juzSections[index]
             val expanded = expandedJuz == number
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "Juz $number",
-                    Modifier.weight(1f).clickable { openJuz(number) }
-                        .padding(horizontal = 22.dp, vertical = 18.dp),
-                    fontWeight = FontWeight.SemiBold
-                )
-                TextButton(
-                    onClick = {
-                        expandedJuz = if (expanded) 0 else number
-                        if (!expanded) scope.launch { listState.animateScrollToItem(index) }
-                    },
-                    modifier = Modifier.padding(end = 10.dp).semantics {
-                        contentDescription = "Juz $number sections A to D"
-                        stateDescription = if (expanded) "Expanded" else "Collapsed"
-                    }
-                ) {
-                    Text(
-                        if (expanded) "A–D  ▴" else "A–D  ▾",
-                        fontSize = 14.sp,
-                        color = if (expanded) Brand else MaterialTheme.colorScheme.onSurface
-                    )
+            val transition = updateTransition(expanded, label = "Juz disclosure")
+            val angle by transition.animateFloat(
+                transitionSpec = { tween(240) }, label = "Juz arrow"
+            ) { if (it) 180f else 0f }
+            val requester = remember { BringIntoViewRequester() }
+            // Let the rows settle before revealing only the portion below the viewport.
+            LaunchedEffect(expanded) {
+                if (expanded && !transition.currentState) {
+                    snapshotFlow { transition.currentState && !transition.isRunning }.first { it }
+                    if (!listState.isScrollInProgress) requester.bringIntoView()
                 }
             }
-            if (expanded) {
-                Column(Modifier.fillMaxWidth().background(if (night) CardsBlack else Paper)) {
-                    parts.forEach { part ->
-                        Row(
-                            Modifier.fillMaxWidth().clickable { openPage(part.pages.first) }
-                                .padding(start = 36.dp, end = 22.dp, top = 14.dp, bottom = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(part.label, fontWeight = FontWeight.Medium)
-                            Text(
-                                "Pages ${part.pages.first}–${part.pages.last}",
-                                Modifier.weight(1f).padding(horizontal = 12.dp),
-                                textAlign = TextAlign.End,
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
-                            )
-                            Text("›", fontSize = 18.sp)
+            Column(Modifier.fillMaxWidth().bringIntoViewRequester(requester)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Juz $number",
+                        Modifier.weight(1f).clickable { openJuz(number) }
+                            .padding(horizontal = 22.dp, vertical = 18.dp),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    TextButton(
+                        onClick = { expandedJuz = if (expanded) 0 else number },
+                        modifier = Modifier.padding(end = 10.dp).semantics {
+                            contentDescription = "Juz $number sections A to D"
+                            stateDescription = if (expanded) "Expanded" else "Collapsed"
+                        }
+                    ) {
+                        val tint = if (expanded) Brand else MaterialTheme.colorScheme.onSurface
+                        Text("A–D", fontSize = 14.sp, color = tint)
+                        Spacer(Modifier.size(6.dp))
+                        Text("▾", Modifier.graphicsLayer { rotationZ = angle }, fontSize = 14.sp, color = tint)
+                    }
+                }
+                transition.AnimatedVisibility(
+                    visible = { it },
+                    enter = expandVertically(tween(280), expandFrom = Alignment.Top) + fadeIn(tween(200)),
+                    exit = shrinkVertically(tween(220), shrinkTowards = Alignment.Top) + fadeOut(tween(150))
+                ) {
+                    Column(Modifier.fillMaxWidth().background(if (night) CardsBlack else Paper)) {
+                        parts.forEach { part ->
+                            Row(
+                                Modifier.fillMaxWidth().clickable(enabled = expanded) { openPage(part.pages.first) }
+                                    .padding(start = 36.dp, end = 22.dp, top = 14.dp, bottom = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(part.label, fontWeight = FontWeight.Medium)
+                                Text(
+                                    "Pages ${part.pages.first}–${part.pages.last}",
+                                    Modifier.weight(1f).padding(horizontal = 12.dp),
+                                    textAlign = TextAlign.End,
+                                    fontSize = 13.sp,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+                                )
+                                Text("›", fontSize = 18.sp)
+                            }
                         }
                     }
                 }
