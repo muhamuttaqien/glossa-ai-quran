@@ -227,7 +227,6 @@ private fun QuranApp(
     var audioError by remember { mutableStateOf<String?>(null) }
     var audioRetry by remember { mutableIntStateOf(0) }
     var currentVerse by remember { mutableIntStateOf(-1) }
-    var singleAyahPlayback by remember { mutableStateOf(false) }
     var focusedAyah by remember { mutableStateOf<Ayah?>(null) }
     var bookmarkedTarget by remember { mutableStateOf<VerseReference?>(null) }
     var pendingFocusedAyah by remember { mutableStateOf<VerseReference?>(null) }
@@ -391,7 +390,6 @@ private fun QuranApp(
             return
         }
         currentVerse = index
-        singleAyahPlayback = singleAyah
         val reference = VerseReference(surah.number, verses[index].number)
         if (reference !in hitMap.versesOn(currentPage)) {
             currentPage = hitMap.pageFor(reference) ?: verses[index].page
@@ -549,7 +547,7 @@ private fun QuranApp(
                                     (if (mode == 0) hitMap.firstVerseOn(currentPage)
                                     else pageTranslations.firstOrNull()?.reference)?.let { playReference(it) }
                                 } else if (!player.active) {
-                                    startVerse(currentVerse, singleAyahPlayback)
+                                    startVerse(currentVerse)
                                 } else player.toggle()
                             }
                         )
