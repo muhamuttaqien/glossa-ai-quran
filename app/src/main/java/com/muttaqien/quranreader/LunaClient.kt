@@ -95,6 +95,8 @@ internal class LunaClient(private val readKey: () -> String, glossary: () -> Str
             question under 100 characters. For wording questions, stay focused on Arabic grammar.
             Use these grammar terms when relevant, explaining them in the required language:
             $terms
+            ${language.replyRule} Use complete sentences in that language, including each follow-up.
+            Arabic script is for short quotations only unless replying in Arabic in Auto mode.
         """.trimIndent()
         val context = JSONObject().put("surah", surah.name).put("reference", "${surah.number}:${ayah.number}")
             .put("arabic", ayah.arabic)
@@ -113,7 +115,7 @@ internal class LunaClient(private val readKey: () -> String, glossary: () -> Str
             context.put("word_notes", JSONArray().apply {
                 ayah.morphology.forEach { word ->
                     val note = JSONObject().put("word", word.arabic).put("grammar", word.grammar)
-                    if (!wording && language != LunaLanguage.Indonesian) note.put("gloss", word.gloss)
+                    if (!wording) note.put("gloss", if (language == LunaLanguage.Indonesian) word.indonesian else word.gloss)
                     put(note)
                 }
             })
@@ -123,7 +125,7 @@ internal class LunaClient(private val readKey: () -> String, glossary: () -> Str
             input.put(JSONObject().put("role", role).put("content", text))
         }
         message("user", context.toString())
-        if (!wording) history.takeLast(4).forEach {
+        if (!wording) history.filter { language.acceptsProse(it.answer) }.takeLast(4).forEach {
             message("user", it.question)
             message("assistant", it.answer)
         }
@@ -144,7 +146,16 @@ internal class LunaClient(private val readKey: () -> String, glossary: () -> Str
             // Keep the parent free to disconnect a blocking read on Stop or sheet dismissal.
             launch {
                 try {
-                    stream(connection, body, history.map { it.question } + question) { send(it) }
+                    // Never flash unchecked language in a fixed-language conversation.
+                    var final: LunaReply? = null
+                    stream(connection, body, history.map { it.question } + question) {
+                        if (language == LunaLanguage.Auto) send(it) else final = it
+                    }
+                    if (language != LunaLanguage.Auto) {
+                        val reply = final ?: throw LunaFailure(UiMessage(R.string.api_empty))
+                        if (!language.acceptsProse(reply.answer)) throw LunaFailure(UiMessage(R.string.reply_mismatch))
+                        send(reply.copy(followUps = reply.followUps.filter(language::acceptsProse)))
+                    }
                 } catch (error: Exception) {
                     // A cancelled socket can report EOF or IOException after disconnect().
                     currentCoroutineContext().ensureActive()

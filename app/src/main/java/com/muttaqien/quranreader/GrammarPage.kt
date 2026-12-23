@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,7 +39,7 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 internal fun GrammarPage(
-    title: String, word: MorphologyWord, night: Boolean, onBack: () -> Unit
+    title: String, word: MorphologyWord?, terms: List<GrammarTerm>?, night: Boolean, onBack: () -> Unit
 ) {
     val ui = LocalUi.current
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -54,21 +56,23 @@ internal fun GrammarPage(
                     style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium
                 )
             }
-            // Only the cards scroll. Measure the trailing space with the expanded content.
-            Column(
-                Modifier.fillMaxWidth().weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(bottom = 24.dp)
+            LazyColumn(
+                Modifier.fillMaxWidth().weight(1f),
+                contentPadding = PaddingValues(bottom = 24.dp)
             ) {
-                if (word.terms.isEmpty()) {
-                    ReaderCard(night) {
-                        Text(
-                            word.grammar ?: ui(R.string.transliteration, word.gloss),
-                            Modifier.padding(20.dp), lineHeight = 24.sp
-                        )
+                when {
+                    terms == null -> item { CircularProgressIndicator(Modifier.padding(20.dp)) }
+                    terms.isEmpty() -> item {
+                        val fallback = word?.let {
+                            it.labels(ui.language) ?: if (ui.language == AppLanguage.Arabic) it.arabicNote
+                            else ui(R.string.transliteration, it.meaning(ui.language))
+                        }
+                        ReaderCard(night) {
+                            Text(fallback ?: ui(R.string.glossary_error), Modifier.padding(20.dp), lineHeight = 24.sp)
+                        }
                     }
+                    else -> items(terms) { term -> TermCard(term, night) }
                 }
-                word.terms.forEach { term -> TermCard(term, night) }
             }
         }
     }
@@ -77,16 +81,39 @@ internal fun GrammarPage(
 @Composable
 private fun TermCard(term: GrammarTerm, night: Boolean) {
     val ui = LocalUi.current
+    val localized = term.localized
+    val arabic = ui.language == AppLanguage.Arabic && localized != null
+    val indonesian = ui.language == AppLanguage.Indonesian && localized != null
+    val definition = when {
+        arabic -> localized.definitionAr
+        indonesian -> localized.definitionId
+        else -> term.definition
+    }
+    val analysis = when {
+        arabic -> localized.analysisAr
+        indonesian -> localized.analysisId
+        else -> term.analysis
+    }
     var expanded by rememberSaveable { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     ReaderCard(night) {
         Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 18.dp)) {
-            Text(term.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-            ArabicLine(term.arabic, Modifier.padding(vertical = 8.dp))
+            Text(
+                if (arabic) term.arabic else term.name,
+                Modifier.padding(bottom = if (arabic) 12.dp else 0.dp).semantics { heading() },
+                style = MaterialTheme.typography.titleMedium
+            )
+            if (!arabic) ArabicLine(term.arabic, Modifier.padding(vertical = 8.dp))
             HorizontalDivider(color = colors.onSurface.copy(alpha = 0.12f))
-            Text(term.definition, Modifier.padding(top = 12.dp), lineHeight = 24.sp)
-            Text(term.explanation, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium,
+            Text(definition, Modifier.padding(top = 12.dp), lineHeight = 24.sp)
+            if (!arabic && !indonesian) Text(term.explanation, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant, lineHeight = 22.sp)
+            if (arabic || indonesian) {
+                ArabicLine(term.sentence.substringBefore(" — "), Modifier.padding(top = 8.dp))
+                if (indonesian) Text(localized.sentenceId, lineHeight = 24.sp)
+                Text(analysis, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant, lineHeight = 22.sp)
+            }
             Row(
                 Modifier.fillMaxWidth().semantics {
                     stateDescription = if (expanded) ui(R.string.expanded) else ui(R.string.collapsed)
@@ -98,19 +125,21 @@ private fun TermCard(term: GrammarTerm, night: Boolean) {
             }
             AnimatedVisibility(visible = expanded) {
                 Column(Modifier.padding(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    term.examples.forEach { example ->
+                    term.examples.forEachIndexed { index, example ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(example.substringAfter(" — "), Modifier.weight(1f).padding(end = 8.dp),
+                            if (!arabic) Text(if (indonesian) localized.examplesId[index] else example.substringAfter(" — "), Modifier.weight(1f).padding(end = 8.dp),
                                 style = MaterialTheme.typography.bodyMedium)
                             ArabicLine(example.substringBefore(" — "), Modifier.weight(1f))
                         }
                     }
-                    HorizontalDivider(color = colors.onSurface.copy(alpha = 0.12f))
-                    Text(ui(R.string.sentence_example), style = MaterialTheme.typography.labelLarge)
-                    ArabicLine(term.sentence.substringBefore(" — "))
-                    Text(term.sentence.substringAfter(" — "), lineHeight = 24.sp)
-                    Text(term.analysis, style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onSurfaceVariant, lineHeight = 22.sp)
+                    if (!arabic && !indonesian) {
+                        HorizontalDivider(color = colors.onSurface.copy(alpha = 0.12f))
+                        Text(ui(R.string.sentence_example), style = MaterialTheme.typography.labelLarge)
+                        ArabicLine(term.sentence.substringBefore(" — "))
+                        Text(term.sentence.substringAfter(" — "), lineHeight = 24.sp)
+                        Text(term.analysis, style = MaterialTheme.typography.bodyMedium,
+                            color = colors.onSurfaceVariant, lineHeight = 22.sp)
+                    }
                 }
             }
         }

@@ -83,12 +83,13 @@
     <string name="translation_credit">الترجمة: %1$s</string>
     <string name="english_heading">الإنجليزية</string>
     <string name="indonesian_heading">الإندونيسية</string>
-    <string name="morphology">النحو والصرف</string>
+    <string name="ayah_handle">اسحب إلى الأسفل هنا لإغلاق لوحة الآية</string>
+    <string name="morphology">التحليل اللغوي</string>
     <string name="word">الكلمة %1$d</string>
     <string name="open_word">عرض الكلمة %1$d</string>
     <string name="study_sources">مصادر الدراسة</string>
     <string name="and_word">و</string>
-    <string name="back_to_morphology">العودة إلى النحو والصرف</string>
+    <string name="back_to_morphology">العودة إلى التحليل اللغوي</string>
     <string name="transliteration">الكتابة الصوتية: %1$s</string>
     <string name="examples">أمثلة</string>
     <string name="sentence_example">مثال في جملة</string>
@@ -142,4 +143,7 @@
     <string name="api_incomplete">لم تكتمل الإجابة. جرّب سؤالًا أقصر.</string>
     <string name="api_failed">تعذّر على GPT-6 Luna إكمال الإجابة.</string>
     <string name="api_closed">انقطع الاتصال قبل اكتمال الإجابة.</string>
+    <string name="reply_mismatch">تعذّر التحقق من أن الإجابة باللغة المختارة. حاول مرة أخرى.</string>
+    <string name="full_glossary">المعجم الكامل</string>
+    <string name="glossary_error">تعذّر تحميل المعجم.</string>
 </resources>

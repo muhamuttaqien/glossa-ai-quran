@@ -25,7 +25,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
@@ -101,10 +100,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -130,7 +125,6 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
@@ -196,6 +190,7 @@ private val LightScheme = lightColorScheme(
     primary = Brand, onPrimary = TextWhite,
     background = Color(0xFFF7F6F2), surface = Paper,
     onSurface = Ink, secondary = Gold, outlineVariant = LightLine,
+    surfaceContainerLow = Color(0xFFFCFCFB), onSurfaceVariant = Color(0xFF555552),
 )
 
 private val SepiaPaper = Color(0xFFF6ECD5)
@@ -211,7 +206,7 @@ private val SepiaScheme = lightColorScheme(
     surfaceTint = Color.Transparent,
     outline = Color(0xFF89775D), outlineVariant = Color(0xFFD5C4A4),
     surfaceBright = Color(0xFFFCF4E3), surfaceDim = Color(0xFFE1D1B1),
-    surfaceContainerLowest = Color(0xFFFCF4E3), surfaceContainerLow = SepiaPaper,
+    surfaceContainerLowest = Color(0xFFFCF4E3), surfaceContainerLow = Color(0xFFFAF1DC),
     surfaceContainer = SepiaPaper, surfaceContainerHigh = Color(0xFFF2E6CC),
     surfaceContainerHighest = Color(0xFFEADABC),
 )
@@ -911,75 +906,52 @@ private fun QuranApp(
     val ayah = focusedAyah
     val surah = selected
     if (ayah != null && surah != null) {
-        ModalBottomSheet(
-            onDismissRequest = { focusedAyah = null },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)
-        ) {
-            // The Material drag handle sits above this column and retains native dismissal.
-            Column(
-                Modifier.fillMaxWidth()
-                    .nestedScroll(AyahSheetScrollBoundary)
-                    .pointerInput(Unit) {
-                        // Catch vertical drags that start on non-scrolling content (tabs, gaps, actions).
-                        detectVerticalDragGestures { change, _ -> change.consume() }
-                    }
-                    .padding(bottom = 8.dp)
-            ) {
-                key(surah.number, ayah.number) {
-                    var showArabic by remember { mutableStateOf(false) }
-                    val label = "${surah.name} • ${surah.number}:${ayah.number}"
-                    Text(
-                        label,
-                        Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-                        fontWeight = FontWeight.Bold
-                    )
-                    AyahStudyPanel(
-                        ayah.morphology,
-                        Modifier.weight(1f, fill = false),
-                        onOpenWord = { index ->
-                            val title = "${surah.name} · ${surah.number}:${ayah.number} · ${ui(R.string.word, index + 1)}"
-                            context.startActivity(GrammarActivity.intent(context, title, ayah.morphology[index]))
-                        },
-                        lunaPage = { active, viewport ->
-                            key(luna.keyVersion) { LunaChat(luna, surah, ayah, active, viewport) }
-                        },
-                        translationActions = {
-                            HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                            // Keep Listen within reach of the right thumb in either layout direction.
-                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                AyahActions(
-                                    isBookmarked = "${surah.number}:${ayah.number}" in bookmarks,
-                                    audioReady = audioUrls.containsKey(ayah.number),
-                                    bookmark = { toggleBookmark(surah.number, ayah.number) },
-                                    share = { chapter?.let { shareAyah(surah, ayah, it) } },
-                                    listen = { listenVerse(ayah.number - 1) }
-                                )
-                            }
-                        }
-                    ) { maxHeight ->
+        AyahDialog(onClosed = { focusedAyah = null }) {
+            key(surah.number, ayah.number) {
+                var showArabic by remember { mutableStateOf(false) }
+                val label = "${surah.name} • ${surah.number}:${ayah.number}"
+                Text(
+                    label,
+                    Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                    fontWeight = FontWeight.Bold
+                )
+                AyahStudyPanel(
+                    ayah.morphology,
+                    Modifier.weight(1f, fill = false),
+                    onOpenWord = { index ->
+                        val title = "${if (ui.language == AppLanguage.Arabic) surah.arabicName else surah.name} · ${surah.number}:${ayah.number} · ${ui(R.string.word, index + 1)}"
+                        context.startActivity(GrammarActivity.intent(context, title, ayah.morphology[index]))
+                    },
+                    lunaPage = { active, viewport ->
+                        key(luna.keyVersion) { LunaChat(luna, surah, ayah, active, viewport) }
+                    },
+                    arabic = { maxHeight ->
                         ArabicDisclosure(ayah, night, maxHeight, showArabic) { showArabic = !showArabic }
-                        TranslationContent(ayah, language)
-                        Text(
-                            ui(R.string.translation_credit, chapter?.let { translationCredits(it, language) }.orEmpty()),
-                            Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 12.sp
-                        )
+                    },
+                    translationActions = {
+                        HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                        // Keep Listen within reach of the right thumb in either layout direction.
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            AyahActions(
+                                isBookmarked = "${surah.number}:${ayah.number}" in bookmarks,
+                                audioReady = audioUrls.containsKey(ayah.number),
+                                bookmark = { toggleBookmark(surah.number, ayah.number) },
+                                share = { chapter?.let { shareAyah(surah, ayah, it) } },
+                                listen = { listenVerse(ayah.number - 1) }
+                            )
+                        }
                     }
+                ) {
+                    TranslationContent(ayah, language)
+                    Text(
+                        ui(R.string.translation_credit, chapter?.let { translationCredits(it, language) }.orEmpty()),
+                        Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 12.sp
+                    )
                 }
             }
         }
     }
-}
-
-// Let children scroll first, then absorb only the leftover vertical distance and velocity
-// at either end. Horizontal motion remains available for switching study tabs.
-internal object AyahSheetScrollBoundary : NestedScrollConnection {
-    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource) =
-        Offset(0f, available.y)
-
-    override suspend fun onPostFling(consumed: Velocity, available: Velocity) =
-        Velocity(0f, available.y)
 }
 
 @Composable
@@ -1499,17 +1471,12 @@ private fun ArabicDisclosure(ayah: Ayah, night: Boolean, maxHeight: Dp, expanded
             .graphicsLayer { clip = true; alpha = progress.value }
             .layout { measurable, constraints ->
                 val passage = measurable.measure(constraints)
-                val height = arabicRevealHeight(passage.height, maxHeight.roundToPx(), progress.value)
+                val height = (passage.height * progress.value).roundToInt()
                 layout(passage.width, height) { passage.placeRelative(0, 0) }
             }
-        ArabicPassage(ayah, night, reveal)
+        ArabicPassage(ayah, night, reveal.heightIn(max = maxHeight).verticalScroll(rememberScrollState()))
     }
 }
-
-// Only the part that can be seen should determine the speed of a long ayah.
-// Once open, expose the entire passage to the sheet's existing scroll container.
-internal fun arabicRevealHeight(fullHeight: Int, viewport: Int, progress: Float): Int =
-    if (progress >= 1f) fullHeight else (minOf(fullHeight, viewport) * progress).roundToInt()
 
 @Composable
 private fun ArabicPassage(ayah: Ayah, night: Boolean, modifier: Modifier = Modifier) {

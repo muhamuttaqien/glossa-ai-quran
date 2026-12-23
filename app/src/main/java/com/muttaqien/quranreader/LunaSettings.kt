@@ -211,7 +211,7 @@ private fun LanguagePicker(language: LunaLanguage, enabled: Boolean, onSelect: (
     val ui = LocalUi.current
     BoxWithConstraints(
         Modifier.fillMaxWidth().padding(top = 8.dp)
-            .background(Color(0xFF202020), RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f), RoundedCornerShape(12.dp))
             .padding(4.dp).selectableGroup()
     ) {
         // Let the longest label keep its full width on narrow screens and with large system text.
@@ -220,7 +220,7 @@ private fun LanguagePicker(language: LunaLanguage, enabled: Boolean, onSelect: (
             val selected = item == language
             Box(
                 modifier.clip(RoundedCornerShape(9.dp))
-                    .background(if (selected) Color(0xFF494949) else Color.Transparent)
+                    .background(if (selected) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f) else Color.Transparent)
                     .selectable(selected, enabled = enabled, role = Role.RadioButton) { onSelect(item) }
                     .heightIn(min = 48.dp),
                 contentAlignment = Alignment.Center
@@ -230,7 +230,7 @@ private fun LanguagePicker(language: LunaLanguage, enabled: Boolean, onSelect: (
                     LunaLanguage.English -> R.string.english
                     LunaLanguage.Indonesian -> R.string.indonesian
                 }
-                Text(ui(label), color = Color.White, style = MaterialTheme.typography.labelMedium,
+                Text(ui(label), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelMedium,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
             }
         }

@@ -83,6 +83,7 @@
     <string name="translation_credit">Terjemahan: %1$s</string>
     <string name="english_heading">INGGRIS</string>
     <string name="indonesian_heading">INDONESIA</string>
+    <string name="ayah_handle">Geser ke bawah di sini untuk menutup panel ayat</string>
     <string name="morphology">Morfologi</string>
     <string name="word">Kata ke-%1$d</string>
     <string name="open_word">Buka kata ke-%1$d</string>
@@ -142,4 +143,7 @@
     <string name="api_incomplete">Jawaban tidak lengkap. Ajukan pertanyaan lebih singkat.</string>
     <string name="api_failed">GPT-6 Luna gagal menyelesaikan jawaban.</string>
     <string name="api_closed">Koneksi terputus sebelum jawaban selesai.</string>
+    <string name="reply_mismatch">Bahasa jawaban tidak dapat dipastikan sesuai dengan pilihan Anda. Silakan coba lagi.</string>
+    <string name="full_glossary">Glosarium lengkap</string>
+    <string name="glossary_error">Glosarium tidak dapat dimuat.</string>
 </resources>

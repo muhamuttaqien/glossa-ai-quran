@@ -2,6 +2,7 @@ package com.muttaqien.quranreader
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -32,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -65,17 +67,27 @@ internal fun AyahStudyPanel(
     onOpenWord: (Int) -> Unit,
     lunaPage: @Composable (Boolean, Modifier) -> Unit,
     translationActions: @Composable () -> Unit,
-    translation: @Composable (maxHeight: Dp) -> Unit
+    arabic: @Composable (maxHeight: Dp) -> Unit,
+    translation: @Composable () -> Unit
 ) {
     val ui = LocalUi.current
     val translationPage = @Composable { pageModifier: Modifier ->
         // Include the pinned actions in the height available to both study tabs.
         Column(pageModifier.fillMaxWidth()) {
-            val maxHeight = LocalConfiguration.current.screenHeightDp.dp * 0.42f
-            Column(
-                Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = maxHeight)
-                    .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp)
-            ) { translation(maxHeight) }
+            val readingLimit = LocalConfiguration.current.screenHeightDp.dp * 0.42f
+            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+                // Reserve the disclosure row and both viewports before opening the Arabic text.
+                // The translation's measured height and scroll range never depend on its sibling.
+                val available = (maxHeight - 48.dp).coerceAtLeast(0.dp)
+                val translationLimit = minOf(readingLimit, available * 0.6f)
+                Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+                    arabic(available - translationLimit)
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(max = translationLimit)
+                            .verticalScroll(rememberScrollState()).padding(vertical = 12.dp)
+                    ) { translation() }
+                }
+            }
             translationActions()
         }
     }
@@ -108,7 +120,7 @@ internal fun AyahStudyPanel(
         HorizontalPager(
             state = pager,
             beyondViewportPageCount = tabs.lastIndex,
-            verticalAlignment = Alignment.Top,
+            verticalAlignment = Alignment.Bottom,
             modifier = Modifier.fillMaxWidth()
         ) { page ->
             val tab = tabs[page]
@@ -127,6 +139,7 @@ internal fun AyahStudyPanel(
 private fun MorphologyList(words: List<MorphologyWord>, modifier: Modifier, onOpenWord: (Int) -> Unit) {
     val ui = LocalUi.current
     val colors = MaterialTheme.colorScheme
+    val context = LocalContext.current
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
@@ -144,7 +157,7 @@ private fun MorphologyList(words: List<MorphologyWord>, modifier: Modifier, onOp
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("${index + 1}.", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-                    Text(word.gloss, Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                    Text(word.meaning(ui.language), Modifier.weight(1f), fontWeight = FontWeight.Medium)
                     Text(
                         word.forQpcFont(), Modifier.weight(1f),
                         style = MaterialTheme.typography.titleLarge.copy(
@@ -154,11 +167,17 @@ private fun MorphologyList(words: List<MorphologyWord>, modifier: Modifier, onOp
                     )
                     Text("›", color = colors.onSurfaceVariant, fontSize = 22.sp)
                 }
-                word.grammar?.let {
+                word.labels(ui.language)?.let {
                     Text(it, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium,
                         lineHeight = 22.sp, color = colors.onSurfaceVariant)
                 }
             }
+        }
+        item {
+            Text(ui(R.string.full_glossary),
+                Modifier.fillMaxWidth().clickable(role = Role.Button) {
+                    context.startActivity(GrammarActivity.glossaryIntent(context))
+                }.padding(12.dp), color = colors.primary, fontWeight = FontWeight.Medium)
         }
         item {
             val links = TextLinkStyles(style = SpanStyle(textDecoration = TextDecoration.Underline))

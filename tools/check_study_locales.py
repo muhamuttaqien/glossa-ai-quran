@@ -1,0 +1,55 @@
+"""Check offline study files against the original ordered notes, without network access."""
+from collections import Counter
+from pathlib import Path
+import re
+
+ROOT = Path(__file__).resolve().parents[1] / "app/src/main/assets/morphology"
+
+
+def rows(name):
+    for line in (ROOT / name).read_text(encoding="utf-8").splitlines():
+        if line.strip() and not line.startswith("#"):
+            yield line.split("\t")
+
+
+def check():
+    glossary = list(rows("grammar.tsv"))
+    cards = list(rows("cards.tsv"))
+    names = {row[0] for row in glossary}
+    assert len(names) == len(glossary) == len(cards) == 169
+    assert names == {row[0] for row in cards}
+    for name, definition, arabic, examples, sentence, analysis, explanation in cards:
+        examples = examples.split("/")
+        assert len(examples) == 3
+        assert all(x.strip() for x in (definition, *examples, sentence, analysis)), name
+        for text in (arabic, explanation):
+            assert re.search("[ء-ي]", text) and not re.search("[A-Za-z]", text), name
+
+    positions = Counter()
+    glosses = {}
+    for juz, expected in enumerate((2522, 2578, 2622, 2506, 2579), 1):
+        source = list(rows(f"juz{juz}.tsv"))
+        notes = list(rows(f"gloss{juz}.tsv"))
+        assert len(notes) == len(source) == expected
+        for word, (key, indonesian, arabic) in zip(source, notes):
+            ref = word[0]
+            positions[ref] += 1
+            assert key == f"{ref}:{positions[ref]}", key
+            assert re.search("[A-Za-z]", indonesian) and "??" not in indonesian, key
+            assert re.search("[ء-ي]", arabic) and not re.search("[A-Za-z]", arabic), key
+            glosses[key] = indonesian
+            if len(word) == 3:
+                assert ref in ("2:1", "3:1")
+                continue
+            for term in word[3].split("; "):
+                assert term in names or term == "Majrur", (key, term)
+    assert len(positions) == 640 and len(glosses) == 12807
+    # Regression checks for a source split, nulls and the final word after realignment.
+    for key, expected in {"2:2:4": "keraguan", "2:181:3": "setelah", "2:181:11": "Allah",
+                          "2:197:29": "akal budi", "4:147:11": "Maha Mengetahui"}.items():
+        assert glosses[key] == expected, key
+    print(f"Checked {len(positions)} verses, {len(glosses)} words and {len(cards)} cards")
+
+
+if __name__ == "__main__":
+    check()
