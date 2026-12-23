@@ -71,6 +71,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -99,6 +100,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalDensity
 import androidx.core.view.WindowCompat
@@ -898,9 +900,9 @@ private fun AyahActionText(
 ) {
     Text(
         label,
-        modifier.clickable(
+        modifier.clip(RoundedCornerShape(12.dp)).clickable(
             interactionSource = remember { MutableInteractionSource() },
-            indication = null,
+            indication = ripple(bounded = true, color = color),
             role = Role.Button,
             enabled = enabled,
             onClick = onClick
