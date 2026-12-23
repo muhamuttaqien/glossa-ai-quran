@@ -12,3 +12,8 @@ internal val juzSections = List(30) { juzIndex ->
         JuzSection("Juz ${juzIndex + 1}${'A' + part}", first..last)
     }
 }
+
+private val sectionsInReadingOrder = juzSections.flatten()
+
+internal fun juzSectionForPage(page: Int): JuzSection? =
+    sectionsInReadingOrder.firstOrNull { page in it.pages }
