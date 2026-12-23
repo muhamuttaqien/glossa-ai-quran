@@ -70,8 +70,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
@@ -108,6 +106,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -224,6 +223,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Keep the launch artwork out of the running activity, including during transitions.
+        window.setBackgroundDrawableResource(android.R.color.black)
         val repository = QuranRepository(applicationContext)
         setContent {
             val settings = remember { AppPreferences(applicationContext) }
@@ -268,7 +269,7 @@ private fun QuranApp(
     var surahs by remember { mutableStateOf<List<Surah>>(emptyList()) }
     var listError by remember { mutableStateOf<UiMessage?>(null) }
     var listRetry by remember { mutableIntStateOf(0) }
-    val juzTabState = rememberSaveableStateHolder()
+    val indexTabState = rememberSaveableStateHolder()
     var pendingJuz by remember { mutableStateOf<Int?>(null) }
     var juzError by remember { mutableStateOf<UiMessage?>(null) }
     var selected by rememberSaveable { mutableStateOf<Surah?>(null) }
@@ -615,7 +616,7 @@ private fun QuranApp(
                 openBookmarked = ::openBookmarked,
                 openJuz = { pendingJuz = it },
                 openSettings = { showSettings = true },
-                juzTabState = juzTabState, openSectionPage = ::openSectionPage,
+                indexTabState = indexTabState, openSectionPage = ::openSectionPage,
                 night = night,
                 modifier = Modifier.padding(padding)
             )
@@ -1040,12 +1041,13 @@ private fun IndexScreen(
     error: UiMessage?, juzError: UiMessage?, retry: () -> Unit,
     open: (Surah, Int) -> Unit, openBookmarked: (Surah, Int) -> Unit,
     openJuz: (Int) -> Unit, openSettings: () -> Unit,
-    juzTabState: SaveableStateHolder, openSectionPage: (Int) -> Unit,
+    indexTabState: SaveableStateHolder, openSectionPage: (Int) -> Unit,
     night: Boolean,
     modifier: Modifier = Modifier
 ) {
     val ui = LocalUi.current
-    var query by rememberSaveable { mutableStateOf("") }
+    val tabs = listOf(R.string.surah_tab, R.string.juz_tab, R.string.bookmarks_tab)
+    val focus = LocalFocusManager.current
     Column(modifier.fillMaxSize()) {
         Surface(color = SurfaceBlack) {
             Column {
@@ -1059,11 +1061,12 @@ private fun IndexScreen(
                         Icon(Icons.Filled.Settings, ui(R.string.settings), tint = TextWhite, modifier = Modifier.size(21.dp))
                     }
                 }
-                TabRow(selectedTabIndex = tab, containerColor = SurfaceBlack, contentColor = Brand) {
-                    listOf(ui(R.string.surah_tab), ui(R.string.juz_tab), ui(R.string.bookmarks_tab)).forEachIndexed { index, title ->
-                        Tab(selected = tab == index, onClick = { onTab(index) }, text = {
-                            Text(title, fontSize = 12.sp, color = if (tab == index) TextWhite else TextWhite.copy(alpha = 0.6f))
-                        })
+                MaterialTheme(colorScheme = ReaderChromeScheme) {
+                    ReaderTabs(tabs, tab) { index ->
+                        if (index != tab) {
+                            focus.clearFocus()
+                            onTab(index)
+                        }
                     }
                 }
             }
@@ -1091,47 +1094,61 @@ private fun IndexScreen(
         }
         if (error != null) { Failure(error, retry); return@Column }
         if (surahs.isEmpty()) { Loading(); return@Column }
-        when (tab) {
-            0 -> {
-                OutlinedTextField(
-                    query, onValueChange = { query = it },
-                    placeholder = { Text(ui(R.string.search_surahs)) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp)
-                )
-                val filtered = surahs.filter {
-                    it.number.toString() == query.trim() ||
-                        it.name.contains(query.trim(), ignoreCase = true) ||
-                        it.arabicName.contains(query.trim())
-                }
-                if (filtered.isEmpty()) Text(ui(R.string.no_surahs), Modifier.padding(24.dp))
-                LazyColumn(Modifier.weight(1f)) { items(filtered, key = { it.number }) { SurahRow(it, night) { open(it, 1) } } }
+        val pager = rememberPagerState(initialPage = tab) { tabs.size }
+        LaunchedEffect(tab) {
+            if (pager.currentPage != tab || pager.currentPageOffsetFraction != 0f) {
+                pager.animateScrollToPage(tab)
             }
-            1 -> {
-                juzError?.let { Text(ui(it), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error) }
-                juzTabState.SaveableStateProvider("juz") {
-                    JuzList(night, openJuz, openSectionPage, Modifier.weight(1f))
-                }
-            }
-            else -> {
-                val entries = bookmarks.asSequence().mapNotNull { key ->
-                    val parts = key.split(':')
-                    val surah = surahs.firstOrNull { it.number == parts.getOrNull(0)?.toIntOrNull() }
-                    val ayah = parts.getOrNull(1)?.toIntOrNull()
-                    if (surah != null && ayah != null && ayah in 1..surah.ayahCount) surah to ayah else null
-                }.sortedWith(compareBy({ it.first.number }, { it.second })).toList()
-                if (entries.isEmpty()) Text(ui(R.string.no_bookmarks), Modifier.padding(24.dp))
-                LazyColumn(Modifier.weight(1f)) {
-                    items(entries, key = { "${it.first.number}:${it.second}" }) { (surah, ayah) ->
-                        Row(
-                            Modifier.fillMaxWidth().clickable { openBookmarked(surah, ayah) }.padding(22.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("${surah.name} • ${ui(R.string.verse, ayah)}", Modifier.weight(1f))
-                            Text("★", color = if (night) TextWhite else Gold)
+        }
+        HorizontalPager(
+            state = pager, modifier = Modifier.fillMaxWidth().weight(1f),
+            userScrollEnabled = false
+        ) { page ->
+            indexTabState.SaveableStateProvider(page) {
+                Column(Modifier.fillMaxSize()) {
+                    when (page) {
+                        0 -> {
+                            var query by rememberSaveable { mutableStateOf("") }
+                            OutlinedTextField(
+                                query, onValueChange = { query = it },
+                                placeholder = { Text(ui(R.string.search_surahs)) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp)
+                            )
+                            val filtered = surahs.filter {
+                                it.number.toString() == query.trim() ||
+                                    it.name.contains(query.trim(), ignoreCase = true) ||
+                                    it.arabicName.contains(query.trim())
+                            }
+                            if (filtered.isEmpty()) Text(ui(R.string.no_surahs), Modifier.padding(24.dp))
+                            LazyColumn(Modifier.weight(1f)) { items(filtered, key = { it.number }) { SurahRow(it, night) { open(it, 1) } } }
                         }
-                        HorizontalDivider()
+                        1 -> {
+                            juzError?.let { Text(ui(it), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error) }
+                            JuzList(night, openJuz, openSectionPage, Modifier.weight(1f))
+                        }
+                        else -> {
+                            val entries = bookmarks.asSequence().mapNotNull { key ->
+                                val parts = key.split(':')
+                                val surah = surahs.firstOrNull { it.number == parts.getOrNull(0)?.toIntOrNull() }
+                                val ayah = parts.getOrNull(1)?.toIntOrNull()
+                                if (surah != null && ayah != null && ayah in 1..surah.ayahCount) surah to ayah else null
+                            }.sortedWith(compareBy({ it.first.number }, { it.second })).toList()
+                            if (entries.isEmpty()) Text(ui(R.string.no_bookmarks), Modifier.padding(24.dp))
+                            LazyColumn(Modifier.weight(1f)) {
+                                items(entries, key = { "${it.first.number}:${it.second}" }) { (surah, ayah) ->
+                                    Row(
+                                        Modifier.fillMaxWidth().clickable { openBookmarked(surah, ayah) }.padding(22.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("${surah.name} • ${ui(R.string.verse, ayah)}", Modifier.weight(1f))
+                                        Text("★", color = if (night) TextWhite else Gold)
+                                    }
+                                    HorizontalDivider()
+                                }
+                            }
+                        }
                     }
                 }
             }
