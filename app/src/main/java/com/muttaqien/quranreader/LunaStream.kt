@@ -56,7 +56,7 @@ private fun questionKey(text: String) =
 private fun completedReply(raw: StringBuilder, asked: List<String>): LunaReply {
     val result = JSONObject(raw.toString())
     val answer = (result.opt("answer") as? String)?.trim().orEmpty()
-    if (answer.isBlank()) throw LunaFailure("GPT-6 Luna returned no text. Try a shorter question.")
+    if (answer.isBlank()) throw LunaFailure(UiMessage(R.string.api_empty))
     val questions = result.optJSONArray("follow_ups") ?: return LunaReply(answer)
     val seen = asked.mapTo(mutableSetOf(), ::questionKey)
     val followUps = buildList {
@@ -99,13 +99,13 @@ internal suspend fun readLunaStream(
             }
             "response.completed" -> {
                 if (refusal.isNotBlank()) return
-                if (raw.isBlank()) throw LunaFailure("GPT-6 Luna returned no text. Try a shorter question.")
+                if (raw.isBlank()) throw LunaFailure(UiMessage(R.string.api_empty))
                 emit(completedReply(raw, asked))
                 return
             }
-            "response.incomplete" -> throw LunaFailure("Reply incomplete. Try a shorter question.")
-            "error", "response.failed" -> throw LunaFailure("GPT-6 Luna could not finish this reply.")
+            "response.incomplete" -> throw LunaFailure(UiMessage(R.string.api_incomplete))
+            "error", "response.failed" -> throw LunaFailure(UiMessage(R.string.api_failed))
         }
     }
-    throw LunaFailure("Connection closed before the reply was complete.")
+    throw LunaFailure(UiMessage(R.string.api_closed))
 }

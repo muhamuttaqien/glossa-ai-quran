@@ -16,14 +16,14 @@ import org.json.JSONObject
 
 internal const val LUNA_MODEL = "gpt-6-luna"
 internal data class LunaTurn(val question: String, val answer: String)
-internal class LunaFailure(val notice: String) : IOException(notice)
+internal class LunaFailure(val notice: UiMessage) : IOException()
 
 // Never surface an upstream body or exception message. Either could contain credentials.
-internal fun lunaNotice(error: Exception): String = when (error) {
+internal fun lunaNotice(error: Exception): UiMessage = when (error) {
     is LunaFailure -> error.notice
-    is SocketTimeoutException -> "OpenAI took too long to respond. Try again."
-    is IOException -> "Connection interrupted. Check your internet connection."
-    else -> "Could not load a reply. Please try again."
+    is SocketTimeoutException -> UiMessage(R.string.api_timeout)
+    is IOException -> UiMessage(R.string.api_interrupted)
+    else -> UiMessage(R.string.api_reply_failure)
 }
 
 internal class LunaClient(private val readKey: () -> String, glossary: () -> String) {
@@ -31,7 +31,7 @@ internal class LunaClient(private val readKey: () -> String, glossary: () -> Str
 
     private fun connect(path: String, token: String? = null): HttpsURLConnection {
         val key = token ?: try { readKey() } catch (_: Exception) {
-            throw LunaFailure("Could not read the saved key. Replace it in Glossa AI settings.")
+            throw LunaFailure(UiMessage(R.string.api_key_unreadable))
         }
         return (URL("https://api.openai.com/v1/$path").openConnection() as HttpsURLConnection).apply {
             instanceFollowRedirects = false
@@ -47,11 +47,11 @@ internal class LunaClient(private val readKey: () -> String, glossary: () -> Str
         if (code in 200..299) return
         connection.errorStream?.close()
         throw LunaFailure(when (code) {
-            401 -> "API key rejected. Check your key in Glossa AI settings."
-            403, 404 -> "Access denied. Check your key permissions and access to GPT-6 Luna."
-            429 -> "OpenAI limit reached. Check API billing and usage limits or try again later."
-            in 500..599 -> "OpenAI is temporarily unavailable. Try again later."
-            else -> "OpenAI could not complete the request (HTTP $code)."
+            401 -> UiMessage(R.string.api_key_rejected)
+            403, 404 -> UiMessage(R.string.api_denied)
+            429 -> UiMessage(R.string.api_limit)
+            in 500..599 -> UiMessage(R.string.api_unavailable)
+            else -> UiMessage(R.string.api_http, code)
         })
     }
 
@@ -60,7 +60,7 @@ internal class LunaClient(private val readKey: () -> String, glossary: () -> Str
         try {
             checkStatus(connection)
             val model = connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
-            if (model.optString("id") != LUNA_MODEL) throw LunaFailure("Unexpected model response.")
+            if (model.optString("id") != LUNA_MODEL) throw LunaFailure(UiMessage(R.string.api_unexpected))
         } finally { connection.disconnect() }
     }
 

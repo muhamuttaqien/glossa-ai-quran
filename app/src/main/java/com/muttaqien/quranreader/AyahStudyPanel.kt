@@ -48,8 +48,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
-internal enum class StudyTab(val label: String) {
-    Translation("Translation"), Morphology("Morphology"), GlossaAI("Glossa AI");
+internal enum class StudyTab(val label: Int) {
+    Translation(R.string.translation), Morphology(R.string.morphology), GlossaAI(R.string.ai_name);
 
     companion object {
         fun forAyah(hasMorphology: Boolean) =
@@ -66,6 +66,7 @@ internal fun AyahStudyPanel(
     translationActions: @Composable () -> Unit,
     translation: @Composable () -> Unit
 ) {
+    val ui = LocalUi.current
     val translationPage = @Composable { pageModifier: Modifier ->
         // Include the pinned actions in the height available to both study tabs.
         Column(pageModifier.fillMaxWidth()) {
@@ -98,7 +99,7 @@ internal fun AyahStudyPanel(
                     unselectedContentColor = colors.onSurfaceVariant,
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text(tab.label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+                    Text(ui(tab.label), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
                 }
             }
         }
@@ -123,6 +124,7 @@ internal fun AyahStudyPanel(
 
 @Composable
 private fun MorphologyList(words: List<MorphologyWord>, modifier: Modifier, onOpenWord: (Int) -> Unit) {
+    val ui = LocalUi.current
     val colors = MaterialTheme.colorScheme
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
@@ -132,7 +134,7 @@ private fun MorphologyList(words: List<MorphologyWord>, modifier: Modifier, onOp
             if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = colors.onSurface.copy(alpha = 0.10f))
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                    .clickable(role = Role.Button, onClickLabel = "Open word ${index + 1}") { onOpenWord(index) }
+                    .clickable(role = Role.Button, onClickLabel = ui(R.string.open_word, index + 1)) { onOpenWord(index) }
                     .padding(12.dp)
             ) {
                 Row(
@@ -161,11 +163,11 @@ private fun MorphologyList(words: List<MorphologyWord>, modifier: Modifier, onOp
             val links = TextLinkStyles(style = SpanStyle(textDecoration = TextDecoration.Underline))
             Text(
                 buildAnnotatedString {
-                    append("Arabic: ")
+                    append("${ui(R.string.arabic)}: ")
                     withLink(LinkAnnotation.Url("https://tanzil.net/", links)) { append("Tanzil") }
-                    append("\nStudy sources: ")
+                    append("\n${ui(R.string.study_sources)}: ")
                     withLink(LinkAnnotation.Url("https://corpus.quran.com/", links)) { append("Quranic Arabic Corpus") }
-                    append(" and ")
+                    append(" ${ui(R.string.and_word)} ")
                     withLink(LinkAnnotation.Url("https://doi.org/10.17632/9yvrzxktmr.6", links)) { append("MASAQ") }
                 },
                 Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall,

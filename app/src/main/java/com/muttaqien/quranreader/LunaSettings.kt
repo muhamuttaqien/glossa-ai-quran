@@ -92,6 +92,7 @@ internal class LunaAccess(context: Context) {
 
 @Composable
 internal fun LunaSettings(access: LunaAccess, dismiss: () -> Unit) {
+    val ui = LocalUi.current
     // Deliberately keep a replacement key out of saved instance state and never prefill it.
     var draft by remember { mutableStateOf("") }
     var language by remember { mutableStateOf(access.language) }
@@ -110,7 +111,7 @@ internal fun LunaSettings(access: LunaAccess, dismiss: () -> Unit) {
             try { block() }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) {
-                notice = if (testing) lunaNotice(e) else "Unable to update the key on this device."
+                notice = if (testing) ui(lunaNotice(e)) else ui(R.string.key_update_failed)
             } finally { busy = false }
         }
     }
@@ -138,22 +139,22 @@ internal fun LunaSettings(access: LunaAccess, dismiss: () -> Unit) {
         },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("Reply language", style = type.labelLarge, color = colors.onSurface)
+                Text(ui(R.string.reply_language), style = type.labelLarge, color = colors.onSurface)
                 LanguagePicker(language, enabled = !busy, onSelect = { language = it })
-                Text("Auto follows your question’s language.", Modifier.padding(top = 6.dp),
+                Text(ui(R.string.auto_hint), Modifier.padding(top = 6.dp),
                     style = type.bodySmall, color = colors.onSurfaceVariant)
-                Text("OpenAI API key", Modifier.padding(top = 20.dp), style = type.labelLarge, color = colors.onSurface)
+                Text(ui(R.string.api_key), Modifier.padding(top = 20.dp), style = type.labelLarge, color = colors.onSurface)
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { draft = it; notice = null; removing = false },
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                        .semantics { contentDescription = "OpenAI API key" },
+                        .semantics { contentDescription = ui(R.string.api_key) },
                     enabled = !busy,
                     singleLine = true,
                     textStyle = type.bodyMedium,
                     shape = RoundedCornerShape(12.dp),
                     placeholder = {
-                        Text(if (access.configured) "Paste to replace saved key" else "sk-…", style = type.bodyMedium)
+                        Text(if (access.configured) ui(R.string.replace_key) else "sk-…", style = type.bodyMedium)
                     },
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -164,17 +165,17 @@ internal fun LunaSettings(access: LunaAccess, dismiss: () -> Unit) {
                         removing = false
                         runAction(testing = true) {
                             access.client.test(token.ifEmpty { null })
-                            notice = "Model access verified. No question was sent."
+                            notice = ui(R.string.verify_success)
                         }
-                    }) { Text("Test key", color = colors.onSurface.copy(alpha = if (valid && !busy) 1f else 0.38f)) }
+                    }) { Text(ui(R.string.test_key), color = colors.onSurface.copy(alpha = if (valid && !busy) 1f else 0.38f)) }
                     if (access.configured) {
                         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                             TextButton(enabled = !busy, onClick = {
                                 if (!removing) {
                                     removing = true
-                                    notice = "Remove the saved key from this device?"
+                                    notice = ui(R.string.remove_prompt)
                                 } else runAction { access.forget(); dismiss() }
-                            }) { Text(if (removing) "Confirm removal" else "Remove key", color = colors.error) }
+                            }) { Text(if (removing) ui(R.string.confirm_removal) else ui(R.string.remove_key), color = colors.error) }
                         }
                     }
                 }
@@ -183,11 +184,11 @@ internal fun LunaSettings(access: LunaAccess, dismiss: () -> Unit) {
                         color = if (removing) colors.error else colors.onSurface)
                 }
                 Text(
-                    "Your key is encrypted on this device. OpenAI bills API usage separately.",
+                    ui(R.string.key_privacy),
                     style = type.bodySmall, color = colors.onSurfaceVariant
                 )
                 Text(
-                    "OpenAI receives your question, the ayah, relevant notes and up to four previous exchanges.",
+                    ui(R.string.ai_context),
                     Modifier.padding(top = 6.dp), style = type.bodySmall, color = colors.onSurfaceVariant
                 )
             }
@@ -197,16 +198,17 @@ internal fun LunaSettings(access: LunaAccess, dismiss: () -> Unit) {
                 enabled = !busy && valid,
                 colors = ButtonDefaults.buttonColors(containerColor = colors.onSurface, contentColor = colors.surface),
                 onClick = { runAction { access.save(token, enable, language); dismiss() } }
-            ) { Text(if (busy) "Working…" else "Save") }
+            ) { Text(if (busy) ui(R.string.working) else ui(R.string.save)) }
         },
         dismissButton = {
-            TextButton(enabled = !busy, onClick = dismiss) { Text("Cancel", color = colors.onSurfaceVariant) }
+            TextButton(enabled = !busy, onClick = dismiss) { Text(ui(R.string.cancel), color = colors.onSurfaceVariant) }
         }
     )
 }
 
 @Composable
 private fun LanguagePicker(language: LunaLanguage, enabled: Boolean, onSelect: (LunaLanguage) -> Unit) {
+    val ui = LocalUi.current
     BoxWithConstraints(
         Modifier.fillMaxWidth().padding(top = 8.dp)
             .background(Color(0xFF202020), RoundedCornerShape(12.dp))
@@ -223,7 +225,12 @@ private fun LanguagePicker(language: LunaLanguage, enabled: Boolean, onSelect: (
                     .heightIn(min = 48.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(item.label, color = Color.White, style = MaterialTheme.typography.labelMedium,
+                val label = when (item) {
+                    LunaLanguage.Auto -> R.string.automatic
+                    LunaLanguage.English -> R.string.english
+                    LunaLanguage.Indonesian -> R.string.indonesian
+                }
+                Text(ui(label), color = Color.White, style = MaterialTheme.typography.labelMedium,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
             }
         }

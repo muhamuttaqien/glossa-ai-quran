@@ -14,7 +14,7 @@ class VersePlayer {
         private set
     var active by mutableStateOf(false)
         private set
-    var error by mutableStateOf<String?>(null)
+    var error by mutableStateOf<Int?>(null)
         private set
 
     private class Track(val url: String, val onAdvance: () -> Unit = {}) {
@@ -134,7 +134,7 @@ class VersePlayer {
             track.release()
         } else if (track === current) {
             stop()
-            error = "Couldn't play audio. Check your connection and try again."
+            error = R.string.playback_error
         }
     }
 
