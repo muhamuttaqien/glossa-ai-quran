@@ -576,25 +576,6 @@ private fun QuranApp(
                             reciter = next
                             preferences.edit { putString("reciter", next.edition) }
                         }
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End) {
-                            TextButton(onClick = {
-                                if (activeRange != null) {
-                                    player.stop()
-                                    currentVerse = -1
-                                    listening = false
-                                    activeRange = null
-                                } else {
-                                    val start = currentVerse.takeIf { it in verses.indices }
-                                        ?: hitMap.firstVerseOn(currentPage)?.takeIf { it.surah == selected!!.number }
-                                            ?.ayah?.minus(1) ?: 0
-                                    rangeStartInput = (start + 1).toString()
-                                    rangeEndInput = (start + 1).toString()
-                                    showRangeSheet = true
-                                }
-                            }, enabled = verses.isNotEmpty()) {
-                                Text(if (activeRange == null) "Play range" else "End range")
-                            }
-                        }
                         if (audioError != null) {
                             Row(
                                 Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -630,6 +611,20 @@ private fun QuranApp(
                                 } else if (!player.active || player.error != null) {
                                     playVerses(currentVerse, activeRange)
                                 } else player.toggle()
+                            },
+                            onSetRange = {
+                                val start = currentVerse.takeIf { it in verses.indices }
+                                    ?: hitMap.firstVerseOn(currentPage)?.takeIf { it.surah == selected!!.number }
+                                        ?.ayah?.minus(1) ?: 0
+                                rangeStartInput = (start + 1).toString()
+                                rangeEndInput = (start + 1).toString()
+                                showRangeSheet = true
+                            },
+                            onEndRange = {
+                                player.stop()
+                                currentVerse = -1
+                                listening = false
+                                activeRange = null
                             }
                         )
                     }
@@ -1347,8 +1342,10 @@ private fun ReciterSelector(selected: Reciter, onSelect: (Reciter) -> Unit) {
 @Composable
 private fun PlayerBar(
     player: VersePlayer, verse: Int, count: Int, range: IntRange?, listening: Boolean, audioLoading: Boolean,
-    onPrevious: () -> Unit, onNext: () -> Unit, onToggle: () -> Unit
+    onPrevious: () -> Unit, onNext: () -> Unit, onToggle: () -> Unit,
+    onSetRange: () -> Unit, onEndRange: () -> Unit
 ) {
+    var optionsExpanded by remember { mutableStateOf(false) }
     Surface(color = SurfaceBlack, shadowElevation = 2.dp) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
             if (verse >= 0) {
@@ -1369,6 +1366,24 @@ private fun PlayerBar(
                 }
                 TextButton(onClick = onNext, modifier = Modifier.semantics { contentDescription = "Next verse" }, enabled = canGoNext) {
                     Text("›", color = if (canGoNext) TextWhite else Color.Gray, fontSize = 26.sp)
+                }
+                Box {
+                    IconButton(onClick = { optionsExpanded = true }, modifier = Modifier.semantics { contentDescription = "Playback options" }) {
+                        Text("⋮", color = TextWhite, fontSize = 22.sp)
+                    }
+                    DropdownMenu(expanded = optionsExpanded, onDismissRequest = { optionsExpanded = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Choose ayah range") },
+                            enabled = count > 0,
+                            onClick = { optionsExpanded = false; onSetRange() }
+                        )
+                        if (range != null) {
+                            DropdownMenuItem(
+                                text = { Text("End range") },
+                                onClick = { optionsExpanded = false; onEndRange() }
+                            )
+                        }
+                    }
                 }
             }
         }
