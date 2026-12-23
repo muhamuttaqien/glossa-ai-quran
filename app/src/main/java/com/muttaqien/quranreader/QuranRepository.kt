@@ -98,6 +98,14 @@ class QuranRepository(private val context: Context) {
         }.also { index = it }
     }
 
+    internal suspend fun prepareOfflineChapter(number: Int) = withContext(Dispatchers.IO) {
+        chapter(number)
+        val cache = context.filesDir.resolve("quran-cache")
+        if (cache.resolve("surahs.json").length() == 0L ||
+            cache.resolve("chapter-bilingual-$number.json").length() == 0L
+        ) throw IOException("Could not save chapter for offline playback")
+    }
+
     // Tie every edition and recording to the same local QPC row before exposing it to the reader.
     private suspend fun verseNumbers(surah: Int): IntRange {
         require(surah in 1..114)

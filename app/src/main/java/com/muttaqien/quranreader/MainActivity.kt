@@ -107,7 +107,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.core.view.WindowCompat
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -129,6 +128,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.ViewModelProvider
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
@@ -219,7 +220,8 @@ internal fun readerPalette(theme: ReadingTheme) = when (theme) {
 }
 
 class MainActivity : ComponentActivity() {
-    private val player = VersePlayer()
+    private val downloads by lazy { ViewModelProvider(this)[AudioDownloads::class.java] }
+    private val player = VersePlayer { downloads.store.local(it)?.absolutePath }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -229,7 +231,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings = remember { AppPreferences(applicationContext) }
             AppTheme(settings.theme, settings.language) {
-                QuranApp(repository, player, settings, window)
+                QuranApp(repository, player, settings, window, downloads)
             }
         }
     }
@@ -244,7 +246,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun QuranApp(
     repository: QuranRepository, player: VersePlayer,
-    settings: AppPreferences, window: Window
+    settings: AppPreferences, window: Window, downloads: AudioDownloads
 ) {
     val ui = LocalUi.current
     val night = settings.theme == ReadingTheme.Dark
@@ -576,6 +578,19 @@ private fun QuranApp(
         markRead(first.surah, first.ayah)
     }
 
+    fun chooseReciter(next: Reciter) {
+        if (reciter == next) return
+        pendingPlay = null
+        pendingListen = null
+        audioError = null
+        player.stop()
+        currentVerse = -1
+        listening = false
+        activeRange = null
+        reciter = next
+        preferences.edit { putString("reciter", next.key) }
+    }
+
     fun backToIndex() {
         player.stop()
         currentVerse = -1
@@ -647,18 +662,7 @@ private fun QuranApp(
                             openSettings = { showSettings = true },
                             back = ::backToIndex,
                             reciter = reciter,
-                            onReciterSelect = { next ->
-                                if (reciter == next) return@ReaderHeader
-                                pendingPlay = null
-                                pendingListen = null
-                                audioError = null
-                                player.stop()
-                                currentVerse = -1
-                                listening = false
-                                activeRange = null
-                                reciter = next
-                                preferences.edit { putString("reciter", next.key) }
-                            },
+                            onReciterSelect = ::chooseReciter,
                             language = language,
                             onLanguageSelect = settings::chooseTranslation,
                             rangeAvailable = pageSurah != null,
@@ -746,7 +750,10 @@ private fun QuranApp(
                                 } else if (listening && playingOnPage) {
                                     playVerses(currentVerse)
                                 } else if (currentVerse < 0 || !playingOnPage) {
-                                    hitMap.firstVerseOn(currentPage)?.let { playReference(it) }
+                                    // Several short surahs can start on the same page.
+                                    val onPage = hitMap.versesOn(currentPage)
+                                    (onPage.firstOrNull { it.surah == readerSurah.number }
+                                        ?: onPage.firstOrNull())?.let { playReference(it) }
                                 } else {
                                     playVerses(currentVerse, activeRange)
                                 }
@@ -865,7 +872,12 @@ private fun QuranApp(
     }
 
     // Keep the underlying list composed so Back restores the exact reading position.
-    if (showSettings) AppSettingsPage(settings, luna) { showSettings = false }
+    if (showSettings) AppSettingsPage(settings, luna, back = { showSettings = false }) { close ->
+        AudioDownloadsPage(
+            downloads, repository, surahs, reciter, ::chooseReciter, close,
+            listError, retry = { listRetry++ }
+        )
+    }
 
     val targetSurah = rangeSurah
     if (targetSurah != null) {

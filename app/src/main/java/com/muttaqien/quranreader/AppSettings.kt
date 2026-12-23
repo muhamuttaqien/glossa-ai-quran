@@ -3,6 +3,7 @@ package com.muttaqien.quranreader
 import android.content.Context
 import android.content.res.Configuration
 import android.content.res.Resources
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -124,7 +126,16 @@ internal fun AppTheme(theme: ReadingTheme, language: AppLanguage, content: @Comp
 }
 
 @Composable
-internal fun AppSettingsPage(settings: AppPreferences, luna: LunaAccess, back: () -> Unit) {
+internal fun AppSettingsPage(
+    settings: AppPreferences, luna: LunaAccess, back: () -> Unit,
+    audioPage: @Composable (close: () -> Unit) -> Unit
+) {
+    var audio by rememberSaveable { mutableStateOf(false) }
+    if (audio) {
+        BackHandler { audio = false }
+        audioPage { audio = false }
+        return
+    }
     val ui = LocalUi.current
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
@@ -176,6 +187,13 @@ internal fun AppSettingsPage(settings: AppPreferences, luna: LunaAccess, back: (
                     }
                 }
                 SettingsGroup(ui(R.string.reading)) {
+                    Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { audio = true }
+                        .heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(ui(R.string.download_audio), Modifier.weight(1f), style = type.titleSmall)
+                        Text(if (ui.language == AppLanguage.Arabic) "‹" else "›",
+                            color = colors.onSurfaceVariant, fontSize = 24.sp)
+                    }
+                    HorizontalDivider(color = colors.outlineVariant)
                     Row(Modifier.fillMaxWidth().toggleable(settings.keepAwake, role = Role.Switch,
                         onValueChange = settings::chooseKeepAwake).heightIn(min = 48.dp),
                         verticalAlignment = Alignment.CenterVertically) {
