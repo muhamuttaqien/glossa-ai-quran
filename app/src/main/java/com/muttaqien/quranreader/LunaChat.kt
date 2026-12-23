@@ -158,7 +158,11 @@ internal fun LunaChat(access: LunaAccess, surah: Surah, ayah: Ayah, active: Bool
             if (access.enabled && !busy && error == null && draft.text.isBlank()) {
                 val prompts = when {
                     !initial -> followUps
-                    access.language == LunaLanguage.Auto && ui.indonesian -> LunaLanguage.Indonesian.prompts
+                    access.language == LunaLanguage.Auto -> when (ui.language) {
+                        AppLanguage.Japanese -> japanesePrompts
+                        AppLanguage.Indonesian -> LunaLanguage.Indonesian.prompts
+                        AppLanguage.English -> LunaLanguage.English.prompts
+                    }
                     else -> access.language.prompts
                 }
                 items(prompts) { prompt ->

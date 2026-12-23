@@ -3,6 +3,9 @@ package com.muttaqien.quranreader
 private const val wordingEn = "Explain the Arabic wording."
 private const val wordingId = "Jelaskan susunan bahasa Arabnya."
 
+private const val wordingJa = "アラビア語の文法を解説してください。"
+internal val japanesePrompts = listOf("この節の主なメッセージは何ですか？", wordingJa)
+
 internal enum class LunaLanguage(val replyRule: String) {
     Auto("Reply only in the language of the latest user question. Choose one language if mixed."),
     English("Reply exclusively in English, even if the user writes in another language."),
@@ -19,9 +22,9 @@ internal fun looksLikeApiKey(question: String): Boolean =
     (question.startsWith("sk-") && question.none { it.isWhitespace() }) || pastedKey.containsMatchIn(question)
 
 internal fun isWordingQuestion(question: String): Boolean {
-    val text = question.trim().trimEnd('.', '?', '!')
+    val text = question.trim().trimEnd('.', '?', '!', '。', '？', '！')
     return text.equals(wordingEn.dropLast(1), ignoreCase = true) ||
-        text.equals(wordingId.dropLast(1), ignoreCase = true)
+        text.equals(wordingId.dropLast(1), ignoreCase = true) || text == wordingJa.dropLast(1)
 }
 
 internal data class ReplyLine(val text: String, val marker: String?, val heading: Boolean, val arabic: Boolean)

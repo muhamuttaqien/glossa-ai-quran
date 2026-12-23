@@ -36,23 +36,38 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
 import java.util.Locale
 
+internal enum class ReadingTheme(val key: String, @StringRes val label: Int) {
+    Light("light", R.string.light_theme),
+    Sepia("sepia", R.string.sepia_theme),
+    Dark("dark", R.string.dark_theme)
+}
+
+internal enum class AppLanguage(val tag: String, val label: String) {
+    English("en", "English"),
+    Japanese("ja", "日本語"),
+    Indonesian("id", "Indonesia")
+}
+
 internal class AppPreferences(context: Context) {
     private val prefs = context.getSharedPreferences("reader", Context.MODE_PRIVATE)
-    var night by mutableStateOf(prefs.getBoolean("night", false))
+    private val storedTheme = prefs.getString("theme", null)
+    private val storedLanguage = prefs.getString("app_language", null)
+    var theme by mutableStateOf(ReadingTheme.entries.find { it.key == storedTheme }
+        ?: if (prefs.getBoolean("night", false)) ReadingTheme.Dark else ReadingTheme.Light)
         private set
-    var indonesian by mutableStateOf(prefs.getString("app_language", "en") == "id")
+    var language by mutableStateOf(AppLanguage.entries.find { it.tag == storedLanguage } ?: AppLanguage.English)
         private set
     var keepAwake by mutableStateOf(prefs.getBoolean("keep_awake", false))
         private set
 
-    fun chooseNight(value: Boolean) {
-        night = value
-        prefs.edit { putBoolean("night", value) }
+    fun chooseTheme(value: ReadingTheme) {
+        theme = value
+        prefs.edit { putString("theme", value.key) }
     }
 
-    fun chooseIndonesian(value: Boolean) {
-        indonesian = value
-        prefs.edit { putString("app_language", if (value) "id" else "en") }
+    fun chooseLanguage(value: AppLanguage) {
+        language = value
+        prefs.edit { putString("app_language", value.tag) }
     }
 
     fun chooseKeepAwake(value: Boolean) {
@@ -62,7 +77,7 @@ internal class AppPreferences(context: Context) {
 }
 
 // Resolve labels against the app's language without restarting the activity or its player.
-internal class UiStrings(private val resources: Resources, val indonesian: Boolean) {
+internal class UiStrings(private val resources: Resources, val language: AppLanguage) {
     operator fun invoke(@StringRes id: Int, vararg args: Any) = resources.getString(id, *args)
     operator fun invoke(message: UiMessage) = message.number?.let { this(message.id, it) } ?: this(message.id)
 }
@@ -70,17 +85,17 @@ internal class UiStrings(private val resources: Resources, val indonesian: Boole
 internal val LocalUi = staticCompositionLocalOf<UiStrings> { error("Missing app language") }
 
 @Composable
-internal fun AppTheme(night: Boolean, indonesian: Boolean, content: @Composable () -> Unit) {
+internal fun AppTheme(theme: ReadingTheme, language: AppLanguage, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
-    val ui = remember(context, configuration, indonesian) {
+    val ui = remember(context, configuration, language) {
         val localized = Configuration(configuration).apply {
-            setLocale(Locale.forLanguageTag(if (indonesian) "id" else "en"))
+            setLocale(Locale.forLanguageTag(language.tag))
         }
-        UiStrings(context.createConfigurationContext(localized).resources, indonesian)
+        UiStrings(context.createConfigurationContext(localized).resources, language)
     }
     CompositionLocalProvider(LocalUi provides ui) {
-        MaterialTheme(colorScheme = readerPalette(night), content = content)
+        MaterialTheme(colorScheme = readerPalette(theme), content = content)
     }
 }
 
@@ -112,11 +127,11 @@ internal fun AppSettingsPage(settings: AppPreferences, luna: LunaAccess, back: (
                 .padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 SettingsGroup(ui(R.string.appearance)) {
-                    ChoiceRow(ui(R.string.theme), ui(R.string.light_theme), ui(R.string.dark_theme),
-                        settings.night, settings::chooseNight)
+                    ChoiceRow(ui(R.string.theme), ReadingTheme.entries, settings.theme,
+                        { ui(it.label) }, settings::chooseTheme)
                     HorizontalDivider(Modifier.padding(vertical = 16.dp), color = colors.outlineVariant)
-                    ChoiceRow(ui(R.string.app_language), "English", "Bahasa Indonesia",
-                        settings.indonesian, settings::chooseIndonesian)
+                    ChoiceRow(ui(R.string.app_language), AppLanguage.entries, settings.language,
+                        { it.label }, settings::chooseLanguage)
                     Text(ui(R.string.language_hint), Modifier.padding(top = 8.dp),
                         style = type.bodySmall, color = colors.onSurfaceVariant)
                 }
@@ -167,33 +182,33 @@ private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> 
 }
 
 @Composable
-private fun ChoiceRow(title: String, first: String, second: String, selected: Boolean, choose: (Boolean) -> Unit) {
+private fun <T> ChoiceRow(
+    title: String, choices: List<T>, selected: T, label: (T) -> String, choose: (T) -> Unit
+) {
     val colors = MaterialTheme.colorScheme
     Text(title, style = MaterialTheme.typography.titleSmall)
     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 8.dp)
         .background(colors.onSurface.copy(alpha = 0.06f), RoundedCornerShape(12.dp))
         .padding(4.dp).selectableGroup()) {
-        val option: @Composable (String, Boolean, Modifier) -> Unit = { label, value, modifier ->
+        val option: @Composable (T, Modifier) -> Unit = { value, modifier ->
             val active = selected == value
             Box(modifier.clip(RoundedCornerShape(9.dp))
                 .background(if (active) colors.surface else Color.Transparent)
                 .border(1.dp, if (active) colors.primary.copy(alpha = 0.7f) else Color.Transparent, RoundedCornerShape(9.dp))
                 .selectable(active, role = Role.RadioButton) { choose(value) }
                 .heightIn(min = 48.dp).padding(6.dp), contentAlignment = Alignment.Center) {
-                Text(label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center,
+                Text(label(value), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center,
                     fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                     color = if (active) colors.onSurface else colors.onSurfaceVariant)
             }
         }
-        if (maxWidth < 256.dp * LocalDensity.current.fontScale) {
+        if (maxWidth < 84.dp * choices.size * LocalDensity.current.fontScale) {
             Column {
-                option(first, false, Modifier.fillMaxWidth())
-                option(second, true, Modifier.fillMaxWidth())
+                choices.forEach { option(it, Modifier.fillMaxWidth()) }
             }
         } else {
             Row {
-                option(first, false, Modifier.weight(1f))
-                option(second, true, Modifier.weight(1f))
+                choices.forEach { option(it, Modifier.weight(1f)) }
             }
         }
     }

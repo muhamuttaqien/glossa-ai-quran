@@ -5,6 +5,7 @@
     <string name="appearance">Appearance</string>
     <string name="theme">Theme</string>
     <string name="light_theme">Light</string>
+    <string name="sepia_theme">Sepia</string>
     <string name="dark_theme">Dark</string>
     <string name="app_language">App language</string>
     <string name="language_hint">Translation and AI reply languages are set separately.</string>
@@ -27,6 +28,7 @@
     <string name="search_surahs">Search surahs</string>
     <string name="no_surahs">No surahs found.</string>
     <string name="no_bookmarks">No bookmarked verses yet.</string>
+    <string name="juz_label">Juz %1$s</string>
     <string name="juz_sections">Juz %1$d sections A to D</string>
     <string name="pages">Pages %1$d–%2$d</string>
     <string name="expanded">Expanded</string>
