@@ -227,10 +227,11 @@ private fun QuranApp(
     var audioError by remember { mutableStateOf<String?>(null) }
     var audioRetry by remember { mutableIntStateOf(0) }
     var currentVerse by remember { mutableIntStateOf(-1) }
+    var singleAyahPlayback by remember { mutableStateOf(false) }
     var focusedAyah by remember { mutableStateOf<Ayah?>(null) }
     var bookmarkedTarget by remember { mutableStateOf<VerseReference?>(null) }
     var pendingFocusedAyah by remember { mutableStateOf<VerseReference?>(null) }
-    var pendingListen by remember { mutableStateOf<VerseReference?>(null) }
+    var pendingListen by remember { mutableStateOf<Pair<VerseReference, Boolean>?>(null) }
     var currentPage by rememberSaveable { mutableIntStateOf(1) }
     var pageVerses by remember { mutableStateOf<List<PageVerse>>(emptyList()) }
     var pageTranslations by remember { mutableStateOf<List<PageTranslation>>(emptyList()) }
@@ -380,7 +381,7 @@ private fun QuranApp(
         catch (_: Exception) { /* The bundled image and tap map remain usable. */ }
     }
 
-    fun startVerse(index: Int) {
+    fun startVerse(index: Int, singleAyah: Boolean = false) {
         val verses = chapter?.verses ?: return
         val surah = selected ?: return
         if (index !in verses.indices) return
@@ -390,35 +391,36 @@ private fun QuranApp(
             return
         }
         currentVerse = index
+        singleAyahPlayback = singleAyah
         val reference = VerseReference(surah.number, verses[index].number)
         if (reference !in hitMap.versesOn(currentPage)) {
             currentPage = hitMap.pageFor(reference) ?: verses[index].page
         }
         markRead(surah.number, verses[index].number)
         player.play(url) {
-            if (index < verses.lastIndex) startVerse(index + 1)
+            if (!singleAyah && index < verses.lastIndex) startVerse(index + 1)
             else player.stop()
         }
     }
 
-    fun playReference(reference: VerseReference) {
+    fun playReference(reference: VerseReference, singleAyah: Boolean = false) {
         if (selected?.number == reference.surah) {
-            startVerse(reference.ayah - 1)
+            startVerse(reference.ayah - 1, singleAyah)
         } else {
             val surah = surahs.firstOrNull { it.number == reference.surah } ?: return
             val page = currentPage
             openSurah(surah, reference.ayah)
             if (reference in hitMap.versesOn(page)) currentPage = page
-            pendingListen = reference
+            pendingListen = reference to singleAyah
         }
     }
     LaunchedEffect(pendingListen, selected?.number, chapter, audioUrls) {
-        val reference = pendingListen ?: return@LaunchedEffect
+        val (reference, singleAyah) = pendingListen ?: return@LaunchedEffect
         if (selected?.number != reference.surah || chapter == null ||
             audioUrls[reference.ayah] == null
         ) return@LaunchedEffect
         pendingListen = null
-        startVerse(reference.ayah - 1)
+        startVerse(reference.ayah - 1, singleAyah)
     }
 
     fun backToIndex() {
@@ -545,7 +547,9 @@ private fun QuranApp(
                                 } == true
                                 if (currentVerse < 0 || player.error != null || !playingOnPage) {
                                     (if (mode == 0) hitMap.firstVerseOn(currentPage)
-                                    else pageTranslations.firstOrNull()?.reference)?.let(::playReference)
+                                    else pageTranslations.firstOrNull()?.reference)?.let { playReference(it) }
+                                } else if (!player.active) {
+                                    startVerse(currentVerse, singleAyahPlayback)
                                 } else player.toggle()
                             }
                         )
@@ -616,7 +620,7 @@ private fun QuranApp(
                                     isBookmarked = "${item.surah.number}:${item.ayah.number}" in bookmarks,
                                     audioReady = if (item.surah.number == selected!!.number)
                                         audioUrls.containsKey(item.ayah.number) else true,
-                                    play = { playReference(item.reference) },
+                                    play = { playReference(item.reference, singleAyah = true) },
                                     bookmark = { toggleBookmark(item.surah.number, item.ayah.number) },
                                     share = { shareAyah(item.surah, item.ayah, item.chapter) },
                                 ) {
@@ -681,7 +685,7 @@ private fun QuranApp(
                             enabled = audioReady
                         ) {
                             focusedAyah = null
-                            startVerse(ayah.number - 1)
+                            startVerse(ayah.number - 1, singleAyah = true)
                         }.padding(vertical = 12.dp),
                         color = if (audioReady) MaterialTheme.colorScheme.primary else Color.Gray,
                         textDecoration = TextDecoration.None
