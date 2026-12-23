@@ -31,7 +31,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,6 +40,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -58,9 +58,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.MaterialTheme
@@ -106,6 +103,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalDensity
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -877,30 +875,40 @@ private fun AyahActions(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        val action = Modifier.weight(1f).heightIn(min = 56.dp)
-        val padding = PaddingValues(horizontal = 2.dp, vertical = 8.dp)
-        TextButton(
-            onClick = bookmark,
+        val action = Modifier.weight(1f)
+        AyahActionText(
+            label = if (isBookmarked) "Bookmarked" else "Bookmark",
             modifier = action.semantics {
                 stateDescription = if (isBookmarked) "Bookmarked" else "Not bookmarked"
             },
-            contentPadding = padding
-        ) {
-            Text(
-                if (isBookmarked) "Bookmarked" else "Bookmark",
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center
-            )
-        }
-        TextButton(onClick = share, modifier = action, contentPadding = padding) {
-            Text("Share", color = MaterialTheme.colorScheme.onSurface)
-        }
-        TextButton(onClick = listen, modifier = action, enabled = audioReady, contentPadding = padding) {
-            Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.size(4.dp))
-            Text("Listen", fontWeight = FontWeight.SemiBold)
-        }
+            onClick = bookmark
+        )
+        AyahActionText("Share", action, onClick = share)
+        AyahActionText("Listen", action, color = Brand, enabled = audioReady, onClick = listen)
     }
+}
+
+@Composable
+private fun AyahActionText(
+    label: String,
+    modifier: Modifier,
+    color: Color = MaterialTheme.colorScheme.onSurface,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    Text(
+        label,
+        modifier.clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            role = Role.Button,
+            enabled = enabled,
+            onClick = onClick
+        ).heightIn(min = 56.dp).wrapContentHeight(),
+        color = if (enabled) color else Color.Gray,
+        textAlign = TextAlign.Center,
+        style = MaterialTheme.typography.bodyMedium
+    )
 }
 
 @Composable
