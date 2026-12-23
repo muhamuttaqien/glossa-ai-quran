@@ -24,7 +24,8 @@ data class Ayah(
     val juz: Int,
     val arabic: String,
     val translationId: String,
-    val translationEn: String
+    val translationEn: String,
+    val morphology: List<MorphologyWord> = emptyList()
 )
 
 data class Chapter(val verses: List<Ayah>, val translatorId: String, val translatorEn: String)
@@ -44,6 +45,7 @@ data class Reciter(val label: String, val edition: String) {
 
 /** API responses are cached verbatim; the bundled QPC Hafs text is never transformed. */
 class QuranRepository(private val context: Context) {
+    private val morphology = Morphology { context.assets.open(it) }
     private val qpcHafsVerses: List<String> by lazy {
         val records = GZIPInputStream(context.assets.open("qpc_hafs_v22.dat")).bufferedReader().use {
             JSONArray(it.readText())
@@ -94,9 +96,12 @@ class QuranRepository(private val context: Context) {
             val en = englishAyahs.getJSONObject(i)
             require(a.getInt("numberInSurah") == id.getInt("numberInSurah") &&
                 a.getInt("numberInSurah") == en.getInt("numberInSurah"))
+            val number = a.getInt("numberInSurah")
+            val juz = a.getInt("juz")
             Ayah(
-                a.getInt("numberInSurah"), a.getInt("number"), a.getInt("page"), a.getInt("juz"),
-                qpcHafsVerses[a.getInt("number") - 1], id.getString("text"), en.getString("text")
+                number, a.getInt("number"), a.getInt("page"), juz,
+                qpcHafsVerses[a.getInt("number") - 1], id.getString("text"), en.getString("text"),
+                morphology.words(juz, VerseReference(surah, number))
             )
         }
         Chapter(
