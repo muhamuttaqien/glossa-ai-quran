@@ -1,9 +1,9 @@
 package com.muttaqien.quranreader
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -43,6 +42,8 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
@@ -105,8 +106,8 @@ internal fun LunaChat(access: LunaAccess, surah: Surah, ayah: Ayah, active: Bool
 
     Column(modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            LunaMark()
-            Text("Luna", Modifier.weight(1f).padding(start = 10.dp), style = typography.titleMedium)
+            GlossaMark()
+            Text("GPT-6 Luna", Modifier.weight(1f).padding(start = 10.dp), style = typography.titleMedium)
             if (turns.isNotEmpty() || error != null) {
                 TextButton(enabled = !busy, onClick = {
                     turns = emptyList()
@@ -126,18 +127,15 @@ internal fun LunaChat(access: LunaAccess, surah: Surah, ayah: Ayah, active: Bool
                 item {
                     Text(
                         when {
-                            !access.configured -> "Add your OpenAI API key in Set up to ask Luna about this ayah."
-                            !access.enabled -> "Luna is off. Enable it in Settings."
+                            !access.configured -> "Add your OpenAI API key in Set up to ask GPT-6 Luna about this ayah."
+                            !access.enabled -> "GPT-6 Luna is off. Enable it in Settings."
                             else -> "Ask about this ayah. Closing this panel clears the chat."
                         },
                         style = typography.bodySmall, color = colors.onSurfaceVariant
                     )
                 }
                 if (access.enabled && draft.text.isBlank()) {
-                    val prompts = if (access.language == LunaLanguage.Indonesian)
-                        listOf("Apa pesan utama ayat ini?", "Jelaskan susunan bahasa Arabnya.")
-                    else listOf("What is the main message of this ayah?", "Explain the Arabic wording.")
-                    items(prompts) { prompt ->
+                    items(access.language.prompts) { prompt ->
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                                 .clickable(role = Role.Button) {
@@ -161,8 +159,8 @@ internal fun LunaChat(access: LunaAccess, surah: Surah, ayah: Ayah, active: Bool
             enabled = access.enabled,
             readOnly = busy,
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
-                .semantics { contentDescription = "Ask Luna about ayah $verse" },
-            placeholder = { Text("Ask Luna about $verse…", style = typography.bodyMedium) },
+                .semantics { contentDescription = "Ask GPT-6 Luna about ayah $verse" },
+            placeholder = { Text("Ask GPT-6 Luna about $verse…", style = typography.bodyMedium) },
             textStyle = typography.bodyMedium,
             shape = RoundedCornerShape(24.dp),
             colors = OutlinedTextFieldDefaults.colors(
@@ -197,24 +195,54 @@ private fun LunaExchange(turn: LunaTurn) {
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             style = MaterialTheme.typography.bodyMedium
         )
-        SelectionContainer {
-            Text(turn.answer.ifBlank { "Thinking…" }, style = MaterialTheme.typography.bodyMedium, lineHeight = 23.sp)
+        if (turn.answer.isBlank()) {
+            Text("Processing…", style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            LunaAnswer(turn.answer)
         }
     }
 }
 
 @Composable
-private fun LunaMark() {
-    val accent = MaterialTheme.colorScheme.primary
-    Canvas(Modifier.size(38.dp).background(accent.copy(alpha = 0.11f), CircleShape)) {
-        val d = size.minDimension
-        val moon = Path().apply {
-            moveTo(d * 0.56f, d * 0.22f)
-            cubicTo(d * 0.14f, d * 0.20f, d * 0.12f, d * 0.77f, d * 0.50f, d * 0.78f)
-            cubicTo(d * 0.64f, d * 0.79f, d * 0.76f, d * 0.69f, d * 0.78f, d * 0.57f)
-            cubicTo(d * 0.55f, d * 0.68f, d * 0.37f, d * 0.39f, d * 0.56f, d * 0.22f)
-            close()
+private fun LunaAnswer(answer: String) {
+    val lines = remember(answer) { replyLines(answer) }
+    SelectionContainer {
+        Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+            lines.forEachIndexed { index, line ->
+                val gap = when {
+                    index == 0 -> 0.dp
+                    line.marker != null && lines[index - 1].marker != null -> 4.dp
+                    else -> 10.dp
+                }
+                Row(Modifier.fillMaxWidth().padding(top = gap)) {
+                    if (line.marker != null) {
+                        Text(line.marker, Modifier.padding(end = 8.dp),
+                            style = MaterialTheme.typography.bodyMedium, lineHeight = 23.sp)
+                    }
+                    Text(
+                        line.text, Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            textDirection = if (line.arabic) TextDirection.Rtl else TextDirection.Ltr
+                        ),
+                        textAlign = if (line.arabic) TextAlign.Right else TextAlign.Left,
+                        fontWeight = if (line.heading) FontWeight.SemiBold else FontWeight.Normal,
+                        fontSize = if (line.arabic) 20.sp else 15.sp,
+                        lineHeight = if (line.arabic) 34.sp else 23.sp
+                    )
+                }
+            }
         }
-        drawPath(moon, accent)
+    }
+}
+
+@Composable
+private fun GlossaMark() {
+    val accent = MaterialTheme.colorScheme.primary
+    Box(
+        Modifier.size(36.dp).background(accent.copy(alpha = 0.10f), RoundedCornerShape(10.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        Text("G.", color = accent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
     }
 }

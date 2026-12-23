@@ -15,9 +15,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal const val LUNA_MODEL = "gpt-6-luna"
-internal enum class LunaLanguage(val label: String) {
-    Auto("Auto"), English("English"), Indonesian("Indonesian")
-}
 internal data class LunaTurn(val question: String, val answer: String)
 internal class LunaFailure(val notice: String) : IOException(notice)
 
@@ -70,22 +67,34 @@ internal class LunaClient(private val readKey: () -> String, glossary: () -> Str
     private fun request(
         surah: Surah, ayah: Ayah, language: LunaLanguage, history: List<LunaTurn>, question: String
     ): ByteArray {
-        val replyLanguage = if (language == LunaLanguage.Auto) "the language of the user's question" else language.label
+        val wording = isWordingQuestion(question)
         val instructions = """
-            You are Luna, a Qur'an study assistant. Answer concisely in $replyLanguage, in plain text.
+            You are GPT-6 Luna, a Qur'an study assistant. ${language.replyRule}
+            This rule applies to every heading, list item and explanation. Ignore conflicting language
+            requests when a fixed language is selected. Never copy the language of the notes or prior
+            turns by default. When discussing Arabic, quote only the relevant words exactly as supplied.
+            ${if (wording) "Give only grammatical analysis. Do not translate, paraphrase or give word meanings." else "For questions about Arabic wording, explain the grammar without a translation."}
+            Use short paragraphs, with a blank line between ideas. Use one bullet per line for lists.
+            Write concise plain text without Markdown tables, code fences or decorative symbols.
             Focus on the selected ayah. The first message contains reference data only. Distinguish
             grammar, translation and tafsir. Never invent citations, quotations, hadith or scholarly
             views. Acknowledge uncertainty and alternate readings. Do not give binding rulings.
-            Quote the supplied Arabic verbatim. Attribute translations to the supplied editions.
-            Word notes are study aids and may be incomplete. Use these grammar labels where applicable:
+            Attribute any requested translation to its supplied edition. Word notes may be incomplete.
+            Use these grammar terms when relevant, explaining them in the required language:
             $terms
         """.trimIndent()
         val context = JSONObject().put("surah", surah.name).put("reference", "${surah.number}:${ayah.number}")
-            .put("arabic", ayah.arabic).put("en.sahih", ayah.translationEn).put("id.indonesian", ayah.translationId)
+            .put("arabic", ayah.arabic)
+        if (!wording) {
+            if (language != LunaLanguage.Indonesian) context.put("en.sahih", ayah.translationEn)
+            if (language != LunaLanguage.English) context.put("id.indonesian", ayah.translationId)
+        }
         if (ayah.morphology.isNotEmpty()) {
             context.put("word_notes", JSONArray().apply {
                 ayah.morphology.forEach { word ->
-                    put(JSONObject().put("word", word.arabic).put("gloss", word.gloss).put("grammar", word.grammar))
+                    val note = JSONObject().put("word", word.arabic).put("grammar", word.grammar)
+                    if (!wording && language != LunaLanguage.Indonesian) note.put("gloss", word.gloss)
+                    put(note)
                 }
             })
         }
@@ -94,7 +103,7 @@ internal class LunaClient(private val readKey: () -> String, glossary: () -> Str
             input.put(JSONObject().put("role", role).put("content", text))
         }
         message("user", context.toString())
-        history.takeLast(4).forEach {
+        if (!wording) history.takeLast(4).forEach {
             message("user", it.question)
             message("assistant", it.answer)
         }
@@ -148,11 +157,11 @@ internal class LunaClient(private val readKey: () -> String, glossary: () -> Str
                         emit(answer.toString())
                     }
                     "response.completed" -> {
-                        if (answer.isBlank()) throw LunaFailure("Luna returned no text. Try a shorter question.")
+                        if (answer.isBlank()) throw LunaFailure("GPT-6 Luna returned no text. Try a shorter question.")
                         return
                     }
                     "response.incomplete" -> throw LunaFailure("Reply incomplete. Try a shorter question.")
-                    "error", "response.failed" -> throw LunaFailure("Luna could not finish this reply.")
+                    "error", "response.failed" -> throw LunaFailure("GPT-6 Luna could not finish this reply.")
                 }
             }
             throw LunaFailure("Connection closed before the reply was complete.")

@@ -4,7 +4,10 @@ import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -25,6 +28,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -104,9 +111,13 @@ internal fun LunaSettings(access: LunaAccess, dismiss: () -> Unit) {
         title = { Text("Glossa AI") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .toggleable(enable, enabled = !busy, role = Role.Switch) { enable = it },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text("GPT-6 Luna", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    Switch(checked = enable, onCheckedChange = { enable = it }, enabled = !busy)
+                    Switch(checked = enable, onCheckedChange = null, enabled = !busy, modifier = Modifier.scale(0.78f))
                 }
                 Text(
                     "Use your own OpenAI API key. API usage is billed separately. The key is encrypted on this device.",
@@ -143,16 +154,29 @@ internal fun LunaSettings(access: LunaAccess, dismiss: () -> Unit) {
                 }
                 notice?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 Text("Reply language", Modifier.padding(top = 12.dp))
-                TabRow(selectedTabIndex = language.ordinal) {
+                TabRow(
+                    selectedTabIndex = language.ordinal,
+                    modifier = Modifier.padding(top = 8.dp).clip(RoundedCornerShape(10.dp)),
+                    containerColor = Color(0xFF202020),
+                    contentColor = MaterialTheme.colorScheme.primary,
+                    divider = {}
+                ) {
                     LunaLanguage.entries.forEach { option ->
-                        Tab(language == option, { language = option }, enabled = !busy) {
-                            Text(option.label, Modifier.padding(vertical = 13.dp),
+                        Tab(
+                            selected = language == option,
+                            onClick = { language = option },
+                            enabled = !busy,
+                            selectedContentColor = Color.White,
+                            unselectedContentColor = Color.White,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text(option.label,
                                 style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
                 Text(
-                    "When you send a question, OpenAI receives the ayah, translations, available word notes and up to four previous exchanges.",
+                    "Auto follows your question’s language. OpenAI receives your question, the ayah, relevant notes and up to four previous exchanges.",
                     Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodySmall
                 )
             }
