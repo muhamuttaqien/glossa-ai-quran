@@ -412,6 +412,7 @@ private fun QuranApp(
     }
     LaunchedEffect(chapterError, audioError, player.error, pendingFocusedAyah, pendingPlay, pendingListen) {
         if (player.error != null) {
+            activeRange = null
             listening = false
             chromeVisible = true
         }
@@ -427,6 +428,7 @@ private fun QuranApp(
         val selectedSurah = selected ?: return@LaunchedEffect
         try {
             val references = hitMap.versesOn(currentPage)
+            check(references.isNotEmpty())
             val chapters = references.map { it.surah }.distinct().associateWith { number ->
                 if (number == selectedSurah.number) selectedChapter else repository.chapter(number)
             }
@@ -557,10 +559,18 @@ private fun QuranApp(
         pendingPlay = null
         pendingListen = null
         bookmarkedTarget = null
-        if (!player.active && first.surah != selected?.number) {
-            val keepControls = chromeVisible
-            surahs.firstOrNull { it.number == first.surah }?.let { openSurah(it, first.ayah) }
-            chromeVisible = keepControls
+        // Never let the arrows resume an old page after Listen or a range has ended.
+        if (!player.active) {
+            currentVerse = -1
+            activeRange = null
+            listening = false
+            audioError = null
+            if (player.error != null) player.stop()
+            if (first.surah != selected?.number) {
+                val keepControls = chromeVisible
+                surahs.firstOrNull { it.number == first.surah }?.let { openSurah(it, first.ayah) }
+                chromeVisible = keepControls
+            }
         }
         currentPage = page
         markRead(first.surah, first.ayah)
@@ -780,22 +790,27 @@ private fun QuranApp(
                                 modifier = Modifier.fillMaxSize()
                             )
                         } else {
-                            if (translationFailure != null) {
-                                Failure(translationFailure) { pageTranslationRetry++ }
-                            } else if (translations.isEmpty()) {
-                                Loading()
+                            // Loading and retry must be readable in every theme and still let
+                            // the reader reveal the tabs without waiting for a network response.
+                            val viewport = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+                                .semantics {
+                                    customActions = listOf(
+                                        CustomAccessibilityAction(
+                                            if (chromeVisible) ui(R.string.hide_controls) else ui(R.string.show_controls)
+                                        ) { chromeVisible = !chromeVisible; true }
+                                    )
+                                }
+                                .pointerInput(chromeVisible) {
+                                    detectTapGestures(onTap = { chromeVisible = !chromeVisible })
+                                }
+                            if (translations.isEmpty()) {
+                                Box(viewport, contentAlignment = Alignment.Center) {
+                                    if (translationFailure != null) {
+                                        Failure(translationFailure) { pageTranslationRetry++ }
+                                    } else Loading()
+                                }
                             } else LazyColumn(
-                                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
-                                    .semantics {
-                                        customActions = listOf(
-                                            CustomAccessibilityAction(
-                                                if (chromeVisible) ui(R.string.hide_controls) else ui(R.string.show_controls)
-                                            ) { chromeVisible = !chromeVisible; true }
-                                        )
-                                    }
-                                    .pointerInput(chromeVisible) {
-                                        detectTapGestures(onTap = { chromeVisible = !chromeVisible })
-                                    },
+                                viewport,
                                 // The controls overlay this fixed viewport. Toggling them must not move the cards.
                                 state = verseListState
                             ) {

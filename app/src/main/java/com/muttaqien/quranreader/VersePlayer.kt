@@ -86,7 +86,7 @@ class VersePlayer {
     private fun start(track: Track) {
         try {
             // Android starts a linked successor automatically at the stream boundary.
-            if (!track.linked) track.media!!.start()
+            if (!track.linked) checkNotNull(track.media).start()
             loading = false
             playing = true
             linkIfReady()
@@ -139,13 +139,16 @@ class VersePlayer {
     }
 
     fun toggle() {
-        val media = current?.media ?: return
+        val track = current ?: return
+        val media = track.media ?: return
         if (loading) return
         try {
             if (playing) media.pause() else media.start()
             playing = !playing
             linkIfReady()
-        } catch (_: IllegalStateException) { stop() }
+        } catch (_: IllegalStateException) {
+            handleFailure(track)
+        }
     }
 
     fun stop() {
