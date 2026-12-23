@@ -83,6 +83,7 @@
     <string name="translation_credit">Translation: %1$s</string>
     <string name="english_heading">ENGLISH</string>
     <string name="indonesian_heading">INDONESIAN</string>
+    <string name="ayah_handle">Swipe down here to close the ayah panel</string>
     <string name="morphology">Morphology</string>
     <string name="word">Word %1$d</string>
     <string name="open_word">Open word %1$d</string>
@@ -142,4 +143,7 @@
     <string name="api_incomplete">Reply incomplete. Try a shorter question.</string>
     <string name="api_failed">GPT-6 Luna could not finish this reply.</string>
     <string name="api_closed">Connection closed before the reply was complete.</string>
+    <string name="reply_mismatch">The reply could not be verified in your chosen language. Please try again.</string>
+    <string name="full_glossary">Full glossary</string>
+    <string name="glossary_error">The glossary could not be loaded.</string>
 </resources>

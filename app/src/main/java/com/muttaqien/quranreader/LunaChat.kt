@@ -80,6 +80,7 @@ internal fun LunaChat(access: LunaAccess, surah: Surah, ayah: Ayah, active: Bool
     val busy = job != null
     val canSend = access.enabled && active && !busy && draft.text.isNotBlank()
     if (settings) LunaSettings(access) { settings = false }
+    LaunchedEffect(access.language) { job?.cancel() }
     LaunchedEffect(active) { if (!active) focus.clearFocus() }
     LaunchedEffect(pending?.question, error) {
         if (pending != null || error != null) list.scrollToItem(turns.size)
@@ -98,9 +99,11 @@ internal fun LunaChat(access: LunaAccess, surah: Surah, ayah: Ayah, active: Bool
         draft = TextFieldValue()
         followUps = emptyList()
         pending = LunaTurn(question, "")
+        val language = access.language
         job = scope.launch {
             try {
-                access.client.answer(surah, ayah, access.language, turns, question).collect { reply ->
+                access.client.answer(surah, ayah, language, turns, question).collect { reply ->
+                    if (language != access.language) throw CancellationException()
                     pending = LunaTurn(question, reply.answer)
                     followUps = reply.followUps
                 }

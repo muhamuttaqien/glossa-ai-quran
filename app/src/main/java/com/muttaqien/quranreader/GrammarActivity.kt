@@ -8,6 +8,10 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.content.IntentCompat
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 // A separate window keeps the ayah sheet intact and gives the cards the actual activity bounds.
 class GrammarActivity : ComponentActivity() {
@@ -15,7 +19,8 @@ class GrammarActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val word = IntentCompat.getSerializableExtra(intent, WORD, MorphologyWord::class.java)
         val title = intent.getStringExtra(TITLE)
-        if (word == null || title == null) {
+        val glossary = intent.getBooleanExtra(GLOSSARY, false)
+        if (!glossary && (word == null || title == null)) {
             finish()
             return
         }
@@ -25,12 +30,24 @@ class GrammarActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         setContent {
             AppTheme(settings.theme, settings.language) {
-                GrammarPage(title, word, night, onBack = { finish() })
+                val terms by produceState(word?.terms) {
+                    if (glossary) value = withContext(Dispatchers.IO) {
+                        Morphology { assets.open(it) }.allTerms()
+                    }
+                }
+                GrammarPage(
+                    title ?: LocalUi.current(R.string.full_glossary), word, terms, night,
+                    onBack = { finish() }
+                )
             }
         }
     }
 
     companion object {
+        private const val GLOSSARY = "glossary"
+        fun glossaryIntent(context: Context) =
+            Intent(context, GrammarActivity::class.java).putExtra(GLOSSARY, true)
+
         private const val TITLE = "title"
         private const val WORD = "word"
 
