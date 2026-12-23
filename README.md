@@ -27,8 +27,8 @@ Validate the page images, verse selection, API and audio on a device before dist
 ## Glossa AI for personal use
 
 1. Create a dedicated [OpenAI project API key](https://platform.openai.com/api-keys) with access to the Responses API and GPT-6 Luna. [API usage](https://platform.openai.com/usage) is billed separately from ChatGPT.
-2. On the phone open **⋮ → Glossa AI** in the reader or **Glossa AI → Set up** in an ayah sheet. Paste the key into the masked field. **Test key** checks model access with `GET /v1/models/gpt-6-luna` and needs model read permission. A successful test does not verify billing or Responses write permission. Choose Auto, English or Indonesian and tap **Save**.
-3. Long press an ayah and open Glossa AI. Type or choose a question, then tap the up arrow to send it. Stop interrupts the stream and restores the question. OpenAI may already have processed a request when you stop it.
+2. On the phone open **⋮ → Glossa AI** in the reader or **Glossa AI → Set up** in an ayah sheet. Paste the key into the masked field. **Test key** checks model access with `GET /v1/models/gpt-6-luna` and needs model read permission. A successful test does not verify billing or Responses write permission. Choose Auto, English or Indonesian and tap **Save**. After setup, the gear beside GPT-6 Luna opens these settings. The switch in the header turns Luna on or off without removing the key.
+3. Long press an ayah and open Glossa AI. When Luna is enabled, type a question or tap a suggestion to edit it, then tap the up arrow to send it. Stop interrupts the stream and restores the question. OpenAI may already have processed a request when you stop it.
 
 English and Indonesian instruct GPT-6 Luna to use the selected language throughout each new reply. Auto follows the latest question. The Arabic wording shortcut asks for grammar only and omits translations, English glosses and earlier exchanges from that request. Answers use spaced paragraphs and lists, with Arabic quotations on their own lines aligned right.
 
