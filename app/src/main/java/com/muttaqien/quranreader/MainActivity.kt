@@ -861,10 +861,7 @@ private fun QuranApp(
                     audioReady = audioUrls.containsKey(ayah.number),
                     bookmark = { toggleBookmark(surah.number, ayah.number) },
                     share = { chapter?.let { shareAyah(surah, ayah, it) } },
-                    listen = {
-                        focusedAyah = null
-                        listenVerse(ayah.number - 1)
-                    }
+                    listen = { listenVerse(ayah.number - 1) }
                 )
             }
         }
@@ -889,7 +886,11 @@ private fun AyahActions(
             },
             contentPadding = padding
         ) {
-            Text(if (isBookmarked) "Bookmarked" else "Bookmark", color = Brand, textAlign = TextAlign.Center)
+            Text(
+                if (isBookmarked) "Bookmarked" else "Bookmark",
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
+            )
         }
         TextButton(onClick = share, modifier = action, contentPadding = padding) {
             Text("Share", color = MaterialTheme.colorScheme.onSurface)
