@@ -8,14 +8,14 @@ Start with a phrase you remember, a word you want to understand, or a question a
 
 ## Three ways to use Glossa AI
 
-*Light and Dark interface mockups. Select a preview to enlarge it. The conversation shown is illustrative.*
+*Select a preview to enlarge it. These interface mockups include an illustrative conversation.*
 
 ### Discover · AI Search
 
 Tap **G.** in Search and describe an ayah in your own words. Try **patience during hardship**. Tap the underlined example to edit it, then press **Search**. Glossa checks local data first. A clear match opens in the Mushaf. If several ayahs match, choose one from the list.
 
 <p align="center">
-  <a href="preview/glossa-quran-v1.5.2-search.png"><img src="preview/glossa-quran-v1.5.2-search.png" width="620" alt="AI Search in Light and Dark with patience during hardship in the search field"></a>
+  <a href="preview/glossa-quran-v1.5.2-search.png"><img src="preview/glossa-quran-v1.5.2-search.png" width="620" alt="AI Search with patience during hardship in the search field"></a>
 </p>
 
 ### Understand · Ayah Chat
@@ -23,7 +23,7 @@ Tap **G.** in Search and describe an ayah in your own words. Try **patience duri
 Long-press an ayah and open **Glossa AI**. Ask “What is the main message of this ayah?” or choose **Explain the Arabic wording** to explore its grammar. The selected ayah stays in focus, with up to two verses on either side for context.
 
 <p align="center">
-  <a href="preview/glossa-quran-v1.5.2-ayah.png"><img src="preview/glossa-quran-v1.5.2-ayah.png" width="620" alt="Al-Baqara 2:8 highlighted in the Mushaf with two starter questions in Light and Dark"></a>
+  <a href="preview/glossa-quran-v1.5.2-ayah.png"><img src="preview/glossa-quran-v1.5.2-ayah.png" width="620" alt="Al-Baqara 2:8 highlighted in the Mushaf with two starter questions"></a>
 </p>
 
 ### Reflect · Ayah of the Day
@@ -31,12 +31,13 @@ Long-press an ayah and open **Glossa AI**. Ask “What is the main message of th
 Choose one of nine topics or keep **All topics**. Open the daily ayah to listen, then tap **Glossa AI** to ask how the ayah relates to its topic. For example, Ar-Rahmaan 55:5 invites a question about the sun, the moon, and the patterns we observe in nature. Your place in **Continue reading** stays unchanged.
 
 <p align="center">
-  <a href="preview/glossa-quran-v1.5.2-daily.png"><img src="preview/glossa-quran-v1.5.2-daily.png" width="620" alt="Example Science conversation about Ar-Rahmaan 55:5 with three follow-up questions in Light and Dark"></a>
+  <a href="preview/glossa-quran-v1.5.2-daily.png"><img src="preview/glossa-quran-v1.5.2-daily.png" width="620" alt="Example Science conversation about Ar-Rahmaan 55:5 with three follow-up questions"></a>
 </p>
 
 ## Read, study, and listen
 
 - **Read offline.** Browse by surah or juz, jump to `2:255`, or search Arabic text. In **Arabic** search, terms such as `human` and `manusia` find the same verses using a built-in index of word meanings and synonyms.
+- **Bookmarks.** Saved ayahs appear in Mushaf order with a white ribbon. Tap a row to open the highlighted ayah.
 - **Translation** offers English, Indonesian, or both. The first full translation search downloads and caches both editions.
 - **Morphology** covers 77,429 word entries across all 30 juz. Tap a word to explore grammar notes and examples from a glossary of 169 terms.
 - **Listen** plays one ayah. **Play** continues through the surah. Select one of six reciters, repeat an ayah range, adjust listening speed, or download recitations for offline use.

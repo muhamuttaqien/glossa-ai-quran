@@ -39,6 +39,7 @@ The app checks suggested references and Arabic excerpts against the bundled Hafs
 
 ## Bookmarks
 
+- In the **Bookmarks** tab, each row shows the surah name above the verse number, with a white ribbon at the end. Tap the row to open the saved ayah in the Mushaf.
 - **Settings → Bookmarks** can back up verse references to a local text file and restore them without replacing existing bookmarks. Only references are exported.
 - Save verse bookmarks, resume from the last selected or played verse or the last swiped Mushaf page, share a verse, and switch between Light, Sepia and Dark. Each translation card’s ⋮ menu lists Bookmark, Share and Listen in that order. Listen is red when available and plays only that card’s ayah once, even if a repeating range was playing. Light is the default.
 
