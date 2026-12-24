@@ -41,7 +41,7 @@
     <string name="ayah">Ayah %1$d</string>
     <string name="ai_search">Glossa AI search</string>
     <string name="ask_ayah">Find an ayah by meaning…</string>
-    <string name="ai_search_hint">Press Search to check this device first. If needed, Glossa AI sends your query to OpenAI. API charges may apply.</string>
+    <string name="ai_search_hint">Describe the ayah you’re looking for in your own words. Try searching for “every soul shall taste death” or “patience during hardship”.</string>
     <string name="ai_search_off">Local matches are available. Enable Glossa AI in Settings to search by meaning.</string>
     <string name="ayah_query_limit">Limit your search to %1$d characters.</string>
     <string name="unverified_ayah">Could not verify the suggested verses. Try different wording.</string>

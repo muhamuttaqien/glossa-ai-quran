@@ -41,7 +41,7 @@
     <string name="ayah">الآية %1$d</string>
     <string name="ai_search">البحث باستخدام Glossa AI</string>
     <string name="ask_ayah">ابحث عن آية بالمعنى…</string>
-    <string name="ai_search_hint">اضغط على بحث للتحقق على جهازك أولًا. عند الحاجة، يرسل Glossa AI عبارة البحث إلى OpenAI وقد تُطبّق رسوم.</string>
+    <string name="ai_search_hint">صِف الآية التي تبحث عنها بكلماتك. جرّب البحث عن «كل نفس ذائقة الموت» أو «الصبر عند الشدائد».</string>
     <string name="ai_search_off">البحث المحلي متاح. فعّل Glossa AI في الإعدادات للبحث بالمعنى.</string>
     <string name="ayah_query_limit">اكتب عبارة بحث لا تتجاوز %1$d حرفًا.</string>
     <string name="unverified_ayah">تعذّر التحقق من الآيات المقترحة. جرّب صياغة أخرى.</string>
