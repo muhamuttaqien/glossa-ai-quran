@@ -29,7 +29,11 @@ def check():
 
     positions = Counter()
     glosses = {}
-    counts = (2522, 2578, 2622, 2506, 2579, 2503, 2774, 2566, 2486, 2389)
+    counts = (
+        2522, 2578, 2622, 2506, 2579, 2503, 2774, 2566, 2486, 2389,
+        2657, 2693, 2613, 2499, 2684, 2747, 2443, 2641, 2611, 2554,
+        2582, 2638, 2627, 2520, 2668, 2612, 2528, 2618, 2661, 2308,
+    )
     assert len(counts) == len(REFERENCES)
     for juz, expected in enumerate(counts, 1):
         source = list(rows(f"juz{juz}.tsv"))
@@ -49,13 +53,18 @@ def check():
                 assert "المملوكون" in arabic, key
             if key == "4:33:10":
                 assert "الحلف" in arabic
+            assert len(word) in (3, 4) and all(field.strip() for field in word), key
+            if key == "37:130:3":
+                assert word[1] == "إِلْ يَاسِينَ", key
+            if key == "114:6:2":
+                assert arabic == "جماعة الجن", key
             glosses[key] = indonesian
             if len(word) == 3:
                 assert ref in ("2:1", "3:1")
                 continue
             for term in word[3].split("; "):
                 assert term in names or term == "Majrur", (key, term)
-    assert len(positions) == 1327 and len(glosses) == 25525
+    assert len(positions) == 6236 and len(glosses) == 77429
     # Regression checks for a source split, nulls and the final word after realignment.
     for key, expected in {"2:2:4": "keraguan", "2:181:3": "setelah", "2:181:11": "Allah",
                           "2:197:29": "akal budi", "4:147:11": "Maha Mengetahui",
@@ -63,7 +72,11 @@ def check():
                           "7:36:8": "neraka", "9:24:29": "dan Allah",
                           "4:148:1": "tidak", "5:100:12": "wahai para pemilik",
                           "7:1:1": "Alif Lām Mīm Ṣād", "8:6:4": "setelah",
-                          "8:6:5": "menjadi jelas", "9:92:23": "mereka infakkan"}.items():
+                          "8:6:5": "menjadi jelas", "9:92:23": "mereka infakkan",
+                          "9:93:1": "hanyalah", "13:37:8": "setelah apa yang",
+                          "13:37:9": "datang kepadamu", "18:86:16": "dua tanduk",
+                          "37:130:3": "Ilyas", "37:131:1": "sesungguhnya Kami",
+                          "61:7:12": "dan Allah", "114:6:3": "dan manusia"}.items():
         assert glosses[key] == expected, key
     print(f"Checked {len(positions)} verses, {len(glosses)} words and {len(cards)} cards")
 

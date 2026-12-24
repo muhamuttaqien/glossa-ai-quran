@@ -36,7 +36,7 @@ internal fun MorphologyWord.labels(language: AppLanguage): String? =
     if (language == AppLanguage.Arabic && terms.isNotEmpty()) terms.joinToString("؛ ") { it.arabic }
     else grammar
 
-// Read each study file once, on the same IO dispatcher as the chapter that needs it.
+// Read on the chapter IO dispatcher. Keep recent juz without retaining the entire corpus.
 internal class Morphology(private val open: (String) -> InputStream) {
     // Stable keys avoid shifting the remaining glosses if an optional row is missing.
     private fun notes(path: String, count: Int): Map<String, List<String>> = try {
@@ -78,38 +78,43 @@ internal class Morphology(private val open: (String) -> InputStream) {
             glossary[if (name == "Majrur") "Majrur / Isim Majrur" else name]
         }.orEmpty()
 
-    private val byJuz = (1..10).associateWith { juz ->
-        lazy {
-            try {
-                val glosses = notes("gloss$juz", 3)
-                open("morphology/juz$juz.tsv").bufferedReader().useLines { lines ->
-                    val verses = mutableMapOf<VerseReference, MutableList<MorphologyWord>>()
-                    for (line in lines) {
-                        if (line.startsWith('#') || line.isBlank()) continue
-                        val fields = line.split('\t', limit = 4)
-                        if (fields.size < 3) throw IOException("Incomplete morphology row")
-                        val key = fields[0]
-                        val surah = key.substringBefore(':').toIntOrNull()
-                        val ayah = key.substringAfter(':', "").toIntOrNull()
-                        if (surah == null || ayah == null) throw IOException("Invalid verse reference")
-                        val ref = VerseReference(surah, ayah)
-                        val grammar = fields.getOrNull(3)
-                        val words = verses.getOrPut(ref) { mutableListOf() }
-                        val gloss = glosses["$key:${words.size + 1}"]
-                        words.add(MorphologyWord(
-                            fields[1], fields[2], grammar, termsFor(grammar),
-                            gloss?.get(1) ?: fields[2], gloss?.get(2) ?: fields[2]
-                        ))
-                    }
-                    verses
+    private fun loadJuz(juz: Int): Map<VerseReference, List<MorphologyWord>> =
+        try {
+            val glosses = notes("gloss$juz", 3)
+            open("morphology/juz$juz.tsv").bufferedReader().useLines { lines ->
+                val verses = mutableMapOf<VerseReference, MutableList<MorphologyWord>>()
+                for (line in lines) {
+                    if (line.startsWith('#') || line.isBlank()) continue
+                    val fields = line.split('\t', limit = 4)
+                    if (fields.size < 3) throw IOException("Incomplete morphology row")
+                    val key = fields[0]
+                    val surah = key.substringBefore(':').toIntOrNull()
+                    val ayah = key.substringAfter(':', "").toIntOrNull()
+                    if (surah == null || ayah == null) throw IOException("Invalid verse reference")
+                    val ref = VerseReference(surah, ayah)
+                    val grammar = fields.getOrNull(3)
+                    val words = verses.getOrPut(ref) { mutableListOf() }
+                    val gloss = glosses["$key:${words.size + 1}"]
+                    words.add(MorphologyWord(
+                        fields[1], fields[2], grammar, termsFor(grammar),
+                        gloss?.get(1) ?: fields[2], gloss?.get(2) ?: fields[2]
+                    ))
                 }
-            } catch (_: IOException) {
-                // If the optional study data cannot be read, keep translation and actions available.
-                emptyMap()
+                verses
             }
+        } catch (_: IOException) {
+            // If the optional study data cannot be read, keep translation and actions available.
+            emptyMap()
         }
-    }
 
-    fun words(juz: Int, reference: VerseReference): List<MorphologyWord> =
-        byJuz[juz]?.value?.get(reference).orEmpty()
+    // A chapter can span three juz. Leave room for another across a page boundary.
+    private val recent = LinkedHashMap<Int, Map<VerseReference, List<MorphologyWord>>>(4, 0.75f, true)
+
+    @Synchronized
+    fun words(juz: Int, reference: VerseReference): List<MorphologyWord> {
+        if (juz !in 1..juzStarts.size) return emptyList()
+        val verses = recent.getOrPut(juz) { loadJuz(juz) }
+        if (recent.size > 4) recent.remove(recent.keys.first())
+        return verses[reference].orEmpty()
+    }
 }

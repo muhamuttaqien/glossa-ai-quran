@@ -135,10 +135,11 @@ class QuranRepository(private val context: Context) {
                 val page = a.getInt("page")
                 require(juz in 1..30 && page in 1..604)
                 val global = numbers.first + i
+                val reference = VerseReference(surah, i + 1)
                 Ayah(
                     i + 1, global, page, juz, hafs[i],
                     id.translationAt(i), en.translationAt(i),
-                    morphology.words(juz, VerseReference(surah, i + 1)),
+                    morphology.words(studyJuz(reference), reference),
                     precedingArabic = hafs.subList(maxOf(0, i - 2), i),
                     followingArabic = hafs.subList(i + 1, minOf(i + 3, hafs.size))
                 )
