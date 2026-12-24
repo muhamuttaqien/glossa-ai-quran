@@ -32,6 +32,7 @@ internal fun AudioDownloadsPage(
     val type = MaterialTheme.typography
     val focus = LocalFocusManager.current
     val task = downloads.task
+    val wifi = downloads.wifiAvailable
     val names = remember(surahs) { surahs.map(::SurahSearchName) }
     var menu by remember { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -47,7 +48,8 @@ internal fun AudioDownloadsPage(
         }
     }
     fun title(s: Surah) = if (ui.language == AppLanguage.Arabic) s.arabicName else s.name
-    if (confirmAll) {
+    LaunchedEffect(wifi) { if (!wifi) confirmAll = false }
+    if (confirmAll && wifi) {
         AlertDialog(
             onDismissRequest = { confirmAll = false },
             title = { Text(ui(R.string.download_all)) },
@@ -107,6 +109,16 @@ internal fun AudioDownloadsPage(
                     }
                 }
             }
+            val notice = when {
+                !wifi -> R.string.download_wifi_required
+                downloads.interrupted == reciter -> R.string.download_interrupted
+                else -> null
+            }
+            // Keep the reason visible even when scrolled down to the last surah.
+            if (notice != null) {
+                Text(ui(notice), inset.padding(vertical = 6.dp),
+                    style = type.bodySmall, color = colors.onSurfaceVariant)
+            }
             if (task != null) {
                 Row(inset, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -124,8 +136,10 @@ internal fun AudioDownloadsPage(
             }
             LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
                 item {
-                    Text(ui(R.string.download_hint), inset.padding(vertical = 6.dp),
-                        style = type.bodySmall, color = colors.onSurfaceVariant)
+                    if (notice == null) {
+                        Text(ui(R.string.download_hint), inset.padding(vertical = 6.dp),
+                            style = type.bodySmall, color = colors.onSurfaceVariant)
+                    }
                     downloads.failure?.takeIf { it.reciter == reciter }?.let {
                         Text(ui(if (it.deleting) R.string.remove_failed else R.string.download_failed, title(it.surah)),
                             inset.padding(vertical = 6.dp), style = type.bodySmall, color = colors.error)
@@ -135,7 +149,7 @@ internal fun AudioDownloadsPage(
                             val complete = surahs.all { files[it.number] == it.ayahCount }
                             FilledTonalButton(
                                 onClick = { focus.clearFocus(); confirmAll = true },
-                                enabled = !complete, modifier = inset.padding(vertical = 4.dp)
+                                enabled = wifi && !complete, modifier = inset.padding(vertical = 4.dp)
                             ) {
                                 Text(ui(when {
                                     complete -> R.string.all_audio_saved
@@ -168,12 +182,13 @@ internal fun AudioDownloadsPage(
                                 Text(if (complete) ui(R.string.audio_saved) else "$count / ${surah.ayahCount}",
                                     style = type.bodySmall, color = colors.onSurfaceVariant)
                             }
-                            if (!complete) TextButton(enabled = task == null, onClick = {
+                            if (!complete) TextButton(enabled = wifi && task == null, onClick = {
                                 focus.clearFocus()
                                 downloads.run(reciter, surah, repository)
                             }) { Text(ui(if (count > 0) R.string.resume_download else R.string.download)) }
                             if (count > 0) IconButton(enabled = task == null, onClick = { removing = surah }) {
-                                Icon(Icons.Filled.Delete, ui(R.string.remove_audio), tint = colors.onSurfaceVariant)
+                                Icon(Icons.Filled.Delete, ui(R.string.remove_audio), modifier = Modifier.size(19.dp),
+                                    tint = if (task == null) colors.onSurfaceVariant else LocalContentColor.current)
                             }
                         }
                         HorizontalDivider(inset, color = colors.outlineVariant)

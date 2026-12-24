@@ -237,12 +237,12 @@ class QuranRepository(private val context: Context) {
         }
     }
 
-    internal suspend fun prepareOfflineChapter(number: Int) = withContext(Dispatchers.IO) {
+    internal suspend fun prepareOfflineChapter(number: Int, connect: (String) -> HttpURLConnection) = withContext(Dispatchers.IO) {
         val cache = context.filesDir.resolve("quran-cache")
         if (cache.resolve("search-en.sahih.json").isFile &&
             cache.resolve("search-id.indonesian.json").isFile && savedTranslations() != null
         ) return@withContext
-        fetchChapter(number, requireSaved = true)
+        fetchChapter(number, download = connect)
         Unit
     }
 
@@ -316,9 +316,11 @@ class QuranRepository(private val context: Context) {
         )
     }
 
-    private suspend fun fetchChapter(surah: Int, requireSaved: Boolean = false): Chapter = withContext(Dispatchers.IO) {
+    private suspend fun fetchChapter(
+        surah: Int, download: ((String) -> HttpURLConnection)? = null
+    ): Chapter = withContext(Dispatchers.IO) {
         val numbers = verseNumbers(surah)
-        fetch("surah/$surah/editions/quran-uthmani,id.indonesian,en.sahih", "chapter-bilingual-$surah.json", requireSaved) { root ->
+        fetch("surah/$surah/editions/quran-uthmani,id.indonesian,en.sahih", "chapter-bilingual-$surah.json", download) { root ->
             val editions = root.getJSONArray("data")
             val indonesian = editions.findEdition("id.indonesian")
             val english = editions.findEdition("en.sahih")
@@ -355,7 +357,10 @@ class QuranRepository(private val context: Context) {
         error("Edition $identifier is unavailable")
     }
 
-    private fun <T> fetch(path: String, cacheName: String, requireSaved: Boolean = false, decode: (JSONObject) -> T): T {
+    private fun <T> fetch(
+        path: String, cacheName: String, download: ((String) -> HttpURLConnection)? = null,
+        decode: (JSONObject) -> T
+    ): T {
         val directory = context.filesDir.resolve("quran-cache").apply { mkdirs() }
         val cache = directory.resolve(cacheName)
         if (cache.isFile) {
@@ -365,7 +370,8 @@ class QuranRepository(private val context: Context) {
                 // An incomplete response may still carry code 200. Retry from the network.
             }
         }
-        val connection = (URL("https://api.alquran.cloud/v1/$path").openConnection() as HttpURLConnection)
+        val url = "https://api.alquran.cloud/v1/$path"
+        val connection = download?.invoke(url) ?: (URL(url).openConnection() as HttpURLConnection)
         try {
             connection.connectTimeout = 10_000
             connection.readTimeout = 20_000
@@ -381,7 +387,7 @@ class QuranRepository(private val context: Context) {
                     if (!temp.renameTo(cache)) throw IOException("Could not save chapter")
                 } finally { temp.delete() }
             } catch (failure: IOException) {
-                if (requireSaved) throw failure
+                if (download != null) throw failure
                 // A full cache should not prevent reading a successfully decoded response.
             }
             return result

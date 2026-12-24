@@ -4,13 +4,14 @@ import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
 import java.net.HttpURLConnection
-import java.net.URL
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+
+internal class DownloadWifiRequired : IOException()
 
 internal data class AudioTask(
     val reciter: Reciter, val surah: Surah, val deleting: Boolean, val total: Int,
@@ -22,7 +23,7 @@ internal data class AudioTask(
 /** Keys come exclusively from Reciter.urls. Each recording has a separate directory. */
 internal class AudioStore(
     private val root: File,
-    private val connect: (String) -> HttpURLConnection = { URL(it).openConnection() as HttpURLConnection }
+    private val connect: (String) -> HttpURLConnection
 ) {
     private fun target(url: String): File {
         val path = url.removePrefix("https://everyayah.com/data/")
@@ -124,6 +125,8 @@ internal class AudioStore(
                     prepareChapter(surah.number)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
+                } catch (offline: DownloadWifiRequired) {
+                    throw offline
                 } catch (_: Exception) {
                     cacheTranslations = false
                 }
@@ -138,7 +141,7 @@ internal class AudioStore(
                     try {
                         download(url)
                     } catch (failure: IOException) {
-                        if (surahs.size == 1) throw failure
+                        if (failure is DownloadWifiRequired || surahs.size == 1) throw failure
                         delay(1500)
                         download(url)
                     }
