@@ -1,6 +1,5 @@
 package com.muttaqien.quranreader
 
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -17,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -38,7 +38,7 @@ internal fun UiStrings.verseLabel(surah: Surah, ayah: Int): String =
 @Composable
 internal fun ReadingBanner(
     title: String, subtitle: String, containerColor: Color,
-    @DrawableRes image: Int? = null, onClick: () -> Unit
+    image: Painter? = null, onClick: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
     val foreground = if (image == null) colors.onSurface else Color.White
@@ -52,7 +52,7 @@ internal fun ReadingBanner(
                 val shade = listOf(Color(0xB8000000), Color(0x88000000), Color(0x44000000))
                 val rtl = LocalUi.current.language == AppLanguage.Arabic
                 Image(
-                    painterResource(image), contentDescription = null,
+                    image, contentDescription = null,
                     modifier = Modifier.matchParentSize(), contentScale = ContentScale.Crop
                 )
                 Box(Modifier.matchParentSize().background(Brush.horizontalGradient(if (rtl) shade.reversed() else shade)))
@@ -91,49 +91,53 @@ private fun localDay(): Long {
     return day
 }
 
+private data class DailySelection(val topic: DailyTopic, val seed: Long, val day: Long)
+
 @Composable
-internal fun DailyAyahBanner(
+internal fun rememberDailyAyahBanner(
     repository: QuranRepository, settings: AppPreferences, surahs: List<Surah>,
     downloads: AudioDownloads, reciter: Reciter, luna: LunaAccess
-) {
+): @Composable () -> Unit {
+    // Own this state above the three lazy lists. Changing tabs or recycling the
+    // first row must never restart the daily lookup or show a temporary label.
     val ui = LocalUi.current
     val topic = settings.dailyTopic
-    // Keep an open preview on the displayed verse, even across local midnight.
+    val seed = settings.dailySeed
     var openedDay by rememberSaveable(topic.key) { mutableStateOf<Long?>(null) }
     val today = localDay()
     val day = openedDay ?: today
-    key(topic, day) {
-        var verse by remember { mutableStateOf<Pair<DailyPick, String>?>(null) }
-        var failed by remember { mutableStateOf(false) }
-        var retry by remember { mutableIntStateOf(0) }
-        LaunchedEffect(retry) {
-            failed = false
-            try {
-                verse = repository.dailyAyah(topic, settings.dailySeed, day)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                failed = true
-                openedDay = null
-            }
+    val selection = remember(topic, seed, day) { DailySelection(topic, seed, day) }
+    var verse by remember(selection) { mutableStateOf<Pair<DailyPick, String>?>(null) }
+    var failed by remember(selection) { mutableStateOf(false) }
+    var retry by remember(selection) { mutableIntStateOf(0) }
+    LaunchedEffect(selection, retry) {
+        failed = false
+        try {
+            verse = repository.dailyAyah(topic, seed, day)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            failed = true
+            openedDay = null
         }
-        val daily = verse
-        val ref = daily?.first?.ref
-        val surah = ref?.let { surahs[it.surah - 1] }
-        val title = ui(R.string.daily_ayah)
-        ReadingBanner(
-            title = if (daily != null) "$title (${ui(daily.first.topic.label)})" else title,
-            subtitle = if (surah != null) ui.verseLabel(surah, ref.ayah)
-                else ui(if (failed) R.string.retry else R.string.loading),
-            containerColor = Color.Black, image = remember { topic.background(settings.dailySeed, day) }
-        ) {
+    }
+    val image = painterResource(remember(selection) { topic.background(seed, day) })
+    val daily = verse
+    val ref = daily?.first?.ref
+    val surah = ref?.let { surahs[it.surah - 1] }
+    val label = ui(R.string.daily_ayah)
+    val title = if (daily != null) "$label (${ui(daily.first.topic.label)})" else label
+    val subtitle = if (surah != null) ui.verseLabel(surah, ref.ayah)
+        else ui(if (failed) R.string.retry else R.string.loading)
+    if (openedDay != null && surah != null) {
+        val previewPlayer = remember(downloads) { downloads.newPlayer() }
+        DailyAyahDialog(repository, settings, surah, daily.first, daily.second, previewPlayer, reciter, luna) {
+            openedDay = null
+        }
+    }
+    return {
+        ReadingBanner(title, subtitle, Color.Black, image) {
             if (failed) retry++ else openedDay = day
-        }
-        if (openedDay != null && surah != null) {
-            val previewPlayer = remember(downloads) { downloads.newPlayer() }
-            DailyAyahDialog(repository, settings, surah, daily.first, daily.second, previewPlayer, reciter, luna) {
-                openedDay = null
-            }
         }
     }
 }

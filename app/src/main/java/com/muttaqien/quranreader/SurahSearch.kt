@@ -34,7 +34,7 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun ColumnScope.SurahSearch(
     repository: QuranRepository, surahs: List<Surah>, night: Boolean, language: TranslationLanguage,
-    input: String, change: (String) -> Unit, close: () -> Unit, open: (Surah, Int) -> Unit,
+    input: String, saved: SearchResults, change: (String) -> Unit, close: () -> Unit, open: (Surah, Int) -> Unit,
     openVerse: (VerseReference, TranslationLanguage?) -> Unit
 ) {
     val ui = LocalUi.current
@@ -54,17 +54,18 @@ internal fun ColumnScope.SurahSearch(
     var literal by rememberSaveable { mutableStateOf(false) }
     val kind = if (query.kind == SearchKind.Translation && !literal) SearchKind.Concept else query.kind
     val lookup = kind == SearchKind.Concept || kind == SearchKind.Translation || kind == SearchKind.Arabic
+    val retained = remember(saved, kind) { saved[kind] }
     val list = rememberLazyListState()
     // Loading rows can temporarily shrink the list after returning from the reader.
     var restore by remember {
         mutableStateOf((list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset)
-            .takeIf { lookup && it.first > 0 })
+            .takeIf { retained == null && lookup && it.first > 0 })
     }
     var retry by remember { mutableIntStateOf(0) }
     var book by remember(kind, retry) { mutableStateOf<SearchIndex?>(null) }
     var failed by remember(kind, retry) { mutableStateOf(false) }
     var fetching by remember(kind, retry) { mutableStateOf(lookup) }
-    var hits by remember(query, kind, language) { mutableStateOf<List<VerseHit>?>(null) }
+    var hits by remember(saved, kind) { mutableStateOf(retained) }
 
     // Reuse the edition load while typing, and cancel the previous scan on each edit.
     LaunchedEffect(kind, retry) {
@@ -80,8 +81,10 @@ internal fun ColumnScope.SurahSearch(
         }
     }
     LaunchedEffect(query, kind, book, language) {
+        if (retained != null) return@LaunchedEffect
         val current = book ?: return@LaunchedEffect
         val matches = withContext(Dispatchers.Default) { current.find(query, language) }
+        saved.retain(kind, current, matches)
         hits = matches
         if (current.complete || !fetching) restore?.let { (index, offset) ->
             if (matches.isNotEmpty()) list.requestScrollToItem(index, offset)
@@ -122,7 +125,7 @@ internal fun ColumnScope.SurahSearch(
         }
     }
     val results = hits.orEmpty()
-    val loading = lookup && !failed && (fetching || hits == null)
+    val loading = lookup && !failed && (hits == null || (fetching && book?.complete == false))
     val partial = failed || (!fetching && book?.complete == false)
     LazyColumn(Modifier.weight(1f), state = list) {
         items(names, key = { it.number }) { surah ->
