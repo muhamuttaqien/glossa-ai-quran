@@ -240,12 +240,7 @@ private fun DailyAyahDialog(
         onDismissRequest = close,
         modifier = Modifier.heightIn(max = maxPanelHeight),
         title = {
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(ui(R.string.daily_ayah), Modifier.weight(1f), fontSize = 21.sp, fontFamily = FontFamily.Serif)
-                if (started && !player.active) {
-                    TextButton(onClick = { player.play(url) {} }) { Text(ui(R.string.listen)) }
-                }
-            }
+            Text(ui(R.string.daily_ayah), fontSize = 21.sp, fontFamily = FontFamily.Serif)
         },
         text = {
             Column(

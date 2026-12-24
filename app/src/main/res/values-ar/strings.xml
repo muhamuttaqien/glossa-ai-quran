@@ -130,10 +130,9 @@
     <string name="playback_unreadable">تعذّرت قراءة ملف تلاوة الآية %1$d المحمّل. أعد تنزيل السورة من الإعدادات.</string>
     <string name="ai_settings">إعدادات Glossa AI</string>
     <string name="ai_name">Glossa AI</string>
-    <string name="ai_setup_action">إعداد</string>
     <string name="clear_chat">مسح</string>
     <string name="enter_key_settings">أدخل مفاتيح API في الإعدادات فقط.</string>
-    <string name="setup_prompt">اضغط على «إعداد» لإضافة مفتاح OpenAI API.</string>
+    <string name="setup_prompt">فعّل Glossa AI من الإعدادات الرئيسية ← Glossa AI.</string>
     <string name="disabled_prompt">خدمة GPT-6 Luna متوقفة. فعّلها من الإعدادات.</string>
     <string name="ask_luna">اسأل GPT-6 Luna عن الآية %1$s</string>
     <string name="ask_placeholder">اسأل عن الآية %1$s…</string>

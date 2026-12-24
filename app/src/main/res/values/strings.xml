@@ -130,10 +130,9 @@
     <string name="playback_unreadable">The downloaded audio for verse %1$d could not be read. Download this surah again in Settings.</string>
     <string name="ai_settings">Glossa AI settings</string>
     <string name="ai_name">Glossa AI</string>
-    <string name="ai_setup_action">Set up</string>
     <string name="clear_chat">Clear</string>
     <string name="enter_key_settings">Enter API keys only in Settings.</string>
-    <string name="setup_prompt">Tap Set up to add your OpenAI API key.</string>
+    <string name="setup_prompt">Enable Glossa AI in the main Settings → Glossa AI.</string>
     <string name="disabled_prompt">GPT-6 Luna is off. Turn it on in Settings.</string>
     <string name="ask_luna">Ask GPT-6 Luna about ayah %1$s</string>
     <string name="ask_placeholder">Ask about %1$s…</string>

@@ -38,7 +38,7 @@ The Mushaf, Arabic text, morphology notes and concept search work offline from t
 
 Choose English, Indonesian or Arabic for the interface and Light, Sepia or Dark for reading. **Settings → Bookmarks** exports verse references to a text file. Restoring a backup adds only missing bookmarks.
 
-AI features are optional. In **Settings → Glossa AI**, enter your personal OpenAI API key, select a reply language and toggle question suggestions. Requests send your question and relevant verse context to OpenAI and may incur charges. Verify explanations against trusted sources.
+AI features are optional. Manage your personal OpenAI API key in **Settings → Glossa AI**. The gear in each chat offers an on/off switch, reply language and question suggestions. Requests send your question and relevant verse context to OpenAI and may incur charges. Verify explanations against trusted sources.
 
 ## Build and test
 

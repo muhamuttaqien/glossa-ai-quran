@@ -99,18 +99,19 @@ internal class LunaAccess(context: Context) {
 }
 
 @Composable
-internal fun LunaSettings(access: LunaAccess, dismiss: () -> Unit) {
+internal fun LunaSettings(access: LunaAccess, manageKey: Boolean = false, dismiss: () -> Unit) {
     val ui = LocalUi.current
     // Deliberately keep a replacement key out of saved instance state and never prefill it.
     var draft by remember { mutableStateOf("") }
     var language by remember { mutableStateOf(access.language) }
     var suggest by remember { mutableStateOf(access.suggestQuestions) }
-    var enable by remember { mutableStateOf(!access.configured || access.enabled) }
+    var enable by remember { mutableStateOf((manageKey && !access.configured) || access.enabled) }
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
     var removing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val token = draft.trim()
+    val token = if (manageKey) draft.trim() else ""
+    val canToggle = !busy && (manageKey || access.configured)
     val valid = if (token.isEmpty()) access.configured else token.startsWith("sk-") && token.all { it.code in 33..126 }
     fun runAction(testing: Boolean = false, block: suspend () -> Unit) {
         if (busy) return
@@ -139,7 +140,7 @@ internal fun LunaSettings(access: LunaAccess, dismiss: () -> Unit) {
         title = {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    .toggleable(enable, enabled = !busy, role = Role.Switch) { enable = it },
+                    .toggleable(enable, enabled = canToggle, role = Role.Switch) { enable = it },
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 GlossaMark()
@@ -147,7 +148,7 @@ internal fun LunaSettings(access: LunaAccess, dismiss: () -> Unit) {
                     Text("Glossa AI", style = type.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text("GPT-6 Luna", style = type.bodySmall, color = colors.onSurfaceVariant)
                 }
-                Switch(checked = enable, onCheckedChange = null, enabled = !busy, modifier = Modifier.scale(0.78f))
+                Switch(checked = enable, onCheckedChange = null, enabled = canToggle, modifier = Modifier.scale(0.78f))
             }
         },
         text = {
@@ -165,59 +166,61 @@ internal fun LunaSettings(access: LunaAccess, dismiss: () -> Unit) {
                         style = type.labelLarge, color = colors.onSurface)
                     Switch(checked = suggest, onCheckedChange = null, enabled = !busy, modifier = Modifier.scale(0.78f))
                 }
-                Text(ui(R.string.api_key), Modifier.padding(top = 8.dp), style = type.labelLarge, color = colors.onSurface)
-                OutlinedTextField(
-                    value = draft,
-                    onValueChange = { draft = it; notice = null; removing = false },
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                        .semantics { contentDescription = ui(R.string.api_key) },
-                    enabled = !busy,
-                    singleLine = true,
-                    textStyle = type.bodyMedium,
-                    shape = RoundedCornerShape(12.dp),
-                    placeholder = {
-                        Text(if (access.configured) ui(R.string.replace_key) else "sk-…", style = type.bodyMedium)
-                    },
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    isError = draft.isNotBlank() && !valid
-                )
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(enabled = valid && !busy, onClick = {
-                        removing = false
-                        runAction(testing = true) {
-                            access.client.test(token.ifEmpty { null })
-                            notice = ui(R.string.verify_success)
-                        }
-                    }) { Text(ui(R.string.test_key), color = colors.onSurface.copy(alpha = if (valid && !busy) 1f else 0.38f)) }
-                    if (access.configured) {
-                        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                            TextButton(enabled = !busy, onClick = {
-                                if (!removing) {
-                                    removing = true
-                                    notice = ui(R.string.remove_prompt)
-                                } else runAction { access.forget(); dismiss() }
-                            }) { Text(if (removing) ui(R.string.confirm_removal) else ui(R.string.remove_key), color = colors.error) }
+                if (manageKey) {
+                    Text(ui(R.string.api_key), Modifier.padding(top = 8.dp), style = type.labelLarge, color = colors.onSurface)
+                    OutlinedTextField(
+                        value = draft,
+                        onValueChange = { draft = it; notice = null; removing = false },
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                            .semantics { contentDescription = ui(R.string.api_key) },
+                        enabled = !busy,
+                        singleLine = true,
+                        textStyle = type.bodyMedium,
+                        shape = RoundedCornerShape(12.dp),
+                        placeholder = {
+                            Text(if (access.configured) ui(R.string.replace_key) else "sk-…", style = type.bodyMedium)
+                        },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        isError = draft.isNotBlank() && !valid
+                    )
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(enabled = valid && !busy, onClick = {
+                            removing = false
+                            runAction(testing = true) {
+                                access.client.test(token.ifEmpty { null })
+                                notice = ui(R.string.verify_success)
+                            }
+                        }) { Text(ui(R.string.test_key), color = colors.onSurface.copy(alpha = if (valid && !busy) 1f else 0.38f)) }
+                        if (access.configured) {
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                                TextButton(enabled = !busy, onClick = {
+                                    if (!removing) {
+                                        removing = true
+                                        notice = ui(R.string.remove_prompt)
+                                    } else runAction { access.forget(); dismiss() }
+                                }) { Text(if (removing) ui(R.string.confirm_removal) else ui(R.string.remove_key), color = colors.error) }
+                            }
                         }
                     }
+                    notice?.let {
+                        Text(it, Modifier.padding(bottom = 10.dp), style = type.bodySmall,
+                            color = if (removing) colors.error else colors.onSurface)
+                    }
+                    Text(
+                        ui(R.string.key_privacy),
+                        style = type.bodySmall, color = colors.onSurfaceVariant
+                    )
+                    Text(
+                        ui(R.string.ai_context),
+                        Modifier.padding(top = 6.dp), style = type.bodySmall, color = colors.onSurfaceVariant
+                    )
                 }
-                notice?.let {
-                    Text(it, Modifier.padding(bottom = 10.dp), style = type.bodySmall,
-                        color = if (removing) colors.error else colors.onSurface)
-                }
-                Text(
-                    ui(R.string.key_privacy),
-                    style = type.bodySmall, color = colors.onSurfaceVariant
-                )
-                Text(
-                    ui(R.string.ai_context),
-                    Modifier.padding(top = 6.dp), style = type.bodySmall, color = colors.onSurfaceVariant
-                )
             }
         },
         confirmButton = {
             Button(
-                enabled = !busy && valid,
+                enabled = !busy && (!manageKey || valid),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.onSurface, contentColor = colors.surface),
                 onClick = { runAction { access.save(token, enable, language, suggest); dismiss() } }
             ) { Text(if (busy) ui(R.string.working) else ui(R.string.save)) }
