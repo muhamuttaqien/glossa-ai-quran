@@ -140,11 +140,8 @@ internal fun AudioDownloadsPage(
                         shape = MaterialTheme.shapes.medium, placeholder = { Text(ui(R.string.search_surahs)) })
                 }
                 val saved = counts
-                val filter = query.trim()
-                val matches = surahs.filter {
-                    it.name.contains(filter, ignoreCase = true) || it.arabicName.contains(filter) ||
-                        it.number.toString() == filter
-                }
+                val filter = query.searchKey()
+                val matches = surahs.filter { it.matchesSearch(filter) }
                 when {
                     listError != null -> item {
                         Text(ui(listError), inset, color = colors.error)

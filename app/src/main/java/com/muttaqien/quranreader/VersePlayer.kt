@@ -7,7 +7,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /** Activity-scoped playback. MediaPlayer callbacks and commands run on the main thread. */
-class VersePlayer(private val localPath: (String) -> String? = { null }) {
+class VersePlayer(
+    private val onUnreadable: (String) -> Unit = {},
+    private val localPath: (String) -> String? = { null }
+) {
     var playing by mutableStateOf(false)
         private set
     var loading by mutableStateOf(false)
@@ -75,7 +78,7 @@ class VersePlayer(private val localPath: (String) -> String? = { null }) {
                 if (current === track && track.media === it) advance(track)
             }
             media.setOnErrorListener { failed, _, _ ->
-                if (track.media === failed) handleFailure(track)
+                if (track.media === failed) handleFailure(track, unreadable = true)
                 true
             }
             val file = if (track.triedLocal) null else localPath(track.url)
@@ -132,8 +135,11 @@ class VersePlayer(private val localPath: (String) -> String? = { null }) {
         if (next.ready) start(next) else if (next.media == null) prepare(next)
     }
 
-    private fun handleFailure(track: Track) {
+    private fun handleFailure(track: Track, unreadable: Boolean = false) {
         // A removed or unreadable file may fail between lookup and preparation.
+        if (track.local && (unreadable || !track.ready) && (track === current || track === queued)) {
+            onUnreadable(track.url)
+        }
         if (track.local && !track.ready && (track === current || track === queued)) {
             track.release()
             track.local = false

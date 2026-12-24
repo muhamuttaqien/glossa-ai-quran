@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -23,6 +24,28 @@ internal class AudioDownloads(app: Application) : AndroidViewModel(app) {
     var revision by mutableIntStateOf(0)
         private set
     private var job: Job? = null
+
+    private val repairing = mutableSetOf<String>()
+
+    fun playbackPath(url: String): String? {
+        val file = store.local(url)
+        if (file == null && store.hasFile(url)) repair(url, false)
+        return file?.absolutePath
+    }
+
+    fun repair(url: String, rejectedByPlayer: Boolean) {
+        if (!repairing.add(url)) return
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) { store.repair(url, rejectedByPlayer) }
+            } catch (_: IOException) {
+                // Offline: the invalid track remains eligible for Resume.
+            } finally {
+                repairing.remove(url)
+                revision++
+            }
+        }
+    }
 
     fun cancel() { if (task?.deleting == false) job?.cancel() }
 
