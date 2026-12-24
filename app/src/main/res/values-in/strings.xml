@@ -192,7 +192,9 @@
     <string name="full_glossary">Glosarium lengkap</string>
     <string name="glossary_error">Glosarium tidak dapat dimuat.</string>
     <string name="download_audio">Unduh audio</string>
-    <string name="download_hint">Qari ini juga digunakan untuk pemutaran. Unduhan memakai data seluler atau Wi-Fi. Ayat yang selesai diunduh tersimpan di perangkat ini.</string>
+    <string name="download_hint">Qari ini juga digunakan untuk pemutaran. Unduhan hanya melalui Wi-Fi. Ayat yang sudah diunduh tetap tersimpan.</string>
+    <string name="download_wifi_required">Hubungkan perangkat ke Wi-Fi yang memiliki akses internet untuk mengunduh audio.</string>
+    <string name="download_interrupted">Unduhan terputus. Mulai lagi atau lanjutkan unduhan. Ayat yang sudah tersimpan akan dilewati.</string>
     <string name="download">Unduh</string>
     <string name="resume_download">Lanjutkan</string>
     <string name="audio_saved">Tersedia offline</string>
@@ -203,7 +205,7 @@
     <string name="download_all">Unduh semua 114 surah</string>
     <string name="resume_all">Lanjutkan unduhan 114 surah</string>
     <string name="all_audio_saved">Semua 114 surah tersedia offline</string>
-    <string name="download_all_hint">Unduh semua 114 surah dengan bacaan %1$s? Ayat yang sudah tersimpan akan dilewati. Unduhan ini membutuhkan banyak data dan ruang penyimpanan. Sebaiknya gunakan Wi-Fi.</string>
+    <string name="download_all_hint">Unduh semua 114 surah dengan bacaan %1$s melalui Wi-Fi? Ayat yang sudah tersimpan akan dilewati. Pastikan ruang penyimpanan cukup.</string>
     <string name="bookmark_settings">Penanda</string>
     <string name="bookmark_hint">Tersimpan: %1$d. Pemulihan hanya menambahkan penanda baru.</string>
     <string name="bookmark_backup">Cadangkan penanda</string>

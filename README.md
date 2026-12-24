@@ -40,7 +40,7 @@ Choose one of nine topics or keep **All topics**. Open the daily ayah to listen,
 - **Bookmarks.** Saved ayahs appear in Mushaf order with a white ribbon. Tap a row to open the highlighted ayah.
 - **Translation** offers English, Indonesian, or both. The first full translation search downloads and caches both editions.
 - **Morphology** covers 77,429 word entries across all 30 juz. Tap a word to explore grammar notes and examples from a glossary of 169 terms.
-- **Listen** plays one ayah. **Play** continues through the surah. Select one of six reciters, repeat an ayah range, adjust listening speed, or download recitations for offline use. Audio downloads can continue if the translation service is unavailable.
+- **Listen** plays one ayah. **Play** continues through the surah. Select one of six reciters, repeat an ayah range, adjust listening speed, or download recitations over Wi-Fi for offline use. If Wi-Fi drops, reconnect and resume to skip saved ayahs. Streaming can still use mobile data.
 
 Choose English, Indonesian, or Arabic for the interface and a Light, Sepia, or Dark theme. Back up or restore saved ayahs under **Settings → Bookmarks**.
 

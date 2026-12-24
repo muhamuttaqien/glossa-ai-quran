@@ -192,7 +192,9 @@
     <string name="full_glossary">المعجم الكامل</string>
     <string name="glossary_error">تعذّر تحميل المعجم.</string>
     <string name="download_audio">تنزيل التلاوات</string>
-    <string name="download_hint">يُستخدم هذا القارئ أيضًا للتشغيل. يتم التنزيل عبر بيانات الهاتف أو الواي فاي. تُحفظ الآيات المكتملة على هذا الجهاز.</string>
+    <string name="download_hint">يُستخدم هذا القارئ أيضًا للتشغيل. يتطلب التنزيل اتصالًا بالواي فاي. تبقى الآيات المكتملة محفوظة على هذا الجهاز.</string>
+    <string name="download_wifi_required">اتصل بشبكة واي فاي متصلة بالإنترنت لتنزيل التلاوات.</string>
+    <string name="download_interrupted">توقف التنزيل. ابدأ من جديد أو استأنف التنزيل لتخطي الآيات المحفوظة.</string>
     <string name="download">تنزيل</string>
     <string name="resume_download">استئناف</string>
     <string name="audio_saved">متاح دون اتصال</string>
@@ -203,7 +205,7 @@
     <string name="download_all">تنزيل السور الـ١١٤ كاملة</string>
     <string name="resume_all">استئناف تنزيل السور الـ١١٤</string>
     <string name="all_audio_saved">جميع السور الـ١١٤ متاحة دون اتصال</string>
-    <string name="download_all_hint">هل تريد تنزيل جميع السور بصوت %1$s؟ سيتم تخطي الآيات المحفوظة. قد يستهلك التنزيل قدرًا كبيرًا من البيانات ومساحة التخزين. يُفضّل استخدام الواي فاي.</string>
+    <string name="download_all_hint">هل تريد تنزيل جميع السور الـ١١٤ بصوت %1$s عبر الواي فاي؟ سيتم تخطي الآيات المحفوظة. تأكد من توفر مساحة تخزين كافية.</string>
     <string name="bookmark_settings">العلامات</string>
     <string name="bookmark_hint">المحفوظة: %1$d. تُضاف العلامات الجديدة فقط عند الاستعادة.</string>
     <string name="bookmark_backup">إنشاء نسخة احتياطية للعلامات</string>

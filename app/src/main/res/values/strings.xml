@@ -192,7 +192,9 @@
     <string name="full_glossary">Full glossary</string>
     <string name="glossary_error">The glossary could not be loaded.</string>
     <string name="download_audio">Audio downloads</string>
-    <string name="download_hint">This reciter is also used for playback. Downloads use mobile data or Wi-Fi. Completed ayahs stay on this device.</string>
+    <string name="download_hint">This reciter is also used for playback. Downloads require Wi-Fi. Completed ayahs stay on this device.</string>
+    <string name="download_wifi_required">Connect to Wi-Fi with internet access to download audio.</string>
+    <string name="download_interrupted">Download interrupted. Start again or resume to skip saved ayahs.</string>
     <string name="download">Download</string>
     <string name="resume_download">Resume</string>
     <string name="audio_saved">Available offline</string>
@@ -203,7 +205,7 @@
     <string name="download_all">Download all 114 surahs</string>
     <string name="resume_all">Resume all 114 surahs</string>
     <string name="all_audio_saved">All 114 surahs available offline</string>
-    <string name="download_all_hint">Download all 114 surahs by %1$s? Saved ayahs will be skipped. This can use a lot of data and storage. Wi-Fi is recommended.</string>
+    <string name="download_all_hint">Download all 114 surahs by %1$s over Wi-Fi? Saved ayahs will be skipped. Make sure you have enough storage.</string>
     <string name="bookmark_settings">Bookmarks</string>
     <string name="bookmark_hint">Saved: %1$d. Restoring adds only new bookmarks.</string>
     <string name="bookmark_backup">Back up bookmarks</string>

@@ -5,6 +5,8 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 import java.nio.file.Files
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -498,6 +500,76 @@ class ReaderRegressionTest {
                 fail("Cancellation must propagate")
             } catch (_: CancellationException) {
                 assertEquals(1, attempts)
+            }
+        } finally { dir.deleteRecursively() }
+    }
+
+    @Test fun audioDownloadsRequireValidatedWifiWithoutCellularTransport() {
+        assertTrue(allowsAudioDownload(wifi = true, cellular = false, internet = true, validated = true))
+        assertFalse(allowsAudioDownload(wifi = false, cellular = true, internet = true, validated = true))
+        assertFalse(allowsAudioDownload(wifi = true, cellular = true, internet = true, validated = true))
+        assertFalse(allowsAudioDownload(wifi = false, cellular = false, internet = true, validated = true))
+        assertFalse(allowsAudioDownload(wifi = true, cellular = false, internet = false, validated = true))
+        assertFalse(allowsAudioDownload(wifi = true, cellular = false, internet = true, validated = false))
+    }
+
+    @Test fun wifiLossStopsBulkWithoutRetryAndResumeSkipsSavedAyahs() = runBlocking {
+        val dir = Files.createTempDirectory("wifi-queue").toFile()
+        try {
+            val reciter = Reciter.Afasy
+            val chapters = listOf(Surah(1, "", "", 2, ""), Surah(2, "", "", 1, ""))
+            val urls = chapters.flatMap { reciter.urls(it).values }
+            val requests = mutableListOf<String>()
+            var wifi = true
+            // Two header fixtures satisfy the offline cache validator. No live HTTP.
+            val bytes = ByteArray(834)
+            for (offset in listOf(0, 417)) {
+                byteArrayOf(-1, -5, -112, 0).copyInto(bytes, offset)
+            }
+            val store = AudioStore(dir) { address ->
+                requests += address
+                if (!wifi) throw DownloadWifiRequired()
+                object : HttpURLConnection(URL(address)) {
+                    override fun connect() = Unit
+                    override fun disconnect() = Unit
+                    override fun usingProxy() = false
+                    override fun getResponseCode() = 200
+                    override fun getContentLengthLong() = bytes.size.toLong()
+                    override fun getInputStream() = bytes.inputStream()
+                }
+            }
+            try {
+                store.transfer(reciter, chapters, false, {}) {
+                    if (it.done == 1) wifi = false
+                }
+                fail("Wi-Fi loss must stop the queue")
+            } catch (_: DownloadWifiRequired) {
+                assertEquals(urls.take(2), requests)
+                assertEquals(mapOf(1 to 1), store.counts(reciter, chapters))
+            }
+            wifi = true
+            requests.clear()
+            store.transfer(reciter, chapters, false, {}) {}
+            assertEquals(urls.drop(1), requests)
+            assertEquals(mapOf(1 to 2, 2 to 1), store.counts(reciter, chapters))
+            wifi = false
+            requests.clear()
+            store.transfer(reciter, chapters.take(1), true, { fail("Deletion must be local") }) {}
+            assertTrue(requests.isEmpty())
+            assertEquals(mapOf(2 to 1), store.counts(reciter, chapters))
+        } finally { dir.deleteRecursively() }
+    }
+
+    @Test fun missingWifiDuringChapterPreparationStopsBeforeAnyAudioRequest() = runBlocking {
+        val dir = Files.createTempDirectory("wifi-prep").toFile()
+        try {
+            val store = AudioStore(dir) { error("Unexpected recording request") }
+            val chapter = Surah(1, "", "", 7, "")
+            try {
+                store.transfer(Reciter.Afasy, listOf(chapter), false, { throw DownloadWifiRequired() }) {}
+                fail("Network policy must propagate")
+            } catch (_: DownloadWifiRequired) {
+                assertTrue(dir.listFiles().orEmpty().isEmpty())
             }
         } finally { dir.deleteRecursively() }
     }
