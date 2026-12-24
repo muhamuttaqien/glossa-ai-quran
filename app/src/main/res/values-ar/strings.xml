@@ -25,7 +25,7 @@
     <string name="continue_reading">متابعة القراءة</string>
     <string name="verse">الآية %1$d</string>
     <string name="ayah">الآية %1$d</string>
-    <string name="search_quran">ابحث في السور والآيات والترجمات</string>
+    <string name="search_quran">البحث في القرآن</string>
     <string name="clear_search">مسح البحث</string>
     <string name="loading_translations">جارٍ تحميل الترجمتين الإنجليزية والإندونيسية…</string>
     <string name="searching_verses">جارٍ البحث في الآيات…</string>

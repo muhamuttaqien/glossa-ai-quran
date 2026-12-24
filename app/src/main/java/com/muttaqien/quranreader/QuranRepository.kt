@@ -3,7 +3,10 @@ package com.muttaqien.quranreader
 import android.content.Context
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -101,20 +104,36 @@ class QuranRepository(private val context: Context) {
     private val searchLock = Mutex()
     @Volatile private var translationIndex: SearchIndex? = null
 
-    internal suspend fun searchIndex(kind: SearchKind): SearchIndex = withContext(Dispatchers.IO) {
+    internal fun searchIndexes(kind: SearchKind): Flow<SearchIndex> = flow {
         val chapters = surahs()
-        if (kind == SearchKind.Arabic) return@withContext SearchIndex(chapters, arabic = arabicIndex)
+        if (kind == SearchKind.Arabic) {
+            emit(SearchIndex(chapters, arabic = arabicIndex))
+            return@flow
+        }
         require(kind == SearchKind.Translation)
         searchLock.withLock {
-            translationIndex?.let { return@withLock it }
-            val english = searchEdition("en.sahih", chapters)
-            ensureActive()
-            val indonesian = searchEdition("id.indonesian", chapters)
-            val index = SearchIndex(chapters, english = english, indonesian = indonesian)
-            if (index.complete) translationIndex = index
-            index
+            translationIndex?.let {
+                emit(it)
+                return@withLock
+            }
+            // Both editions start independently. Let the first one serve results while
+            // the other loads, but never retain a partial index as a complete download.
+            fun edition(id: String) = flow<TranslationBook?> {
+                emit(null)
+                emit(searchEdition(id, chapters))
+            }.flowOn(Dispatchers.IO)
+
+            combine(edition("en.sahih"), edition("id.indonesian")) { en, id ->
+                if (en == null && id == null) null
+                else SearchIndex(chapters, english = en, indonesian = id)
+            }.collect { ready ->
+                if (ready != null) {
+                    if (ready.complete) translationIndex = ready
+                    emit(ready)
+                }
+            }
         }
-    }
+    }.flowOn(Dispatchers.IO)
 
     // Fetch a fixed edition once. Search terms never leave the device.
     private fun searchEdition(identifier: String, chapters: List<Surah>): TranslationBook {

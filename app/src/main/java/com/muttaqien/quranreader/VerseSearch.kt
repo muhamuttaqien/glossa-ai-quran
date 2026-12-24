@@ -22,14 +22,21 @@ internal data class SearchQuery(val raw: String) {
     }
 
     private val latinName = key.latinNameKey()
-    fun matches(surah: Surah): Boolean {
+    fun matches(entry: SurahSearchName): Boolean {
         if (key.isBlank()) return true
-        if (surah.matchesSearch(key)) return true
+        if (entry.number == key || key in entry.name || key in entry.arabic) return true
         if (latinName.isEmpty() || key.any(Char::isDigit)) return false
-        val name = surah.name.latinNameKey()
+        val name = entry.latin
         return name.contains(latinName) || (latinName.endsWith('h') && name == latinName.dropLast(1)) ||
             (latinName.endsWith('h') && name.removePrefix("al") == latinName.dropLast(1))
     }
+}
+
+internal class SurahSearchName(val surah: Surah) {
+    val number = surah.number.toString()
+    val name = surah.name.searchKey()
+    val arabic = surah.arabicName.searchKey()
+    val latin = surah.name.latinNameKey()
 }
 
 // Accept common spellings such as Al-Fatihah, Al Fatiha and Baqarah without

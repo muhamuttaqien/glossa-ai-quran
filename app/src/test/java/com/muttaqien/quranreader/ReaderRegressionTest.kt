@@ -59,10 +59,10 @@ class ReaderRegressionTest {
         val second = Surah(2, "Al-Baqara", "البقرة", 286, "Medinan")
         val surahs = listOf(first, second)
         listOf("Al Fātiḥah", "fatihah", "al-fatiha", "الفَاتِحَة").forEach {
-            assertTrue(it, SearchQuery(it).matches(first))
+            assertTrue(it, SearchQuery(it).matches(SurahSearchName(first)))
         }
-        assertTrue(SearchQuery("Baqarah").matches(second))
-        assertTrue(SearchQuery("۲").matches(second))
+        assertTrue(SearchQuery("Baqarah").matches(SurahSearchName(second)))
+        assertTrue(SearchQuery("۲").matches(SurahSearchName(second)))
         assertEquals(VerseReference(2, 255), SearchQuery(" ٢ : ٢٥٥ ").reference(surahs))
         listOf("0:1", "1:8", "2:0", "2:287", "115:1", "2:9999999999").forEach {
             assertNull(it, SearchQuery(it).reference(surahs))
