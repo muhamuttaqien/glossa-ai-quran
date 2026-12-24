@@ -31,6 +31,9 @@ internal fun bookmarkEntries(keys: Set<String>, surahs: List<Surah>): List<Pair<
     }.distinct().sortedWith(compareBy({ it.first.number }, { it.second }))
 }
 
+internal fun canonicalBookmarks(keys: Set<String>, surahs: List<Surah>): Set<String> =
+    bookmarkEntries(keys, surahs).mapTo(linkedSetOf()) { (surah, ayah) -> "${surah.number}:$ayah" }
+
 @Composable
 internal fun BookmarkList(
     bookmarks: Set<String>, surahs: List<Surah>, night: Boolean, modifier: Modifier,

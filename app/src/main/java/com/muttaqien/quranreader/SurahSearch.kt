@@ -128,6 +128,12 @@ internal fun ColumnScope.SurahSearch(
         }
     }
     fun edit(value: TextFieldValue) {
+        // Keep accidental credential pastes out of the saved search field.
+        if (looksLikeApiKey(value.text.trim()) && value.text.length >= 19) {
+            pending = null
+            notice = UiMessage(R.string.enter_key_settings)
+            return
+        }
         val changed = value.text != field.text
         field = value
         if (!changed) return

@@ -16,6 +16,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal const val LUNA_MODEL = "gpt-6-luna"
+internal fun validOpenAiKey(token: String) = token.startsWith("sk-") && !token.startsWith("sk-ant-") &&
+    token.length > 3 && token.all { it.code in 33..126 }
+
 internal data class LunaTurn(val question: String, val answer: String)
 internal class LunaFailure(val notice: UiMessage) : IOException()
 
@@ -49,6 +52,7 @@ internal class LunaClient(private val readKey: () -> String, glossary: () -> Str
         val key = token ?: try { readKey() } catch (_: Exception) {
             throw LunaFailure(UiMessage(R.string.api_key_unreadable))
         }
+        if (!validOpenAiKey(key)) throw LunaFailure(UiMessage(R.string.api_key_rejected))
         return (URL("https://api.openai.com/v1/$path").openConnection() as HttpsURLConnection).apply {
             instanceFollowRedirects = false
             useCaches = false
