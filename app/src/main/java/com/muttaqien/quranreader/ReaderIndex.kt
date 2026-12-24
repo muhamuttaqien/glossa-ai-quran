@@ -15,3 +15,9 @@ internal fun Surah.matchesSearch(key: String) =
 // Preserve printed order, but prefer a surah explicitly opened from the index or a bookmark.
 internal fun List<VerseReference>.rangeOptions(selected: Int): List<VerseReference> =
     distinctBy { it.surah }.sortedBy { if (it.surah == selected) 0 else 1 }
+
+// The index retains the last page number even while a daily preview is open.
+// A shared Mushaf page can contain ayahs from more than one surah.
+internal inline fun VerseReference.canUpdateProgress(
+    readerOpen: Boolean, currentPage: Int, pageFor: (VerseReference) -> Int?
+): Boolean = readerOpen && pageFor(this) == currentPage

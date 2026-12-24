@@ -27,6 +27,12 @@ internal class AudioDownloads(app: Application) : AndroidViewModel(app) {
 
     private val repairing = mutableSetOf<String>()
 
+    // The reader and daily dialog share downloaded files, never playback state.
+    fun newPlayer() = VersePlayer(
+        onUnreadable = { repair(it, true) },
+        localPath = ::playbackPath
+    )
+
     fun playbackPath(url: String): String? {
         val file = store.local(url)
         if (file == null && store.hasFile(url)) repair(url, false)

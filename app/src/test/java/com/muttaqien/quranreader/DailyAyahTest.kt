@@ -7,6 +7,19 @@ import org.junit.Test
 class DailyAyahTest {
     private val rows = File("src/main/assets/daily_ayah.csv").readLines()
 
+    @Test fun dailyPreviewCannotReplaceContinueReadingEvenOnTheSamePage() {
+        val saved = VerseReference(2, 84)
+        val onSamePage = VerseReference(2, 85)
+        val anotherPage = VerseReference(2, 20)
+        val pages = mapOf(saved to 13, onSamePage to 13, anotherPage to 4, VerseReference(114, 1) to 604)
+        assertFalse(onSamePage.canUpdateProgress(false, 13, pages::get))
+        assertFalse(anotherPage.canUpdateProgress(false, 4, pages::get))
+        assertFalse(anotherPage.canUpdateProgress(true, 13, pages::get))
+        assertTrue(onSamePage.canUpdateProgress(true, 13, pages::get))
+        assertTrue(anotherPage.canUpdateProgress(true, 4, pages::get))
+        assertTrue(VerseReference(114, 1).canUpdateProgress(true, 604, pages::get))
+    }
+
     @Test fun curatedTopicsHaveDistinctCombinedPool() {
         val sizes = listOf(1270, 369, 91, 149, 90, 146, 108, 120, 191, 158)
         assertEquals(DailyTopic.All, DailyTopic.fromKey(null))

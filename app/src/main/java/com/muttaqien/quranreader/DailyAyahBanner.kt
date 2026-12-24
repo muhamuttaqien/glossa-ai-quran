@@ -93,7 +93,7 @@ private fun localDay(): Long {
 @Composable
 internal fun DailyAyahBanner(
     repository: QuranRepository, settings: AppPreferences, surahs: List<Surah>,
-    player: VersePlayer, reciter: Reciter, luna: LunaAccess
+    downloads: AudioDownloads, reciter: Reciter, luna: LunaAccess
 ) {
     val ui = LocalUi.current
     val topic = settings.dailyTopic
@@ -128,7 +128,8 @@ internal fun DailyAyahBanner(
             if (failed) retry++ else openedDay = day
         }
         if (openedDay != null && surah != null) {
-            DailyAyahDialog(repository, settings, surah, daily.first, daily.second, player, reciter, luna) {
+            val previewPlayer = remember(downloads) { downloads.newPlayer() }
+            DailyAyahDialog(repository, settings, surah, daily.first, daily.second, previewPlayer, reciter, luna) {
                 openedDay = null
             }
         }
@@ -227,10 +228,10 @@ private fun DailyAyahDialog(
     AlertDialog(
         onDismissRequest = close,
         title = {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(ui(R.string.daily_ayah), Modifier.weight(1f), fontSize = 21.sp, fontFamily = FontFamily.Serif)
-                TextButton(onClick = { if (player.active) player.stop() else player.play(url) {} }) {
-                    Text(ui(if (player.active) R.string.stop else R.string.listen))
+                if (started && !player.active) {
+                    TextButton(onClick = { player.play(url) {} }) { Text(ui(R.string.listen)) }
                 }
             }
         },
