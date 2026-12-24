@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
@@ -225,8 +226,14 @@ private fun DailyAyahDialog(
         }
         return
     }
+    // Limit the whole preview, but reserve space inside its scrollable body so
+    // short ayahs and the loading state keep the actions at the bottom.
+    val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+    val maxPanelHeight = (screenHeight * .62f).coerceIn(360.dp, 600.dp)
+    val minBodyHeight = (screenHeight * .25f).coerceIn(156.dp, 240.dp)
     AlertDialog(
         onDismissRequest = close,
+        modifier = Modifier.heightIn(max = maxPanelHeight),
         title = {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(ui(R.string.daily_ayah), Modifier.weight(1f), fontSize = 21.sp, fontFamily = FontFamily.Serif)
@@ -236,7 +243,10 @@ private fun DailyAyahDialog(
             }
         },
         text = {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+            Column(
+                Modifier.fillMaxWidth().heightIn(min = minBodyHeight)
+                    .verticalScroll(rememberScrollState())
+            ) {
                 Text(label, fontWeight = FontWeight.SemiBold)
                 player.error?.let { Text(ui(it), color = MaterialTheme.colorScheme.error) }
                 ArabicPassage(arabic, settings.theme == ReadingTheme.Dark)

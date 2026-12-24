@@ -74,8 +74,12 @@ internal class LunaClient(private val readKey: () -> String, glossary: () -> Str
             requests when a fixed language is selected. Never copy the language of the notes or prior
             turns by default. When discussing Arabic, quote only the relevant words exactly as supplied.
             ${if (wording) "Give only grammatical analysis. Do not translate, paraphrase or give word meanings." else "For questions about Arabic wording, explain the grammar without a translation."}
-            Use short paragraphs, with a blank line between ideas. Use one bullet per line for lists.
-            Write concise plain text without Markdown tables, code fences or decorative symbols.
+            By default, aim for 80–130 words in the answer alone, in two or three short paragraphs.
+            Answer directly, then support the point with a detail from the ayah. When the reader
+            asks about a theme, explain the connection in the second paragraph without forcing it.
+            Adapt to explicit requests for more or less detail. Avoid filler and repeated summaries.
+            Leave a blank line between ideas. Use one bullet per line for lists.
+            Write plain text without Markdown tables, code fences or decorative symbols.
             The first message contains reference data. Your primary task is to explain the Arabic
             of the selected ayah in the top-level arabic and reference fields. Address the reader's
             question about that text first. The preceding_ayahs and following_ayahs are context only.
