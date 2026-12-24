@@ -14,7 +14,7 @@
     <string name="ai_on">مفعّل</string>
     <string name="ai_off">متوقف</string>
     <string name="ai_setup">لم يُضبط بعد</string>
-    <string name="cost_info">معلومات عن التكلفة التقديرية</string>
+    <string name="cost_info">التكلفة التقديرية</string>
     <string name="cost_search">عملية بحث واحدة بالذكاء الاصطناعي</string>
     <string name="cost_question">سؤال واحد عن آية</string>
     <string name="cost_note">البحث المحلي مجاني. تختلف التكلفة الفعلية حسب طول النص المُعالَج والإجابة.</string>

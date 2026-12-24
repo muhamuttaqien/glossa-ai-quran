@@ -14,7 +14,7 @@
     <string name="ai_on">Aktif</string>
     <string name="ai_off">Nonaktif</string>
     <string name="ai_setup">Belum diatur</string>
-    <string name="cost_info">Info Estimasi Biaya</string>
+    <string name="cost_info">Estimasi Biaya</string>
     <string name="cost_search">Satu pencarian AI</string>
     <string name="cost_question">Satu pertanyaan tentang ayat</string>
     <string name="cost_note">Pencarian lokal gratis. Biaya aktual bergantung pada panjang teks yang diproses dan dihasilkan.</string>
