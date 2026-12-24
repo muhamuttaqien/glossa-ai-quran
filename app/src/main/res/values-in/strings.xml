@@ -17,6 +17,7 @@
     <string name="assistant">Asisten belajar</string>
     <string name="about">Tentang Glossa AI</string>
     <string name="about_body">Baca Mushaf Madinah, dengarkan murotal, dan pelajari setiap ayat melalui terjemahan, catatan tata bahasa, dan Glossa AI.</string>
+    <string name="github_unavailable">GitHub tidak dapat dibuka. Pastikan peramban tersedia.</string>
     <string name="version">Versi %1$s</string>
     <string name="index_caption">EDISI AL-QUR\'AN</string>
     <string name="surah_tab">SURAH</string>

@@ -1,6 +1,10 @@
 package com.muttaqien.quranreader
 
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import android.content.res.Configuration
 import android.content.res.Resources
 import androidx.activity.compose.BackHandler
@@ -39,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
 import java.util.Locale
+
+private const val REPOSITORY_URL = "https://github.com/muhamuttaqien/glossa-ai-quran"
 
 internal enum class ReadingTheme(val key: String, @StringRes val label: Int) {
     Light("light", R.string.light_theme),
@@ -220,6 +226,23 @@ internal fun AppSettingsPage(
                     Text(ui(R.string.about_body), style = type.bodyMedium, lineHeight = 22.sp)
                     Text(ui(R.string.version, version), Modifier.padding(top = 10.dp),
                         style = type.bodySmall, color = colors.onSurfaceVariant)
+                    HorizontalDivider(Modifier.padding(top = 12.dp), color = colors.outlineVariant)
+                    Row(
+                        Modifier.fillMaxWidth().clickable(role = Role.Button) {
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(REPOSITORY_URL))
+                            try {
+                                context.startActivity(intent)
+                            } catch (_: ActivityNotFoundException) {
+                                Toast.makeText(context, ui(R.string.github_unavailable), Toast.LENGTH_LONG).show()
+                            } catch (_: SecurityException) {
+                                Toast.makeText(context, ui(R.string.github_unavailable), Toast.LENGTH_LONG).show()
+                            }
+                        }.heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("GitHub", Modifier.weight(1f), style = type.titleSmall)
+                        Text("↗", color = colors.onSurfaceVariant, fontSize = 19.sp)
+                    }
                 }
             }
         }

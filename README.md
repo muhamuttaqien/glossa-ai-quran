@@ -4,7 +4,7 @@ Android reader with Uthmani Arabic text (Hafs), English and Indonesian translati
 
 ## Features
 
-- Open **Settings** from the **⋮** icon next to Search or the reader’s **⋮ → Settings**. Choose the app language, select Light, Sepia or Dark, configure Glossa AI, or read a brief About section with the installed version. Optionally keep the screen on in the reader. This is off by default. Preferences are saved on the device.
+- Open **Settings** from the **⋮** icon next to Search or the reader’s **⋮ → Settings**. Choose the app language, select Light, Sepia or Dark, configure Glossa AI, or read a brief About section with the installed version. Optionally keep the screen on in the reader. This is off by default. Tap **About Glossa AI → GitHub** to open the public repository. Preferences are saved on the device.
 - Changing **App language** to English or Indonesian also selects the corresponding translation. Switching to Arabic selects English + Indonesian. You can override this under **⋮ → Translation language**. The override survives restarts until you change the app language again. Luna’s reply language setting stays independent. The Arabic interface reads right to left. Devices with the previous Japanese setting switch to Arabic. Morphology follows the app language independently of the translation and Luna settings.
 - The launch screen uses a black background and the Glossa icon. The app then uses your saved theme.
 - Tap **Surah**, **Juz** or **Bookmarks** to switch lists immediately with a brief ripple. Each tab keeps its scroll position. Tap the search icon next to Settings on any tab to open **Search in the Qur'an**. Back from a verse restores the search. Close search with the back arrow to return to the original tab.
