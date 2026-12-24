@@ -8,6 +8,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ReaderRegressionTest {
+    @Test fun questionPreferenceControlsBothPromptAndResponseShape() {
+        assertFalse("follow_ups" in lunaSchema(false))
+        assertFalse("follow_ups" in questionInstructions(false))
+        assertTrue("follow_ups" in questionInstructions(true))
+        assertTrue("follow_ups" in lunaSchema(true))
+        for (enabled in listOf(true, false)) {
+            assertTrue("\"answer\"" in lunaSchema(enabled))
+            assertTrue("\"additionalProperties\": false" in lunaSchema(enabled))
+        }
+    }
+
     @Test fun bundledConceptsAgreeAcrossLanguagesAndHighlightTheArabicWord() {
         val assets = java.io.File("src/main/assets")
         val chapters = Regex("numberOfAyahs\":\\s*(\\d+)").findAll(assets.resolve("surahs.json").readText())

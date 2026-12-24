@@ -10,7 +10,23 @@ import org.json.JSONTokener
 internal data class LunaReply(val answer: String, val followUps: List<String> = emptyList())
 
 // Keep the answer first so it can be displayed while Luna predicts the questions.
-internal fun lunaReplyFormat() = JSONObject(
+internal fun lunaReplyFormat(suggest: Boolean) = JSONObject(lunaSchema(suggest))
+
+internal fun lunaSchema(suggest: Boolean): String = if (!suggest) {
+    """
+    {
+        "type": "json_schema",
+        "name": "ayah_answer",
+        "strict": true,
+        "schema": {
+            "type": "object",
+            "properties": {"answer": {"type": "string"}},
+            "required": ["answer"],
+            "additionalProperties": false
+        }
+    }
+    """.trimIndent()
+} else {
     """
     {
         "type": "json_schema",
@@ -32,7 +48,7 @@ internal fun lunaReplyFormat() = JSONObject(
         }
     }
     """.trimIndent()
-)
+}
 
 private val answerStart = Regex("""^\s*\{\s*"answer"\s*:\s*["]""")
 

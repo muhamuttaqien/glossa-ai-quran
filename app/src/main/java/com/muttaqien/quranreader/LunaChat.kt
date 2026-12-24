@@ -76,7 +76,7 @@ internal fun LunaChat(
     var draft by remember { mutableStateOf(TextFieldValue()) }
     var turns by remember { mutableStateOf(emptyList<LunaTurn>()) }
     // Suggestions belong only to the most recent response in the selected language.
-    var followUps by remember(access.language) { mutableStateOf(emptyList<String>()) }
+    var followUps by remember(access.language, access.suggestQuestions) { mutableStateOf(emptyList<String>()) }
     var pending by remember { mutableStateOf<LunaTurn?>(null) }
     var error by remember { mutableStateOf<UiMessage?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
@@ -104,7 +104,7 @@ internal fun LunaChat(
         val language = access.language
         job = scope.launch {
             try {
-                access.client.answer(surah, ayah, language, turns, question).collect { reply ->
+                access.client.answer(surah, ayah, language, turns, question, access.suggestQuestions).collect { reply ->
                     if (language != access.language) throw CancellationException()
                     pending = LunaTurn(question, reply.answer)
                     followUps = reply.followUps
@@ -169,7 +169,7 @@ internal fun LunaChat(
             error?.let { message ->
                 item { Text(ui(message), color = colors.error, style = MaterialTheme.typography.bodySmall) }
             }
-            if (access.enabled && !busy && error == null && draft.text.isBlank()) {
+            if (access.enabled && access.suggestQuestions && !busy && error == null && draft.text.isBlank()) {
                 val prompts = when {
                     !initial -> followUps
                     access.language == LunaLanguage.Auto -> when (ui.language) {
