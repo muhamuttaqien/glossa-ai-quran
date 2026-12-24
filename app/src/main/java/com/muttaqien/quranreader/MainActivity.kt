@@ -58,7 +58,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -1160,7 +1160,7 @@ private fun IndexScreen(
                         Icon(Icons.Filled.Search, ui(R.string.search_quran), tint = TextWhite, modifier = Modifier.size(23.dp))
                     }
                     IconButton(onClick = openSettings) {
-                        Icon(Icons.Filled.Settings, ui(R.string.settings), tint = TextWhite, modifier = Modifier.size(21.dp))
+                        Icon(Icons.Filled.MoreVert, ui(R.string.settings), tint = TextWhite, modifier = Modifier.size(23.dp))
                     }
                 }
                 TabRow(
