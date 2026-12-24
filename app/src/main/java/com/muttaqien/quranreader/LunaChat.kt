@@ -150,12 +150,8 @@ internal fun LunaChat(
                     error = null
                 }) { Text(ui(R.string.clear_chat), color = colors.onSurfaceVariant.copy(alpha = if (busy) 0.38f else 1f)) }
             }
-            if (access.configured) {
-                IconButton(enabled = !busy, onClick = { settings = true }) {
-                    Icon(Icons.Filled.Settings, ui(R.string.ai_settings), Modifier.size(21.dp))
-                }
-            } else {
-                TextButton(onClick = { settings = true }) { Text(ui(R.string.ai_setup_action)) }
+            IconButton(enabled = !busy, onClick = { settings = true }) {
+                Icon(Icons.Filled.Settings, ui(R.string.ai_settings), Modifier.size(21.dp))
             }
         }
         LazyColumn(

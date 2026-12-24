@@ -165,7 +165,7 @@ internal fun AppSettingsPage(
         context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
     }
     var editLuna by remember { mutableStateOf(false) }
-    if (editLuna) LunaSettings(luna) { editLuna = false }
+    if (editLuna) LunaSettings(luna, manageKey = true) { editLuna = false }
 
     Surface(Modifier.fillMaxSize(), color = colors.background) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
