@@ -159,7 +159,7 @@ private fun RowScope.SeekButton(forward: Boolean, enabled: Boolean, seek: (Boole
 
 @Composable
 private fun RepeatIcon(count: Int?) {
-    val ink = LocalContentColor.current
+    val ink = if (count == null) MaterialTheme.colorScheme.primary else LocalContentColor.current
     Box(contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(21.dp, 16.dp)) {
             val radius = 5.dp.toPx()
@@ -178,13 +178,15 @@ private fun RepeatIcon(count: Int?) {
             drawPath(arrow, ink, style = stroke)
             rotate(180f) { drawPath(arrow, ink, style = stroke) }
         }
-        Text(
-            count?.toString() ?: "∞",
-            fontSize = (if (count == null) 12.dp else 10.dp).toSpFixed(),
-            lineHeight = 12.dp.toSpFixed(),
-            fontWeight = FontWeight.SemiBold,
-            color = ink
-        )
+        if (count != null) {
+            Text(
+                count.toString(),
+                fontSize = 10.dp.toSpFixed(),
+                lineHeight = 12.dp.toSpFixed(),
+                fontWeight = FontWeight.SemiBold,
+                color = ink
+            )
+        }
     }
 }
 
