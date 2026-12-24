@@ -51,7 +51,9 @@ internal fun ColumnScope.SurahSearch(
     val searchNames = remember(surahs) { surahs.map(::SurahSearchName) }
     val names = remember(query, searchNames) { searchNames.filter(query::matches).map { it.surah } }
     val direct = query.reference(surahs)
-    val lookup = query.kind == SearchKind.Translation || query.kind == SearchKind.Arabic
+    var literal by rememberSaveable { mutableStateOf(false) }
+    val kind = if (query.kind == SearchKind.Translation && !literal) SearchKind.Concept else query.kind
+    val lookup = kind == SearchKind.Concept || kind == SearchKind.Translation || kind == SearchKind.Arabic
     val list = rememberLazyListState()
     // Loading rows can temporarily shrink the list after returning from the reader.
     var restore by remember {
@@ -59,16 +61,16 @@ internal fun ColumnScope.SurahSearch(
             .takeIf { lookup && it.first > 0 })
     }
     var retry by remember { mutableIntStateOf(0) }
-    var book by remember(query.kind, retry) { mutableStateOf<SearchIndex?>(null) }
-    var failed by remember(query.kind, retry) { mutableStateOf(false) }
-    var fetching by remember(query.kind, retry) { mutableStateOf(lookup) }
-    var hits by remember(query, language) { mutableStateOf<List<VerseHit>?>(null) }
+    var book by remember(kind, retry) { mutableStateOf<SearchIndex?>(null) }
+    var failed by remember(kind, retry) { mutableStateOf(false) }
+    var fetching by remember(kind, retry) { mutableStateOf(lookup) }
+    var hits by remember(query, kind, language) { mutableStateOf<List<VerseHit>?>(null) }
 
     // Reuse the edition load while typing, and cancel the previous scan on each edit.
-    LaunchedEffect(query.kind, retry) {
+    LaunchedEffect(kind, retry) {
         if (!lookup) return@LaunchedEffect
         try {
-            repository.searchIndexes(query.kind).collect { book = it }
+            repository.searchIndexes(kind).collect { book = it }
             fetching = false
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -77,7 +79,7 @@ internal fun ColumnScope.SurahSearch(
             fetching = false
         }
     }
-    LaunchedEffect(query, book, language) {
+    LaunchedEffect(query, kind, book, language) {
         val current = book ?: return@LaunchedEffect
         val matches = withContext(Dispatchers.Default) { current.find(query, language) }
         hits = matches
@@ -110,6 +112,15 @@ internal fun ColumnScope.SurahSearch(
             modifier = Modifier.weight(1f).focusRequester(requester)
         )
     }
+    if (query.kind == SearchKind.Translation) {
+        ReaderTabs(listOf(R.string.search_concepts, R.string.translation), if (literal) 1 else 0) { tab ->
+            if (literal != (tab == 1)) {
+                restore = null
+                list.requestScrollToItem(0)
+                literal = tab == 1
+            }
+        }
+    }
     val results = hits.orEmpty()
     val loading = lookup && !failed && (fetching || hits == null)
     val partial = failed || (!fetching && book?.complete == false)
@@ -123,12 +134,16 @@ internal fun ColumnScope.SurahSearch(
         if (loading && results.isEmpty()) item {
             Row(Modifier.padding(horizontal = 22.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                Text(ui(if (query.kind == SearchKind.Translation && book == null) R.string.loading_translations else R.string.searching_verses), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodySmall)
+                Text(ui(if (kind == SearchKind.Translation && book == null) R.string.loading_translations else R.string.searching_verses), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodySmall)
             }
         }
         if (partial) item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(ui(if (failed) R.string.translation_error else R.string.search_incomplete), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                Text(ui(when {
+                    kind == SearchKind.Concept -> R.string.concept_error
+                    failed -> R.string.translation_error
+                    else -> R.string.search_incomplete
+                }), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                 TextButton(onClick = { retry++ }) { Text(ui(R.string.retry)) }
             }
         }
@@ -148,7 +163,10 @@ internal fun ColumnScope.SurahSearch(
                 }
             }
         } else if (!loading && !partial && names.isEmpty() && direct == null) {
-            item { Text(ui(R.string.no_search_results), Modifier.padding(22.dp)) }
+            item {
+                val message = if (kind == SearchKind.Concept) R.string.no_concept else R.string.no_search_results
+                Text(ui(message), Modifier.padding(22.dp))
+            }
         }
     }
 }

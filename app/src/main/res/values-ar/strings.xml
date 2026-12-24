@@ -193,4 +193,7 @@
     <string name="bookmark_saved">العلامات التي تم نسخها: %1$d</string>
     <string name="bookmark_added">العلامات الجديدة المضافة: %1$d</string>
     <string name="bookmark_file_error">تحقق من ملف النسخة الاحتياطية لتطبيق Glossa وإذن الوصول إليه ثم أعد المحاولة.</string>
+    <string name="search_concepts">المفاهيم</string>
+    <string name="no_concept">لم يُعثر على مفهوم مطابق. جرّب البحث عن العبارة في الترجمة.</string>
+    <string name="concept_error">تعذر فتح فهرس المفاهيم المحلي.</string>
 </resources>

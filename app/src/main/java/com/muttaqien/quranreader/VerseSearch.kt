@@ -2,7 +2,7 @@ package com.muttaqien.quranreader
 
 import java.text.Normalizer
 
-internal enum class SearchKind { Names, Reference, Arabic, Translation }
+internal enum class SearchKind { Names, Reference, Arabic, Concept, Translation }
 
 internal data class SearchQuery(val raw: String) {
     val key = raw.searchKey().replace(WHITESPACE, " ")
@@ -86,13 +86,15 @@ internal class SearchIndex(
     private val surahs: List<Surah>,
     private val arabic: List<SearchText>? = null,
     val english: TranslationBook? = null,
-    val indonesian: TranslationBook? = null
+    val indonesian: TranslationBook? = null,
+    private val concepts: ConceptIndex? = null
 ) {
-    val complete = arabic != null || (english?.complete == true && indonesian?.complete == true)
+    val complete = concepts != null || arabic != null || (english?.complete == true && indonesian?.complete == true)
 
     fun find(query: SearchQuery, preferred: TranslationLanguage): List<VerseHit> {
         val key = query.key
         if (key.isBlank()) return emptyList()
+        if (concepts != null) return concepts.find(key)
         val languages = if (preferred == TranslationLanguage.Indonesian)
             listOf(TranslationLanguage.Indonesian, TranslationLanguage.English)
         else listOf(TranslationLanguage.English, TranslationLanguage.Indonesian)

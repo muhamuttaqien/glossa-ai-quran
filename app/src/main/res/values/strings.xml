@@ -193,4 +193,7 @@
     <string name="bookmark_saved">Bookmarks backed up: %1$d</string>
     <string name="bookmark_added">New bookmarks added: %1$d</string>
     <string name="bookmark_file_error">Check the Glossa backup file and file access, then try again.</string>
+    <string name="search_concepts">Concepts</string>
+    <string name="no_concept">No matching concept. Try Translation to search a phrase.</string>
+    <string name="concept_error">Could not open the offline concept index.</string>
 </resources>
