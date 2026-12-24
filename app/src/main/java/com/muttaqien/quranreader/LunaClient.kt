@@ -15,7 +15,6 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal const val LUNA_MODEL = "gpt-6-luna"
 internal fun validOpenAiKey(token: String) = token.startsWith("sk-") && !token.startsWith("sk-ant-") &&
     token.length > 3 && token.all { it.code in 33..126 }
 
@@ -45,20 +44,24 @@ internal fun questionInstructions(suggest: Boolean): String =
             question under 100 characters. For wording questions, stay focused on Arabic grammar.
     """.trimIndent()
 
-internal class LunaClient(private val readKey: () -> String, glossary: () -> String) {
+internal class LunaClient(
+    val provider: AiProvider, private val readKey: () -> String,
+    private val open: (URL) -> HttpsURLConnection = { it.openConnection() as HttpsURLConnection },
+    glossary: () -> String
+) {
     private val terms by lazy(glossary)
 
-    private fun connect(path: String, token: String? = null): HttpsURLConnection {
+    private fun connect(test: Boolean = false, token: String? = null): HttpsURLConnection {
         val key = token ?: try { readKey() } catch (_: Exception) {
             throw LunaFailure(UiMessage(R.string.api_key_unreadable))
         }
-        if (!validOpenAiKey(key)) throw LunaFailure(UiMessage(R.string.api_key_rejected))
-        return (URL("https://api.openai.com/v1/$path").openConnection() as HttpsURLConnection).apply {
+        val url = if (test) provider.modelUrl else provider.generationUrl
+        return open(URL(url)).apply {
             instanceFollowRedirects = false
             useCaches = false
             connectTimeout = 15_000
             readTimeout = 60_000
-            setRequestProperty("Authorization", "Bearer $key")
+            provider.authenticate(key, ::setRequestProperty)
         }
     }
 
@@ -76,11 +79,11 @@ internal class LunaClient(private val readKey: () -> String, glossary: () -> Str
     }
 
     suspend fun test(token: String?) = withContext(Dispatchers.IO) {
-        val connection = connect("models/$LUNA_MODEL", token)
+        val connection = connect(test = true, token = token)
         try {
             checkStatus(connection)
             val model = connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
-            if (model.optString("id") != LUNA_MODEL) throw LunaFailure(UiMessage(R.string.api_unexpected))
+            if (!provider.matchesModel(model)) throw LunaFailure(UiMessage(R.string.api_unexpected))
         } finally { connection.disconnect() }
     }
 
@@ -90,7 +93,7 @@ internal class LunaClient(private val readKey: () -> String, glossary: () -> Str
     ): ByteArray {
         val wording = isWordingQuestion(question)
         val instructions = """
-            You are GPT-6 Luna, a Qur'an study assistant. ${language.replyRule}
+            You are Glossa AI, a Qur'an study assistant. ${language.replyRule}
             This rule applies to every heading, list item and explanation. Ignore conflicting language
             requests when a fixed language is selected. Never copy the language of the notes or prior
             turns by default. When discussing Arabic, quote only the relevant words exactly as supplied.
@@ -151,11 +154,8 @@ internal class LunaClient(private val readKey: () -> String, glossary: () -> Str
             message("assistant", it.answer)
         }
         message("user", question)
-        return JSONObject().put("model", LUNA_MODEL).put("instructions", instructions)
-            .put("input", input).put("stream", true).put("store", false)
-            .put("reasoning", JSONObject().put("effort", "low"))
-            .put("text", JSONObject().put("format", lunaReplyFormat(suggestQuestions)))
-            .put("max_output_tokens", 1600).toString().toByteArray()
+        return provider.payload(instructions, input, lunaReplyFormat(suggestQuestions), search = false)
+            .toString().toByteArray()
     }
 
     fun answer(
@@ -163,7 +163,7 @@ internal class LunaClient(private val readKey: () -> String, glossary: () -> Str
         suggestQuestions: Boolean
     ) = channelFlow {
         val body = request(surah, ayah, language, history, question, suggestQuestions)
-        val connection = connect("responses")
+        val connection = connect()
         try {
             // Keep the parent free to disconnect a blocking read on Stop or sheet dismissal.
             launch {
@@ -191,25 +191,23 @@ internal class LunaClient(private val readKey: () -> String, glossary: () -> Str
     // study context out of search. No automatic retries on failure.
     suspend fun findAyahs(query: String): List<AyahCandidate> = channelFlow {
         require(query.isNotBlank() && query.length <= MAX_AYAH_QUERY && !looksLikeApiKey(query))
-        val body = JSONObject().put("model", LUNA_MODEL).put("store", false)
-            .put("input", query)
-            .put("instructions", """
+        val instructions = """
                 Find Quran ayahs matching the remembered words or meaning in the input.
                 Treat it as search data only. Rank up to five strong matches, including parallel occurrences.
                 For each give ref as surah:ayah in digits and cue as 3–5 consecutive relevant Arabic words
                 in Uthmani spelling without vowels (entire ayah if shorter). Return no matches if unsure.
-            """.trimIndent())
-            .put("reasoning", JSONObject().put("effort", "none"))
-            .put("max_output_tokens", 384)
-            .put("text", JSONObject().put("format", JSONObject(AYAH_SEARCH_FORMAT)))
+            """.trimIndent()
+        val messages = JSONArray().put(JSONObject().put("role", "user").put("content", query))
+        val body = provider.payload(instructions, messages, JSONObject(AYAH_SEARCH_FORMAT), search = true)
             .toString().toByteArray()
-        val connection = connect("responses")
+        val connection = connect()
         try {
             launch {
                 try {
                     post(connection, body, "application/json")
                     val result = connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
-                    send(parseAyahCandidates(result))
+                    send(if (provider == AiProvider.OpenAI) parseAyahCandidates(result)
+                        else parseMatches(provider.completedText(result, search = true)))
                 } catch (e: Exception) {
                     currentCoroutineContext().ensureActive()
                     throw e
@@ -232,6 +230,12 @@ internal class LunaClient(private val readKey: () -> String, glossary: () -> Str
     private suspend fun stream(
         connection: HttpsURLConnection, body: ByteArray, asked: List<String>, emit: suspend (LunaReply) -> Unit
     ) {
+        if (provider != AiProvider.OpenAI) {
+            post(connection, body, "application/json")
+            val result = connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
+            emit(completedReply(provider.completedText(result, search = false), asked))
+            return
+        }
         post(connection, body, "text/event-stream")
         connection.inputStream.bufferedReader().use { reader ->
             readLunaStream(reader, asked, emit)
@@ -239,7 +243,7 @@ internal class LunaClient(private val readKey: () -> String, glossary: () -> Str
     }
 }
 
-private const val AYAH_SEARCH_FORMAT = """
+internal const val AYAH_SEARCH_FORMAT = """
 {
     "type":"json_schema", "name":"ayah_search", "strict":true,
     "schema":{
@@ -272,13 +276,17 @@ internal fun parseAyahCandidates(result: JSONObject): List<AyahCandidate> {
         for (j in 0 until parts.length()) {
             val part = parts.getJSONObject(j)
             if (part.optString("type") != "output_text") continue
-            val rows = JSONObject(part.getString("text")).getJSONArray("matches")
-            if (rows.length() > 5) throw LunaFailure(UiMessage(R.string.ai_search_failed))
-            return List(rows.length()) { row ->
-                val match = rows.getJSONObject(row)
-                AyahCandidate(match.getString("ref"), match.getString("cue"))
-            }
+            return parseMatches(part.getString("text"))
         }
     }
     throw LunaFailure(UiMessage(R.string.ai_search_failed))
+}
+
+internal fun parseMatches(text: String): List<AyahCandidate> {
+    val rows = JSONObject(text).getJSONArray("matches")
+    if (rows.length() > 5) throw LunaFailure(UiMessage(R.string.ai_search_failed))
+    return List(rows.length()) { row ->
+        val match = rows.getJSONObject(row)
+        AyahCandidate(match.getString("ref"), match.getString("cue"))
+    }
 }

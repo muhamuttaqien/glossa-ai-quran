@@ -69,8 +69,8 @@ private val spaces = Regex("""\s+""")
 private fun questionKey(text: String) =
     text.trim().trimEnd('?', '؟', '？', '.', '!').trimEnd().replace(spaces, " ").lowercase()
 
-private fun completedReply(raw: StringBuilder, asked: List<String>): LunaReply {
-    val result = JSONObject(raw.toString())
+internal fun completedReply(raw: String, asked: List<String>): LunaReply {
+    val result = JSONObject(raw)
     val answer = (result.opt("answer") as? String)?.trim().orEmpty()
     if (answer.isBlank()) throw LunaFailure(UiMessage(R.string.api_empty))
     val questions = result.optJSONArray("follow_ups") ?: return LunaReply(answer)
@@ -116,7 +116,7 @@ internal suspend fun readLunaStream(
             "response.completed" -> {
                 if (refusal.isNotBlank()) return
                 if (raw.isBlank()) throw LunaFailure(UiMessage(R.string.api_empty))
-                emit(completedReply(raw, asked))
+                emit(completedReply(raw.toString(), asked))
                 return
             }
             "response.incomplete" -> throw LunaFailure(UiMessage(R.string.api_incomplete))

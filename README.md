@@ -1,10 +1,10 @@
 # Glossa AI — Discover, Understand, and Reflect on the Qur’an through Prompting.
 
-**v1.5.2 · Android 8.0+ · Kotlin and Jetpack Compose**
+**v1.5.3 · Android 8.0+ · Kotlin and Jetpack Compose**
 
-Start with a phrase you remember, a word you want to understand, or a question about today’s ayah. Glossa AI brings these questions into a 604-page Madinah Mushaf with Uthmani script and the Hafs reading from Asim.
+Read the 604-page Madinah Mushaf in Uthmani script, following the Hafs reading from Asim. Search for an ayah from memory, explore its Arabic grammar, or reflect on a daily verse. The reader works offline. You can also connect your preferred AI provider.
 
-[Reader guide](docs/reader.md) · [Sources and permissions](docs/sources.md) · [Build and test](#build-and-test)
+[Reader guide](docs/reader.md) · [AI setup](#choose-an-ai-provider) · [v1.5.3 preview](preview/glossa-quran-v1.5.3-preview.png) · [Sources and permissions](docs/sources.md) · [Build and test](#build-and-test)
 
 ## Three ways to use Glossa AI
 
@@ -42,13 +42,24 @@ Choose one of nine topics or keep **All topics**. Open the daily ayah to listen,
 - **Morphology** covers 77,429 word entries across all 30 juz. Tap a word to explore grammar notes and examples from a glossary of 169 terms.
 - **Listen** plays one ayah. **Play** continues through the surah. Select one of six reciters, repeat an ayah range, adjust listening speed, or download recitations for offline use. Audio downloads can continue if the translation service is unavailable.
 
-## Settings and privacy
+Choose English, Indonesian, or Arabic for the interface and a Light, Sepia, or Dark theme. Back up or restore saved ayahs under **Settings → Bookmarks**.
 
-Choose English, Indonesian, or Arabic and a Light, Sepia, or Dark theme. Back up or restore bookmarks in **Settings → Bookmarks**.
+## Choose an AI provider
 
-AI is optional. Open **Settings → Smart Assistant** to manage your personal OpenAI API key, reply language, and suggested questions under **Glossa AI**, or view **Cost Estimation** in USD and IDR.
+Open **Settings → Smart Assistant → Glossa AI**, select a provider, enter its API key, and tap **Test key**. Turn on Glossa AI and tap **Save**. The same selection applies to AI Search, Ayah Chat, and Ayah of the Day.
 
-With AI Search enabled, pressing **Search** sends a new description to OpenAI when online. Verse references, cached results and offline searches stay on your device. Chat sends your question, relevant verse context, and up to four previous exchanges. Both can incur API charges. Verify AI explanations against trusted sources.
+| Provider | Model | API key |
+| --- | --- | --- |
+| OpenAI (default) | GPT-6 Luna | [OpenAI Platform](https://platform.openai.com/api-keys) |
+| Anthropic | Claude Haiku 5.5 | [Claude Console](https://platform.claude.com/settings/keys) |
+| Google | Gemini 3.5 Flash-Lite | [Google AI Studio](https://aistudio.google.com/apikey) |
+
+Each key is encrypted separately on the device. Only the selected provider receives new AI requests. **Cost Estimation** shows sample charges in USD and IDR for that model.
+
+- **Search** sends a new description when you press Search. Verse references and up to 32 recent searches per provider can be reused locally during the session.
+- **Chat** sends your question, verse context, and up to four previous exchanges. You can set a reply language and turn suggested questions on or off.
+
+Review the [privacy and usage notes](docs/reader.md#glossa-ai-for-personal-use) before connecting a provider. Check AI explanations against trusted sources.
 
 ## Build and test
 

@@ -203,12 +203,12 @@ internal fun AppSettingsPage(
                                 luna.enabled -> R.string.ai_on
                                 else -> R.string.ai_off
                             }
-                            Text("GPT-6 Luna · ${ui(status)}", style = type.bodySmall, color = colors.onSurfaceVariant)
+                            Text("${luna.provider.label} · ${ui(status)}", style = type.bodySmall, color = colors.onSurfaceVariant)
                         }
                         Text("›", color = colors.onSurfaceVariant, fontSize = 24.sp)
                     }
                     HorizontalDivider(color = colors.outlineVariant)
-                    CostEstimationSetting()
+                    CostEstimationSetting(luna.provider)
                 }
                 SettingsGroup(ui(R.string.reading)) {
                     DailyTopicSetting(settings)
@@ -256,22 +256,21 @@ internal fun AppSettingsPage(
     }
 }
 
-// Illustrative GPT-6 Luna Standard requests. Pricing and JISDOR references are in docs/reader.md.
+// Illustrative standard requests. Pricing and JISDOR references are in docs/reader.md.
 internal const val COST_IDR_PER_USD = 18_442
-internal enum class CostExample(@StringRes val label: Int, inputTokens: Int, outputTokens: Int) {
+internal enum class CostExample(@StringRes val label: Int, private val inputTokens: Int, private val outputTokens: Int) {
     Search(R.string.cost_search, 300, 200),
     Question(R.string.cost_question, 3_000, 400);
 
-    private val usd = (inputTokens * 0.10 + outputTokens * 0.50) / 1_000_000
-
-    fun amounts(language: AppLanguage): String {
+    fun amounts(language: AppLanguage, provider: AiProvider = AiProvider.OpenAI): String {
+        val usd = (inputTokens * provider.inputPrice + outputTokens * provider.outputPrice) / 1_000_000
         val locale = if (language == AppLanguage.Indonesian) Locale.forLanguageTag("id-ID") else Locale.US
         return String.format(locale, "USD\u00a0%.5f  ·  IDR\u00a0%.2f", usd, usd * COST_IDR_PER_USD)
     }
 }
 
 @Composable
-private fun CostEstimationSetting() {
+private fun CostEstimationSetting(provider: AiProvider) {
     val ui = LocalUi.current
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
@@ -293,9 +292,10 @@ private fun CostEstimationSetting() {
             title = { Text(ui(R.string.cost_info), style = type.titleLarge) },
             text = {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                    Text(provider.label, Modifier.padding(bottom = 12.dp), style = type.titleMedium)
                     for (example in CostExample.entries) {
                         Text(ui(example.label), style = type.bodySmall, color = colors.onSurfaceVariant)
-                        Text(example.amounts(ui.language), Modifier.padding(top = 4.dp),
+                        Text(example.amounts(ui.language, provider), Modifier.padding(top = 4.dp),
                             style = type.titleSmall.copy(textDirection = TextDirection.Ltr),
                             color = colors.onSurface)
                         HorizontalDivider(Modifier.padding(vertical = 12.dp), color = colors.outlineVariant)
