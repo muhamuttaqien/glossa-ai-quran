@@ -78,7 +78,7 @@ internal class Morphology(private val open: (String) -> InputStream) {
             glossary[if (name == "Majrur") "Majrur / Isim Majrur" else name]
         }.orEmpty()
 
-    private val byJuz = (1..5).associateWith { juz ->
+    private val byJuz = (1..10).associateWith { juz ->
         lazy {
             try {
                 val glosses = notes("gloss$juz", 3)

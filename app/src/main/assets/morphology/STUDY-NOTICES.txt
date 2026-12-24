@@ -30,4 +30,4 @@ Arabic lexical explanations and bilingual grammar notes are educational
 summaries by Glossa. Lemma and part-of-speech reference for preparing the
 Arabic explanations: Quranic Arabic Corpus, Kais Dukes (GPL).
 https://github.com/kaisdukes/quranic-corpus-api/tree/17a9062416eccc332111ef3e84f74072d709e187
-For source notices for the original word notes see the headers of juz1.tsv through juz5.tsv.
+For source notices for the original word notes see the headers of juz1.tsv through juz10.tsv.
