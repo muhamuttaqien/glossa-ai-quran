@@ -1371,7 +1371,6 @@ private fun ReaderHeader(
                 horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
             ) {
                 val arabicOnly = ui.language == AppLanguage.Arabic
-                val arabicTitle = surah.arabicName.removePrefix("سُورَةُ ")
                 if (!arabicOnly) {
                     Text(
                         surah.name, Modifier.align(Alignment.CenterVertically),
@@ -1379,7 +1378,7 @@ private fun ReaderHeader(
                     )
                 }
                 Text(
-                    if (arabicOnly) arabicTitle else "($arabicTitle)",
+                    if (arabicOnly) surah.arabicName else "(${surah.arabicName})",
                     Modifier.align(Alignment.CenterVertically),
                     color = TextWhite, textAlign = TextAlign.Center,
                     style = TextStyle(
