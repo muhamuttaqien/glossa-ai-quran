@@ -196,4 +196,5 @@
     <string name="search_concepts">Konsep</string>
     <string name="no_concept">Konsep tidak ditemukan. Coba tab Terjemahan untuk mencari frasa.</string>
     <string name="concept_error">Indeks konsep luring tidak dapat dibuka.</string>
+    <string name="suggest_questions">Tampilkan saran pertanyaan</string>
 </resources>

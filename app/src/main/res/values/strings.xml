@@ -196,4 +196,5 @@
     <string name="search_concepts">Concepts</string>
     <string name="no_concept">No matching concept. Try Translation to search a phrase.</string>
     <string name="concept_error">Could not open the offline concept index.</string>
+    <string name="suggest_questions">Suggest questions</string>
 </resources>

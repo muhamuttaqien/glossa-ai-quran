@@ -26,6 +26,18 @@ internal fun lunaNotice(error: Exception): UiMessage = when (error) {
     else -> UiMessage(R.string.api_reply_failure)
 }
 
+internal fun questionInstructions(suggest: Boolean): String =
+    if (!suggest) "Do not suggest any further questions."
+    else """
+            In follow_ups, predict the three distinct questions
+            the reader is most likely to ask next, in order of relevance. Use the selected ayah, the
+            conversation and your new answer. Keep all questions centered on the selected Arabic.
+            Explore different points that remain open. Avoid repeating previous questions or answers.
+            Phrase each question as the reader would ask it. Avoid quizzes and offers of help.
+            Use the same required reply language, plain text and a question mark. Keep each
+            question under 100 characters. For wording questions, stay focused on Arabic grammar.
+    """.trimIndent()
+
 internal class LunaClient(private val readKey: () -> String, glossary: () -> String) {
     private val terms by lazy(glossary)
 
@@ -65,7 +77,8 @@ internal class LunaClient(private val readKey: () -> String, glossary: () -> Str
     }
 
     private fun request(
-        surah: Surah, ayah: Ayah, language: LunaLanguage, history: List<LunaTurn>, question: String
+        surah: Surah, ayah: Ayah, language: LunaLanguage, history: List<LunaTurn>, question: String,
+        suggestQuestions: Boolean
     ): ByteArray {
         val wording = isWordingQuestion(question)
         val instructions = """
@@ -90,18 +103,12 @@ internal class LunaClient(private val readKey: () -> String, glossary: () -> Str
             tafsir. Never invent citations, quotations, hadith or scholarly views. Acknowledge
             uncertainty and alternate readings. Do not give binding rulings.
             Attribute any requested translation to its supplied edition. Word notes may be incomplete.
-            Put the explanation alone in answer. In follow_ups, predict the three distinct questions
-            the reader is most likely to ask next, in order of relevance. Use the selected ayah, the
-            conversation and your new answer. Keep all questions centered on the selected Arabic.
-            Explore different points that remain open. Avoid repeating previous questions or answers.
-            Phrase each question as the reader would ask it. Avoid quizzes and offers of help.
-            Use the same required reply language, plain text and a question mark. Keep each
-            question under 100 characters. For wording questions, stay focused on Arabic grammar.
-            Before responding, check each sentence and follow-up against the language rule.
+            Put the explanation alone in answer. ${questionInstructions(suggestQuestions)}
+            Before responding, check all prose against the language rule.
             Rewrite mismatched prose in the requested language while preserving Arabic quotations.
             Use these grammar terms when relevant, explaining them in the required language:
             $terms
-            ${language.replyRule} Use complete sentences in that language, including each follow-up.
+            ${language.replyRule} Use complete sentences in that language.
             Arabic script is for short quotations only unless replying in Arabic in Auto mode.
         """.trimIndent()
         val context = JSONObject().put("surah", surah.name).put("reference", "${surah.number}:${ayah.number}")
@@ -139,14 +146,15 @@ internal class LunaClient(private val readKey: () -> String, glossary: () -> Str
         return JSONObject().put("model", LUNA_MODEL).put("instructions", instructions)
             .put("input", input).put("stream", true).put("store", false)
             .put("reasoning", JSONObject().put("effort", "low"))
-            .put("text", JSONObject().put("format", lunaReplyFormat()))
+            .put("text", JSONObject().put("format", lunaReplyFormat(suggestQuestions)))
             .put("max_output_tokens", 1600).toString().toByteArray()
     }
 
     fun answer(
-        surah: Surah, ayah: Ayah, language: LunaLanguage, history: List<LunaTurn>, question: String
+        surah: Surah, ayah: Ayah, language: LunaLanguage, history: List<LunaTurn>, question: String,
+        suggestQuestions: Boolean
     ) = channelFlow {
-        val body = request(surah, ayah, language, history, question)
+        val body = request(surah, ayah, language, history, question, suggestQuestions)
         val connection = connect("responses")
         try {
             // Keep the parent free to disconnect a blocking read on Stop or sheet dismissal.

@@ -196,4 +196,5 @@
     <string name="search_concepts">المفاهيم</string>
     <string name="no_concept">لم يُعثر على مفهوم مطابق. جرّب البحث عن العبارة في الترجمة.</string>
     <string name="concept_error">تعذر فتح فهرس المفاهيم المحلي.</string>
+    <string name="suggest_questions">اقتراح الأسئلة</string>
 </resources>

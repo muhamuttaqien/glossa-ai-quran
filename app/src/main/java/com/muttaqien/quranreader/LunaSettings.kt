@@ -69,10 +69,12 @@ internal class LunaAccess(context: Context) {
         it.name == prefs.getString("language", null)
     } ?: LunaLanguage.Auto)
         private set
+    var suggestQuestions by mutableStateOf(prefs.getBoolean("suggest_questions", true))
+        private set
     var keyVersion by mutableIntStateOf(0)
         private set
 
-    suspend fun save(token: String, enable: Boolean, choice: LunaLanguage) {
+    suspend fun save(token: String, enable: Boolean, choice: LunaLanguage, suggest: Boolean) {
         if (token.isNotEmpty()) {
             withContext(Dispatchers.IO) { keys.save(token) }
             configured = true
@@ -80,7 +82,12 @@ internal class LunaAccess(context: Context) {
         }
         enabled = configured && enable
         language = choice
-        prefs.edit { putBoolean("enabled", enabled); putString("language", language.name) }
+        suggestQuestions = suggest
+        prefs.edit {
+            putBoolean("enabled", enabled)
+            putString("language", language.name)
+            putBoolean("suggest_questions", suggest)
+        }
     }
 
     suspend fun forget() {
@@ -97,6 +104,7 @@ internal fun LunaSettings(access: LunaAccess, dismiss: () -> Unit) {
     // Deliberately keep a replacement key out of saved instance state and never prefill it.
     var draft by remember { mutableStateOf("") }
     var language by remember { mutableStateOf(access.language) }
+    var suggest by remember { mutableStateOf(access.suggestQuestions) }
     var enable by remember { mutableStateOf(!access.configured || access.enabled) }
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
@@ -148,7 +156,16 @@ internal fun LunaSettings(access: LunaAccess, dismiss: () -> Unit) {
                 LanguagePicker(language, enabled = !busy, onSelect = { language = it })
                 Text(ui(R.string.auto_hint), Modifier.padding(top = 6.dp),
                     style = type.bodySmall, color = colors.onSurfaceVariant)
-                Text(ui(R.string.api_key), Modifier.padding(top = 20.dp), style = type.labelLarge, color = colors.onSurface)
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)
+                        .toggleable(suggest, enabled = !busy, role = Role.Switch) { suggest = it },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(ui(R.string.suggest_questions), Modifier.weight(1f).padding(end = 8.dp),
+                        style = type.labelLarge, color = colors.onSurface)
+                    Switch(checked = suggest, onCheckedChange = null, enabled = !busy, modifier = Modifier.scale(0.78f))
+                }
+                Text(ui(R.string.api_key), Modifier.padding(top = 8.dp), style = type.labelLarge, color = colors.onSurface)
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { draft = it; notice = null; removing = false },
@@ -202,7 +219,7 @@ internal fun LunaSettings(access: LunaAccess, dismiss: () -> Unit) {
             Button(
                 enabled = !busy && valid,
                 colors = ButtonDefaults.buttonColors(containerColor = colors.onSurface, contentColor = colors.surface),
-                onClick = { runAction { access.save(token, enable, language); dismiss() } }
+                onClick = { runAction { access.save(token, enable, language, suggest); dismiss() } }
             ) { Text(if (busy) ui(R.string.working) else ui(R.string.save)) }
         },
         dismissButton = {
