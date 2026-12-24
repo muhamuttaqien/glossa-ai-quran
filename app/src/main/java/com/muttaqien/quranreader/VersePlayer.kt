@@ -10,7 +10,8 @@ import androidx.compose.runtime.setValue
 /** Activity-scoped playback. MediaPlayer callbacks and commands run on the main thread. */
 class VersePlayer(
     private val onUnreadable: (String) -> Unit = {},
-    private val localPath: (String) -> String? = { null }
+    private val localPath: (String) -> String? = { null },
+    private val streamError: (String) -> Int = { R.string.playback_error }
 ) {
     var playing by mutableStateOf(false)
         private set
@@ -35,6 +36,7 @@ class VersePlayer(
         var linked = false
         var local = false
         var triedLocal = false
+        var unreadableLocal = false
         var appliedSpeed = 1f
         var seekingTo: Int? = null
         var pendingSeek: Int? = null
@@ -200,6 +202,7 @@ class VersePlayer(
     private fun handleFailure(track: Track, unreadable: Boolean = false) {
         // A removed or unreadable file may fail between lookup and preparation.
         if (track.local && (unreadable || !track.ready) && (track === current || track === queued)) {
+            track.unreadableLocal = true
             onUnreadable(track.url)
         }
         if (track.local && !track.ready && (track === current || track === queued)) {
@@ -222,7 +225,11 @@ class VersePlayer(
             } else {
                 stop()
             }
-            error = R.string.playback_error
+            error = when {
+                track.unreadableLocal -> R.string.playback_unreadable
+                track.local -> R.string.playback_error
+                else -> streamError(track.url)
+            }
         }
     }
 

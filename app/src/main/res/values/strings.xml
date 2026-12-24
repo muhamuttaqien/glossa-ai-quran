@@ -124,7 +124,9 @@
     <string name="chapter_error">Couldn\'t load verses. Try again.</string>
     <string name="translation_error">Couldn\'t load this page\'s translation. Try again.</string>
     <string name="audio_missing">Audio for verse %1$d is unavailable.</string>
-    <string name="playback_error">Couldn\'t play audio. Check your connection and try again.</string>
+    <string name="playback_error">Could not play verse %1$d. Try again or choose another reciter.</string>
+    <string name="playback_offline">Verse %1$d is not available offline for this reciter. Connect to the internet and try again.</string>
+    <string name="playback_unreadable">The downloaded audio for verse %1$d could not be read. Download this surah again in Settings.</string>
     <string name="ai_settings">Glossa AI settings</string>
     <string name="ai_name">Glossa AI</string>
     <string name="ai_setup_action">Set up</string>

@@ -124,7 +124,9 @@
     <string name="chapter_error">تعذّر تحميل الآيات. حاول مرة أخرى.</string>
     <string name="translation_error">تعذّر تحميل ترجمة هذه الصفحة. حاول مرة أخرى.</string>
     <string name="audio_missing">تلاوة الآية %1$d غير متاحة.</string>
-    <string name="playback_error">تعذّر تشغيل التلاوة. تحقّق من اتصالك وحاول مرة أخرى.</string>
+    <string name="playback_error">تعذّر تشغيل تلاوة الآية %1$d. حاول مرة أخرى أو اختر قارئًا آخر.</string>
+    <string name="playback_offline">تلاوة الآية %1$d لهذا القارئ غير متاحة دون اتصال. اتصل بالإنترنت وحاول مرة أخرى.</string>
+    <string name="playback_unreadable">تعذّرت قراءة ملف تلاوة الآية %1$d المحمّل. أعد تنزيل السورة من الإعدادات.</string>
     <string name="ai_settings">إعدادات Glossa AI</string>
     <string name="ai_name">Glossa AI</string>
     <string name="ai_setup_action">إعداد</string>
