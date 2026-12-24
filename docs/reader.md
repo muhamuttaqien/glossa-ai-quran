@@ -22,7 +22,7 @@
 
 ### Optional Glossa AI search
 
-Tap **G.** in the search field to turn it red. Enter a remembered phrase or meaning (up to 240 characters) and press **Search**. Typing, switching modes, and returning from the reader never submit AI requests. Tap **G.** again for ordinary search.
+Tap **G.** in the search field to turn it red. Enter a remembered phrase or meaning (up to 240 characters), or tap the underlined example to insert it. Edit the phrase if needed and press **Search**. Typing, switching modes, and returning from the reader never submit AI requests. Tap **G.** again for ordinary search.
 
 Glossa checks verse references, Arabic, indexed terms, nearby words and any complete translation editions already saved on the device. For example, `setiap yang bernyawa pasti mati` matches 3:185, 21:35 and 29:57 offline. If local search finds nothing and Glossa AI is enabled, the app can send the query to OpenAI once per submission. Search excludes chat history, verse notes and follow-up suggestions. The last 32 completed online searches are cached in memory for reuse during the session. There are no automatic retries. Canceling a submitted request may still incur charges.
 
