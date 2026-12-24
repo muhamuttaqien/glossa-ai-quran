@@ -33,6 +33,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -685,12 +687,12 @@ private fun QuranApp(
                 hitMap.versesOn(currentPage).rangeOptions(readerSurah.number)
             }
             val pageSurah = surahs.firstOrNull { it.number == pageChoices.firstOrNull()?.surah }
-            val pageSurahName = (pageSurah ?: readerSurah).displayName(ui.language)
+            val headerSurah = pageSurah ?: readerSurah
             val topControls: @Composable () -> Unit = {
                 ReaderChrome {
                     Column {
                         ReaderHeader(
-                            title = pageSurahName,
+                            surah = headerSurah,
                             openSettings = { showSettings = true },
                             back = ::backToIndex,
                             reciter = reciter,
@@ -750,7 +752,7 @@ private fun QuranApp(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    pageSurahName, Modifier.weight(1f).padding(end = 12.dp),
+                                    headerSurah.displayName(ui.language), Modifier.weight(1f).padding(end = 12.dp),
                                     fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
                                 )
                                 Text(juzSectionForPage(currentPage)?.let { ui(R.string.juz_label, it.code) }.orEmpty(), fontSize = 13.sp)
@@ -1346,9 +1348,10 @@ internal fun SurahRow(surah: Surah, night: Boolean, open: () -> Unit) {
     HorizontalDivider(Modifier.padding(horizontal = 22.dp), color = MaterialTheme.colorScheme.outlineVariant)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReaderHeader(
-    title: String, back: () -> Unit, openSettings: () -> Unit,
+    surah: Surah, back: () -> Unit, openSettings: () -> Unit,
     reciter: Reciter, onReciterSelect: (Reciter) -> Unit,
     language: TranslationLanguage, onLanguageSelect: (TranslationLanguage) -> Unit,
     rangeAvailable: Boolean, rangeActive: Boolean,
@@ -1363,8 +1366,27 @@ private fun ReaderHeader(
             IconButton(onClick = back, modifier = Modifier.semantics { contentDescription = ui(R.string.back_to_index) }) {
                 Text("‹", color = TextWhite, fontSize = 26.sp)
             }
-            Text(title, Modifier.weight(1f), color = TextWhite, textAlign = TextAlign.Center,
-                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            FlowRow(
+                modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {},
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+            ) {
+                val arabicOnly = ui.language == AppLanguage.Arabic
+                if (!arabicOnly) {
+                    Text(
+                        surah.name, Modifier.align(Alignment.CenterVertically),
+                        color = TextWhite, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center
+                    )
+                }
+                Text(
+                    if (arabicOnly) surah.arabicName else "(${surah.arabicName})",
+                    Modifier.align(Alignment.CenterVertically),
+                    color = TextWhite, textAlign = TextAlign.Center,
+                    style = TextStyle(
+                        fontFamily = QuranArabicFont, fontSize = 19.sp, letterSpacing = 0.sp,
+                        textDirection = TextDirection.Rtl
+                    )
+                )
+            }
             Box {
                 IconButton(onClick = { menuPage = 0; expanded = true },
                     modifier = Modifier.semantics { contentDescription = ui(R.string.reader_menu) }) {
