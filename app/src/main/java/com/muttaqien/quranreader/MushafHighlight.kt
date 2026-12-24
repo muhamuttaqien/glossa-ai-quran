@@ -16,7 +16,7 @@ internal object MushafHighlight {
         if (areas.isEmpty()) return emptyList()
         val width = bitmap.width
         val height = bitmap.height
-        // Reuse a line-sized buffer instead of copying the entire 1300 × 2103 page.
+        // Reuse a line-sized buffer instead of copying the entire 2600 × 4206 page.
         var pixels = IntArray(0)
 
         return areas.mapNotNull { area ->

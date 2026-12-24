@@ -1,5 +1,10 @@
 package com.muttaqien.quranreader
 
+// Coordinates stay in original artwork pixels, including while a swipe preview is visible.
+internal const val MushafWidth = 2600
+internal const val MushafHeight = 4206
+private const val ReadingHeight = 4720f
+
 // The generator only splits at blank rows. Each band contains one or more
 // intact printed lines, or a full frame with its centered title.
 internal class MushafBand(
@@ -26,7 +31,7 @@ internal class MushafPageLayout(
             var inkHeight = 0f
             val bands = fields.drop(4).map { field ->
                 val parts = field.split(',').map(String::toInt)
-                val space = if (page <= 2) 0f else parts[2] - 28f - inkHeight
+                val space = if (page <= 2) 0f else parts[2] - 56f - inkHeight
                 val band = MushafBand(parts[0], parts[1], parts[2], parts.getOrNull(3), space)
                 inkHeight += band.height * (if (band.isFrame) 1f else bodyScale)
                 band
@@ -39,15 +44,15 @@ internal class MushafPageLayout(
 /** One transform for rendering, highlights and inverse touch coordinates. */
 internal class MushafPageFit(width: Int, height: Int, val layout: MushafPageLayout) {
     // Logical page dimensions from tools/build_original_png_all_pages.py.
-    val pageScale = minOf(width / 1300f, height / 2103f)
+    val pageScale = minOf(width.toFloat() / MushafWidth, height.toFloat() / MushafHeight)
     val centerX = width / 2f
 
     // Fit shorter displays by reducing only the transparent gaps. Every page
     // uses the same outer dimensions, even when the line lengths differ.
     private val totalGap = layout.bands.last().gapBefore
-    private val reduction = if (totalGap > 0f) maxOf(0f, 2360f * pageScale - height) else 0f
+    private val reduction = if (totalGap > 0f) maxOf(0f, ReadingHeight * pageScale - height) else 0f
     private val gapReduction = if (totalGap > 0f) reduction / totalGap else 0f
-    private val pageTop = (height - 2360f * pageScale + reduction) / 2f
+    private val pageTop = (height - ReadingHeight * pageScale + reduction) / 2f
     val scale = pageScale * layout.bodyScale
     val left = centerX - layout.bodyCenter * scale
 

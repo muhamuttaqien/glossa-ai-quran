@@ -43,7 +43,7 @@ internal fun MushafArtwork(
         }
         for (band in layout.bands) {
             val zoom = if (band.isFrame) fit.pageScale else fit.scale
-            val x = if (band.isFrame) fit.centerX - image.width / 2f * zoom else fit.left
+            val x = if (band.isFrame) fit.centerX - MushafWidth / 2f * zoom else fit.left
             withTransform({
                 translate(x, fit.top(band))
                 scale(zoom, zoom, Offset.Zero)
@@ -56,31 +56,35 @@ internal fun MushafArtwork(
 }
 
 private fun DrawScope.drawBand(image: ImageBitmap, band: MushafBand, filter: ColorFilter?) {
-    // The build leaves one transparent pixel on each side of every horizontal seam.
-    val pixels = IntSize(image.width, band.height + 2)
-    drawImage(
-        image, srcOffset = IntOffset(0, band.top - 1), srcSize = pixels,
-        dstOffset = IntOffset(0, -1), dstSize = pixels,
-        colorFilter = filter, filterQuality = FilterQuality.High
-    )
+    // The sampled image may have an odd seam in full-resolution coordinates.
+    // Round outwards, then clip to the source band so accents stay on their line.
+    val sample = MushafWidth / image.width
+    val first = (band.top - 1) / sample
+    val last = (band.bottom + sample) / sample
+    clipRect(0f, 0f, MushafWidth.toFloat(), band.height.toFloat()) {
+        drawImage(
+            image, srcOffset = IntOffset(0, first), srcSize = IntSize(image.width, last - first),
+            dstOffset = IntOffset(0, first * sample - band.top),
+            dstSize = IntSize(MushafWidth, (last - first) * sample),
+            colorFilter = filter, filterQuality = FilterQuality.High
+        )
+    }
 }
 
 private fun DrawScope.drawFrame(image: ImageBitmap, band: MushafBand, filter: ColorFilter?) {
-    // The generator verifies that this window contains the complete title and no red ornament.
-    val inset = 6
-    val left = 400
-    val right = image.width - left
+    // Scale the original title exactly once. The generator checks this window
+    // is free of floral artwork, even for the longest title.
+    val inset = 12f
+    val left = 800f
+    val right = MushafWidth - left
     val bottom = band.height - inset
-    clipRect(left.toFloat(), inset.toFloat(), right.toFloat(), bottom.toFloat(), ClipOp.Difference) {
+    clipRect(left, inset, right, bottom, ClipOp.Difference) {
         drawBand(image, band, filter)
     }
-    val region = IntSize(right - left, bottom - inset)
-    val titleZoom = 100f / checkNotNull(band.titleHeight)
-    scale(titleZoom, titleZoom, Offset(image.width / 2f, band.height / 2f)) {
-        drawImage(
-            image, srcOffset = IntOffset(left, band.top + inset), srcSize = region,
-            dstOffset = IntOffset(left, inset), dstSize = region,
-            colorFilter = filter, filterQuality = FilterQuality.High
-        )
+    val titleZoom = 200f / checkNotNull(band.titleHeight)
+    scale(titleZoom, titleZoom, Offset(MushafWidth / 2f, band.height / 2f)) {
+        clipRect(left, inset, right, bottom) {
+            drawBand(image, band, filter)
+        }
     }
 }

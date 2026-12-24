@@ -2,6 +2,8 @@ package com.muttaqien.quranreader
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.Bundle
 import android.view.Window
@@ -137,9 +139,10 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.ViewModelProvider
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import android.graphics.BitmapFactory
 
 private val Brand = Color(0xFFEF4D4D)
 private val Background = Color.Black
@@ -1373,6 +1376,22 @@ private fun ReaderHeader(
     }
 }
 
+// Serialize decodes so rapid page turns cannot start several 42 MiB allocations.
+private val mushafDecoder = Dispatchers.IO.limitedParallelism(1)
+
+@Composable
+private fun rememberMushafBitmap(context: Context, page: Int, sample: Int): Bitmap? =
+    key(context, page, sample) {
+        var bitmap by remember { mutableStateOf<Bitmap?>(null) }
+        LaunchedEffect(Unit) {
+            bitmap = withContext(mushafDecoder) {
+                val options = BitmapFactory.Options().apply { inSampleSize = sample }
+                context.assets.open("mushaf/$page.png").use { BitmapFactory.decodeStream(it, null, options) }
+            }
+        }
+        bitmap
+    }
+
 @Composable
 private fun MushafPage(
     page: Int, night: Boolean,
@@ -1384,19 +1403,16 @@ private fun MushafPage(
 ) {
     val ui = LocalUi.current
     val context = androidx.compose.ui.platform.LocalContext.current
-    // Keep decoded neighbors when they move into view. All three pages
-    // fit the same canvas, independent of margins, titles or line lengths.
-    val bitmaps = (maxOf(1, page - 1)..minOf(604, page + 1)).associateWith { number ->
-        androidx.compose.runtime.key(number) {
-            remember(context) {
-                context.assets.open("mushaf/$number.png").use { BitmapFactory.decodeStream(it) }
-            }
-        }
+    // Keep a half-size preview for each visible/adjacent page. Only the current
+    // page needs the original bitmap, and its preview stays visible during decode.
+    val previews = listOf(page, page - 1, page + 1).filter { it in 1..604 }.associateWith { number ->
+        key(number) { rememberMushafBitmap(context, number, sample = 2) }
     }
-    val bitmap = bitmaps.getValue(page)
-    val image = remember(bitmap) { bitmap.asImageBitmap() }
-    val previousImage = bitmaps[page - 1]?.asImageBitmap()
-    val nextImage = bitmaps[page + 1]?.asImageBitmap()
+    val fullPage = rememberMushafBitmap(context, page, sample = 1)
+    val bitmap = fullPage ?: previews[page]
+    val image = remember(bitmap) { bitmap?.asImageBitmap() }
+    val previousImage = previews[page - 1]?.asImageBitmap()
+    val nextImage = previews[page + 1]?.asImageBitmap()
     val layout = hitMap.layoutFor(page)
     val pageColor = if (night) Color.Black else MaterialTheme.colorScheme.surface
     val swipeThreshold = with(LocalDensity.current) { 64.dp.toPx() }
@@ -1422,10 +1438,9 @@ private fun MushafPage(
     }
     val latestLongPressAt by rememberUpdatedState(onLongPressAt)
     val latestToggleControls by rememberUpdatedState(onToggleControls)
-    val highlightAreas = remember(page, selectedAyah, bitmap) {
-        selectedAyah?.let { hitMap.areasFor(page, it, bitmap.width, bitmap.height) }
-            ?.let { MushafHighlight.tighten(bitmap, it) }
-            ?: emptyList()
+    val highlightAreas = remember(page, selectedAyah, fullPage) {
+        val areas = selectedAyah?.let { hitMap.areasFor(page, it, MushafWidth, MushafHeight) }.orEmpty()
+        if (fullPage != null) MushafHighlight.tighten(fullPage, areas) else areas
     }
     Surface(modifier.fillMaxWidth().padding(vertical = 4.dp), color = pageColor) {
         Box(
@@ -1487,21 +1502,22 @@ private fun MushafPage(
                                 }
                             )
                         }
-                        .pointerInput(page, image.width, image.height) {
+                        .pointerInput(page) {
                             detectTapGestures(
                                 onTap = { latestToggleControls() },
                                 onLongPress = { tap ->
                                     val fit = MushafPageFit(size.width, size.height, layout)
                                     val y = fit.sourceY(tap.y) ?: return@detectTapGestures
                                     val x = fit.sourceX(tap.x)
-                                    if (x in 0f..image.width.toFloat() &&
-                                        y in 0f..image.height.toFloat()
-                                    ) latestLongPressAt(x, y, image.width, image.height)
+                                    if (x in 0f..MushafWidth.toFloat() &&
+                                        y in 0f..MushafHeight.toFloat()
+                                    ) latestLongPressAt(x, y, MushafWidth, MushafHeight)
                                 }
                             )
                         }
                 ) {
-                    MushafArtwork(image, layout, night, Modifier.matchParentSize(), highlightAreas)
+                    if (image == null) Loading()
+                    else MushafArtwork(image, layout, night, Modifier.matchParentSize(), highlightAreas)
                 }
             }
         }
