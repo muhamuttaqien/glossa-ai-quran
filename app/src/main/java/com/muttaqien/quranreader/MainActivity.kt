@@ -419,7 +419,7 @@ private fun QuranApp(
         catch (_: Exception) { chapterError = UiMessage(R.string.chapter_error) }
     }
     LaunchedEffect(chapterError, audioError, player.error, pendingFocusedAyah, pendingPlay, pendingListen) {
-        if (player.error != null) {
+        if (selected != null && player.error != null) {
             activeRange = null
             listening = false
             chromeVisible = true
@@ -656,6 +656,7 @@ private fun QuranApp(
                 error = listError,
                 retry = { listRetry++ },
                 repository = repository, settings = settings, searchInput = searchInput,
+                dailyBanner = { DailyAyahBanner(repository, settings, surahs, player, reciter, luna) },
                 changeSearch = { searchInput = it }, closeSearch = ::closeSearch,
                 openVerse = { ref, matchedLanguage ->
                     openBookmarked(surahs[ref.surah - 1], ref.ayah)
@@ -1128,6 +1129,7 @@ private fun RangeRepeatSelector(totalPlays: Int?, onSelect: (Int?) -> Unit) {
 @Composable
 private fun IndexScreen(
     repository: QuranRepository, settings: AppPreferences, searchInput: String?,
+    dailyBanner: @Composable () -> Unit,
     changeSearch: (String) -> Unit, closeSearch: () -> Unit, openVerse: (VerseReference, TranslationLanguage?) -> Unit,
     surahs: List<Surah>, tab: Int, onTab: (Int) -> Unit,
     bookmarks: Set<String>, lastRead: VerseReference,
@@ -1200,6 +1202,7 @@ private fun IndexScreen(
                 Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                dailyBanner()
                 val lastSurah = surahs.getOrNull(lastRead.surah - 1)
                 if (lastSurah != null) {
                     val ayah = lastRead.ayah.coerceIn(1, lastSurah.ayahCount)
@@ -1209,7 +1212,6 @@ private fun IndexScreen(
                         containerColor = if (night) CardsBlack else MaterialTheme.colorScheme.surface
                     ) { open(lastSurah, ayah) }
                 }
-                DailyAyahBanner(repository, settings, surahs, openBookmarked)
             }
         }
         indexTabState.SaveableStateProvider(tab) {

@@ -60,7 +60,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun LunaChat(access: LunaAccess, surah: Surah, ayah: Ayah, active: Boolean, modifier: Modifier) {
+internal fun LunaChat(
+    access: LunaAccess, surah: Surah, ayah: Ayah, active: Boolean, modifier: Modifier,
+    initialQuestion: String? = null, onQuestionStarted: () -> Unit = {}
+) {
     val ui = LocalUi.current
     // State is scoped to this ayah sheet, never to the activity's saved state or disk.
     val scope = rememberCoroutineScope()
@@ -86,9 +89,8 @@ internal fun LunaChat(access: LunaAccess, surah: Surah, ayah: Ayah, active: Bool
         if (pending != null || error != null) list.scrollToItem(turns.size)
     }
 
-    fun send() {
-        if (!canSend || job != null) return
-        val question = draft.text.trim()
+    fun send(question: String = draft.text.trim()) {
+        if (!access.enabled || !active || job != null || question.isBlank()) return
         if (looksLikeApiKey(question)) {
             draft = TextFieldValue()
             error = UiMessage(R.string.enter_key_settings)
@@ -118,6 +120,15 @@ internal fun LunaChat(access: LunaAccess, surah: Surah, ayah: Ayah, active: Bool
                 pending = null
                 job = null
             }
+        }
+    }
+
+    // Only a deliberate daily-verse action supplies a question. Consume it outside
+    // this chat so a key change, cancellation or failed response cannot resend it.
+    LaunchedEffect(initialQuestion, active, access.enabled) {
+        if (initialQuestion != null && active && access.enabled && job == null) {
+            send(initialQuestion)
+            onQuestionStarted()
         }
     }
 

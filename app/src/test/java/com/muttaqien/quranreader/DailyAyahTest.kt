@@ -13,13 +13,42 @@ class DailyAyahTest {
         assertEquals(DailyTopic.All, DailyTopic.fromKey("unknown"))
         val pools = DailyTopic.entries.map { topic ->
             assertEquals(topic, DailyTopic.fromKey(topic.key))
-            dailyPool(rows.asSequence(), topic).toSet()
+            dailyPool(rows.asSequence(), topic).map { it.ref }.toSet()
         }
         assertEquals(sizes, pools.map { it.size })
         assertEquals(pools.first(), pools.drop(1).flatten().toSet())
         assertTrue(VerseReference(57, 7) in pools[DailyTopic.Economics.ordinal])
         assertTrue(VerseReference(57, 18) in pools[DailyTopic.Economics.ordinal])
         assertFalse(VerseReference(57, 8) in pools[DailyTopic.Economics.ordinal])
+    }
+
+    @Test fun dailyQuestionUsesTheSourceTopicAndKeepsTheChosenVerse() {
+        val example = listOf("ethics,2,20,20", "education,2,20,20")
+        val first = pickDailyAyah(example.asSequence(), DailyTopic.All, 2L, 1L)
+        val specific = pickDailyAyah(example.asSequence(), DailyTopic.Education, 2L, 1L)
+        assertEquals(VerseReference(2, 20), first.ref)
+        assertEquals(first.ref, specific.ref)
+        assertEquals("What is the main message of this ayah, and what is its relation to Ethics?", first.question)
+        assertEquals("What is the main message of this ayah, and what is its relation to Education?", specific.question)
+        val pools = DailyTopic.entries.drop(1).associateWith { topic ->
+            dailyPool(rows.asSequence(), topic).map { it.ref }.toSet()
+        }
+        dailyPool(rows.asSequence(), DailyTopic.All).forEach {
+            assertTrue(it.ref in pools.getValue(it.topic))
+        }
+    }
+
+    @Test fun dailyImagesRotateWithoutRepeatsAtBlockBoundaries() {
+        val images = DailyTopic.entries.flatMap { it.backgrounds.toList() }
+        assertEquals(30, images.distinct().size)
+        for (topic in DailyTopic.entries) {
+            for (seed in listOf(0L, 1L, -95L)) {
+                val picks = (20700L..21059L).map { day -> topic.background(seed, day) }
+                assertTrue(picks.zipWithNext().none { (a, b) -> a == b })
+                assertTrue(picks.chunked(3).all { it.toSet() == topic.backgrounds.toSet() })
+                assertEquals(picks[51], topic.background(seed, 20751L))
+            }
+        }
     }
 
     @Test fun sameTopicAndLocalDateKeepTheSameVerse() {
@@ -35,7 +64,7 @@ class DailyAyahTest {
     @Test fun shuffleCoversEveryVerseBeforeRepeating() {
         val example = listOf("arts,54,17,17", "arts,54,22,22", "arts,54,32,32", "arts,54,40,40")
         fun pick(day: Long) = pickDailyAyah(example.asSequence(), DailyTopic.Arts, 12L, day)
-        assertEquals(setOf(17, 22, 32, 40), (0L..3L).map { pick(it).ayah }.toSet())
+        assertEquals(setOf(17, 22, 32, 40), (0L..3L).map { pick(it).ref.ayah }.toSet())
         assertEquals(pick(0), pick(4))
     }
 }
