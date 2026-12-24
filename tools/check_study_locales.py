@@ -3,6 +3,8 @@ from collections import Counter
 from pathlib import Path
 import re
 
+from import_morphology import REFERENCES
+
 ROOT = Path(__file__).resolve().parents[1] / "app/src/main/assets/morphology"
 
 
@@ -27,10 +29,14 @@ def check():
 
     positions = Counter()
     glosses = {}
-    for juz, expected in enumerate((2522, 2578, 2622, 2506, 2579), 1):
+    counts = (2522, 2578, 2622, 2506, 2579, 2503, 2774, 2566, 2486, 2389)
+    assert len(counts) == len(REFERENCES)
+    for juz, expected in enumerate(counts, 1):
         source = list(rows(f"juz{juz}.tsv"))
         notes = list(rows(f"gloss{juz}.tsv"))
         assert len(notes) == len(source) == expected
+        assert [word[0] for i, word in enumerate(source)
+                if i == 0 or word[0] != source[i - 1][0]] == REFERENCES[juz], juz
         for word, (key, indonesian, arabic) in zip(source, notes):
             ref = word[0]
             positions[ref] += 1
@@ -43,10 +49,13 @@ def check():
                 continue
             for term in word[3].split("; "):
                 assert term in names or term == "Majrur", (key, term)
-    assert len(positions) == 640 and len(glosses) == 12807
+    assert len(positions) == 1327 and len(glosses) == 25525
     # Regression checks for a source split, nulls and the final word after realignment.
     for key, expected in {"2:2:4": "keraguan", "2:181:3": "setelah", "2:181:11": "Allah",
-                          "2:197:29": "akal budi", "4:147:11": "Maha Mengetahui"}.items():
+                          "2:197:29": "akal budi", "4:147:11": "Maha Mengetahui",
+                          "4:148:1": "tidak", "5:100:12": "wahai para pemilik",
+                          "7:1:1": "Alif Lām Mīm Ṣād", "8:6:4": "setelah",
+                          "8:6:5": "menjadi jelas", "9:92:23": "mereka infakkan"}.items():
         assert glosses[key] == expected, key
     print(f"Checked {len(positions)} verses, {len(glosses)} words and {len(cards)} cards")
 
