@@ -75,6 +75,18 @@ internal class AppPreferences(context: Context) {
     var keepAwake by mutableStateOf(prefs.getBoolean("keep_awake", false))
         private set
 
+    var dailyTopic by mutableStateOf(DailyTopic.fromKey(prefs.getString("daily_topic", null)))
+        private set
+    val dailySeed by lazy {
+        if (prefs.contains("daily_seed")) prefs.getLong("daily_seed", 0L)
+        else kotlin.random.Random.nextLong().also { seed -> prefs.edit { putLong("daily_seed", seed) } }
+    }
+
+    fun chooseDailyTopic(value: DailyTopic) {
+        dailyTopic = value
+        prefs.edit { putString("daily_topic", value.key) }
+    }
+
     fun chooseTheme(value: ReadingTheme) {
         theme = value
         prefs.edit { putString("theme", value.key) }
