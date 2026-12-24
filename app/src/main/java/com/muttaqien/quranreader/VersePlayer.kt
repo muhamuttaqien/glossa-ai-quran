@@ -24,6 +24,11 @@ class VersePlayer(
     internal var listenOptions by mutableStateOf<ListenOptions?>(null)
         private set
 
+    internal var listenProgress by mutableStateOf(0f)
+        private set
+    private var keepListenControls: (() -> Boolean)? = null
+    private var completed = false
+
     private class Track(val url: String, val onAdvance: () -> Unit = {}) {
         var media: MediaPlayer? = null
         var ready = false
@@ -51,9 +56,19 @@ class VersePlayer(
     private var queued: Track? = null
     private var finished: (() -> Unit)? = null
 
-    fun play(url: String, singleAyah: Boolean = false, onFinished: () -> Unit) {
+    fun play(url: String, onFinished: () -> Unit) {
         stop()
-        if (singleAyah) listenOptions = ListenOptions()
+        begin(url, onFinished)
+    }
+
+    internal fun listen(url: String, keepControls: () -> Boolean, onFinished: () -> Unit) {
+        stop()
+        listenOptions = ListenOptions()
+        keepListenControls = keepControls
+        begin(url, onFinished)
+    }
+
+    private fun begin(url: String, onFinished: () -> Unit) {
         finished = onFinished
         active = true
         loading = true
@@ -90,7 +105,7 @@ class VersePlayer(
                     track.seekingTo = null
                     val pending = track.pendingSeek
                     track.pendingSeek = null
-                    if (pending != null) seek(track, it, pending)
+                    if (pending != null) seek(track, it, pending) else refreshListenProgress()
                 }
             }
             media.setOnErrorListener { failed, _, _ ->
@@ -113,11 +128,7 @@ class VersePlayer(
             if (!track.linked) {
                 val media = checkNotNull(track.media)
                 media.start()
-                val speed = listenOptions?.speed
-                if (speed != null && speed != track.appliedSpeed) {
-                    media.playbackParams = PlaybackParams().allowDefaults().setPitch(1f).setSpeed(speed)
-                    track.appliedSpeed = speed
-                }
+                listenOptions?.let { applySpeed(track, it.speed) }
             }
             loading = false
             playing = true
@@ -125,6 +136,13 @@ class VersePlayer(
         } catch (_: RuntimeException) {
             handleFailure(track)
         }
+    }
+
+    private fun applySpeed(track: Track, speed: Float) {
+        if (track.appliedSpeed == speed) return
+        val media = checkNotNull(track.media)
+        media.playbackParams = PlaybackParams().allowDefaults().setPitch(1f).setSpeed(speed)
+        track.appliedSpeed = speed
     }
 
     private fun linkIfReady() {
@@ -142,14 +160,25 @@ class VersePlayer(
     }
 
     private fun advance(previous: Track) {
-        val replay = listenOptions?.nextPass()
-        if (replay != null) {
-            listenOptions = replay
+        val options = listenOptions
+        if (options != null) {
             previous.pendingSeek = null
             previous.seekingTo = null
-            // Starting a completed MediaPlayer replays the same prepared recording.
-            start(previous)
-            return
+            val replay = options.nextPass()
+            if (replay != null) {
+                listenOptions = replay
+                listenProgress = 0f
+                start(previous)
+                return
+            }
+            if (keepListenControls?.invoke() == true) {
+                // Keep the prepared recording available for replay or a backward seek.
+                playing = false
+                completed = true
+                listenProgress = 1f
+                listenOptions = options.copy(pass = 1)
+                return
+            }
         }
         val next = queued
         queued = null
@@ -184,23 +213,45 @@ class VersePlayer(
             if (track.linked) runCatching { current?.media?.setNextMediaPlayer(null) }
             track.release()
         } else if (track === current) {
-            stop()
+            if (keepListenControls?.invoke() == true) {
+                track.release()
+                playing = false
+                loading = false
+                completed = false
+                listenProgress = 0f
+            } else {
+                stop()
+            }
             error = R.string.playback_error
         }
     }
 
-    internal fun setListenRepeat(count: Int?) {
-        val options = listenOptions ?: return
-        if (count in ListenOptions.counts && count != options.totalPlays) {
-            listenOptions = options.copy(totalPlays = count, pass = 1)
+    internal fun cycleListenRepeat() {
+        listenOptions = listenOptions?.cycleRepeat()
+    }
+
+    internal fun cycleListenSpeed() {
+        val track = current ?: return
+        val next = listenOptions?.cycleSpeed() ?: return
+        // Nonzero playback parameters can start a paused player. Wait for resume in that case.
+        try {
+            if (playing) applySpeed(track, next.speed)
+            listenOptions = next
+        } catch (_: RuntimeException) {
+            handleFailure(track)
         }
     }
 
-    // The options menu pauses playback first. Nonzero PlaybackParams can start paused
-    // media on Android, so apply the new speed only on the next explicit resume.
-    internal fun setListenSpeed(speed: Float) {
-        val options = listenOptions ?: return
-        if (!playing && speed in ListenOptions.speeds) listenOptions = options.copy(speed = speed)
+    internal fun refreshListenProgress() {
+        val track = current ?: return
+        val media = track.media ?: return
+        if (listenOptions == null || !track.ready || completed) return
+        try {
+            val position = track.pendingSeek ?: track.seekingTo ?: media.currentPosition
+            listenProgress = ListenOptions.progress(position, media.duration)
+        } catch (_: IllegalStateException) {
+            // A decoder failure is handled by the player's error callback.
+        }
     }
 
     internal fun seekListen(forward: Boolean) {
@@ -209,8 +260,12 @@ class VersePlayer(
         if (listenOptions == null || !track.ready) return
         try {
             // Android seeks asynchronously. Accumulate fast taps from the last requested time.
-            val position = track.pendingSeek ?: track.seekingTo ?: media.currentPosition
-            val target = ListenOptions.seekTarget(position, media.duration, forward) ?: return
+            if (completed && forward) return
+            val duration = media.duration
+            val position = if (completed) duration else track.pendingSeek ?: track.seekingTo ?: media.currentPosition
+            val target = ListenOptions.seekTarget(position, duration, forward) ?: return
+            completed = false
+            listenProgress = ListenOptions.progress(target, duration)
             if (track.seekingTo == null) seek(track, media, target) else track.pendingSeek = target
         } catch (_: RuntimeException) {
             handleFailure(track)
@@ -228,15 +283,28 @@ class VersePlayer(
 
     fun toggle() {
         val track = current ?: return
-        val media = track.media ?: return
         if (loading) return
+        if (listenOptions != null && error != null) {
+            error = null
+            loading = true
+            val retry = Track(track.url)
+            current = retry
+            prepare(retry)
+            return
+        }
+        val media = track.media ?: return
         if (!playing && listenOptions != null) {
+            if (completed) {
+                completed = false
+                listenProgress = 0f
+            }
             start(track)
             return
         }
         try {
             if (playing) media.pause() else media.start()
             playing = !playing
+            if (!playing) refreshListenProgress()
             linkIfReady()
         } catch (_: RuntimeException) {
             handleFailure(track)
@@ -250,6 +318,9 @@ class VersePlayer(
         queued = null
         finished = null
         listenOptions = null
+        keepListenControls = null
+        completed = false
+        listenProgress = 0f
         playing = false
         loading = false
         active = false

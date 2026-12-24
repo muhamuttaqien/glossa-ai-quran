@@ -1,11 +1,15 @@
 package com.muttaqien.quranreader
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 
 private fun Float.rateLabel() = toString().removeSuffix(".0") + "×"
 
@@ -29,7 +34,8 @@ private fun Float.rateLabel() = toString().removeSuffix(".0") + "×"
 internal fun ListenControls(player: VersePlayer, onStop: () -> Unit) {
     val options = player.listenOptions ?: return
     val ui = LocalUi.current
-    val ready = !player.loading
+    val ready = !player.loading && player.error == null
+    // Reserve space for the longest rate so cycling never moves the controls.
     val speedWidth = with(LocalDensity.current) { maxOf(56.dp, 44.sp.toDp() + 6.dp) }
     val transport = @Composable {
         IconButton(onClick = onStop, modifier = Modifier.semantics { contentDescription = ui(R.string.stop) }) {
@@ -37,16 +43,17 @@ internal fun ListenControls(player: VersePlayer, onStop: () -> Unit) {
         }
         SeekButton(false, ready, player::seekListen)
         val label = when {
-            !ready -> R.string.loading
+            player.loading -> R.string.loading
+            player.error != null -> R.string.retry
             player.playing -> R.string.pause
             else -> R.string.play
         }
-        IconButton(onClick = player::toggle, enabled = ready,
+        IconButton(onClick = player::toggle, enabled = !player.loading,
             modifier = Modifier.semantics { contentDescription = ui(label) }) {
             val colors = MaterialTheme.colorScheme
             Box(Modifier.size(40.dp).background(colors.primary, CircleShape), contentAlignment = Alignment.Center) {
                 when {
-                    !ready -> CircularProgressIndicator(Modifier.size(20.dp), colors.onPrimary, 2.dp)
+                    player.loading -> CircularProgressIndicator(Modifier.size(20.dp), colors.onPrimary, 2.dp)
                     player.playing -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         repeat(2) { Box(Modifier.size(4.dp, 16.dp).background(colors.onPrimary)) }
                     }
@@ -56,78 +63,70 @@ internal fun ListenControls(player: VersePlayer, onStop: () -> Unit) {
         }
         SeekButton(true, ready, player::seekListen)
     }
-    val menus = @Composable {
-        ListenMenu(player, ui(R.string.listen_repeat), ListenOptions.counts, options.totalPlays,
-            label = { count ->
-                when (count) {
-                    null -> "∞  " + ui(R.string.until_stopped)
-                    1 -> ui(R.string.play_once)
-                    else -> ui(R.string.play_count, count)
-                }
-            }, select = player::setListenRepeat
+    val settings = @Composable {
+        val repeatLabel = when (val count = options.totalPlays) {
+            null -> ui(R.string.until_stopped)
+            1 -> ui(R.string.play_once)
+            else -> ui(R.string.play_count, count)
+        }
+        IconButton(
+            onClick = player::cycleListenRepeat,
+            modifier = Modifier.width(56.dp).semantics {
+                contentDescription = "${ui(R.string.listen_repeat)}, $repeatLabel"
+            }
         ) {
             RepeatIcon(options.totalPlays)
         }
-        ListenMenu(player, ui(R.string.listen_speed), ListenOptions.speeds, options.speed,
-            label = { it.rateLabel() }, select = player::setListenSpeed, width = speedWidth
+        val rate = options.speed.rateLabel()
+        IconButton(
+            onClick = player::cycleListenSpeed,
+            modifier = Modifier.width(speedWidth).semantics {
+                contentDescription = "${ui(R.string.listen_speed)}, $rate"
+            }
         ) {
-            Text(options.speed.rateLabel(), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(rate, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
+    ListenProgress(player)
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-        val row = Modifier.fillMaxWidth().heightIn(min = 64.dp)
+        // Match the height of the action row, including the extra dp of the progress line.
+        val row = Modifier.fillMaxWidth().heightIn(min = 63.dp)
         if (maxWidth >= 248.dp + speedWidth) {
             Row(row, Arrangement.SpaceEvenly, Alignment.CenterVertically) {
                 transport()
-                menus()
+                settings()
             }
         } else {
             Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) { transport() }
-                Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) { menus() }
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) { settings() }
             }
         }
     }
 }
 
 @Composable
-private fun <T> ListenMenu(
-    player: VersePlayer, title: String, choices: List<T>, selected: T,
-    label: (T) -> String, select: (T) -> Unit, width: Dp = 56.dp, icon: @Composable () -> Unit
-) {
-    var expanded by remember { mutableStateOf(false) }
-    var resume by remember { mutableStateOf(false) }
-    fun dismiss() {
-        expanded = false
-        if (resume && player.listenOptions != null && !player.playing) player.toggle()
-        resume = false
-    }
-    Box {
-        IconButton(
-            onClick = {
-                // Keep short ayahs from finishing while the listener chooses an option.
-                resume = player.playing
-                if (resume) player.toggle()
-                expanded = true
-            },
-            enabled = !player.loading,
-            modifier = Modifier.width(width).semantics {
-                contentDescription = "$title, ${label(selected)}"
-            },
-            content = icon
-        )
-        DropdownMenu(expanded = expanded, onDismissRequest = ::dismiss) {
-            choices.forEach { value ->
-                DropdownMenuItem(
-                    text = { Text(label(value)) },
-                    trailingIcon = { if (value == selected) Icon(Icons.Default.Check, null) },
-                    onClick = {
-                        select(value)
-                        dismiss()
-                    }
-                )
-            }
+private fun ListenProgress(player: VersePlayer) {
+    val playing = player.playing
+    LaunchedEffect(player, playing) {
+        while (player.playing) {
+            player.refreshListenProgress()
+            delay(80)
         }
+    }
+    val progress = player.listenProgress
+    val fill by animateFloatAsState(
+        targetValue = progress,
+        animationSpec = if (playing && progress > 0f) tween(80, easing = LinearEasing) else snap(),
+        label = "Ayah playback"
+    )
+    val ink = MaterialTheme.colorScheme.primary
+    Canvas(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(2.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant)
+            .progressSemantics(progress)
+    ) {
+        drawRect(ink, size = size.copy(width = size.width * fill))
     }
 }
 
@@ -139,17 +138,13 @@ private fun SeekButton(forward: Boolean, enabled: Boolean, seek: (Boolean) -> Un
     IconButton(onClick = { seek(forward) }, enabled = enabled,
         modifier = Modifier.semantics { contentDescription = label }) {
         val ink = LocalContentColor.current
-        Box(contentAlignment = Alignment.Center) {
-            Canvas(Modifier.size(21.dp).scale(if (forward) -1f else 1f, 1f)) {
-                val stroke = 1.8.dp.toPx()
-                drawArc(ink, -90f, 300f, false, style = Stroke(stroke, cap = StrokeCap.Round))
-                val tip = Offset(center.x, 0f)
-                for (dy in listOf(-3f, 3f)) {
-                    drawLine(ink, tip, tip + Offset(3.5.dp.toPx(), dy.dp.toPx()), stroke, StrokeCap.Round)
-                }
-            }
-            Text(seconds.toString(), fontSize = 11.dp.toSpFixed(), lineHeight = 13.dp.toSpFixed(),
-                fontWeight = FontWeight.Bold)
+        Canvas(Modifier.size(19.dp).scale(if (forward) -1f else 1f, 1f)) {
+            val stroke = 1.9.dp.toPx()
+            drawArc(ink, -90f, 300f, false, style = Stroke(stroke, cap = StrokeCap.Round))
+            val tip = Offset(center.x, 0f)
+            val head = 3.5.dp.toPx()
+            drawLine(ink, tip, tip + Offset(head, -head), stroke, StrokeCap.Round)
+            drawLine(ink, tip, tip + Offset(head, head), stroke, StrokeCap.Round)
         }
     }
 }
@@ -174,6 +169,6 @@ private fun RepeatIcon(count: Int?) {
     }
 }
 
-// Numerals inside the fixed-size icons scale with the glyph. Menu text uses normal font scaling.
+// The repeat count scales with its fixed-size icon. Speed text uses normal font scaling.
 @Composable
 private fun Dp.toSpFixed() = with(LocalDensity.current) { toSp() }

@@ -433,7 +433,7 @@ private fun QuranApp(
         catch (_: Exception) { chapterError = UiMessage(R.string.chapter_error) }
     }
     LaunchedEffect(audioError, player.error) {
-        if (selected != null && player.error != null) {
+        if (selected != null && player.error != null && player.listenOptions == null) {
             activeRange = null
             listening = false
             chromeVisible = true
@@ -531,7 +531,7 @@ private fun QuranApp(
         val url = prepareVerse(index) ?: return
         listening = true
         activeRange = null
-        player.play(url, singleAyah = true) { listening = false }
+        player.listen(url, keepControls = { focusedAyah?.number == index + 1 }) { listening = false }
     }
 
     fun playReference(reference: VerseReference, range: PlaybackRange? = null) {
@@ -1044,14 +1044,17 @@ private fun QuranApp(
                         ArabicDisclosure(ayah, night, maxHeight, showArabic) { showArabic = !showArabic }
                     },
                     translationActions = {
-                        HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                        val showControls = isListeningTo(reference)
+                        if (!showControls) {
+                            HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                        }
                         if (player.error != null && currentVerse == ayah.number - 1) {
                             Text(ui(R.string.playback_error), Modifier.padding(horizontal = 20.dp),
                                 color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                         }
                         // Keep Listen within reach of the right thumb in either layout direction.
                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                            if (isListeningTo(reference)) {
+                            if (showControls) {
                                 ListenControls(player) { stopListen(reference) }
                             } else {
                                 AyahActions(
