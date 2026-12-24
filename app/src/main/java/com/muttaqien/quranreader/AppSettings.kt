@@ -19,6 +19,8 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -38,6 +40,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -204,6 +207,8 @@ internal fun AppSettingsPage(
                         }
                         Text("›", color = colors.onSurfaceVariant, fontSize = 24.sp)
                     }
+                    HorizontalDivider(color = colors.outlineVariant)
+                    CostEstimationSetting()
                 }
                 SettingsGroup(ui(R.string.reading)) {
                     DailyTopicSetting(settings)
@@ -248,6 +253,60 @@ internal fun AppSettingsPage(
                 }
             }
         }
+    }
+}
+
+// Illustrative GPT-6 Luna Standard requests. Pricing and JISDOR references are in docs/reader.md.
+internal const val COST_IDR_PER_USD = 18_442
+internal enum class CostExample(@StringRes val label: Int, inputTokens: Int, outputTokens: Int) {
+    Search(R.string.cost_search, 300, 200),
+    Question(R.string.cost_question, 3_000, 400);
+
+    private val usd = (inputTokens * 0.10 + outputTokens * 0.50) / 1_000_000
+
+    fun amounts(language: AppLanguage): String {
+        val locale = if (language == AppLanguage.Indonesian) Locale.forLanguageTag("id-ID") else Locale.US
+        return String.format(locale, "USD\u00a0%.5f  ·  IDR\u00a0%.2f", usd, usd * COST_IDR_PER_USD)
+    }
+}
+
+@Composable
+private fun CostEstimationSetting() {
+    val ui = LocalUi.current
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    var show by rememberSaveable { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().clickable(role = Role.Button) { show = true }.heightIn(min = 52.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Info, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(21.dp))
+        }
+        Text(ui(R.string.cost_info), Modifier.weight(1f).padding(horizontal = 12.dp), style = type.titleSmall)
+        Text(if (ui.language == AppLanguage.Arabic) "‹" else "›", color = colors.onSurfaceVariant, fontSize = 24.sp)
+    }
+    if (show) {
+        AlertDialog(
+            onDismissRequest = { show = false },
+            containerColor = colors.surface, tonalElevation = 0.dp,
+            title = { Text(ui(R.string.cost_info), style = type.titleLarge) },
+            text = {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                    for (example in CostExample.entries) {
+                        Text(ui(example.label), style = type.bodySmall, color = colors.onSurfaceVariant)
+                        Text(example.amounts(ui.language), Modifier.padding(top = 4.dp),
+                            style = type.titleSmall.copy(textDirection = TextDirection.Ltr),
+                            color = colors.onSurface)
+                        HorizontalDivider(Modifier.padding(vertical = 12.dp), color = colors.outlineVariant)
+                    }
+                    Text(ui(R.string.cost_note), style = type.bodySmall, color = colors.onSurfaceVariant)
+                    Text(ui(R.string.cost_rate, COST_IDR_PER_USD), Modifier.padding(top = 6.dp),
+                        style = type.bodySmall, color = colors.onSurfaceVariant)
+                }
+            },
+            confirmButton = { TextButton(onClick = { show = false }) { Text(ui(R.string.daily_close)) } }
+        )
     }
 }
 
