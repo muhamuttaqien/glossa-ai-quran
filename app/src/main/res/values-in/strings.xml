@@ -19,7 +19,7 @@
     <string name="cost_question">Satu pertanyaan tentang ayat</string>
     <string name="cost_note">Pencarian lokal gratis. Biaya aktual bergantung pada panjang teks yang diproses dan dihasilkan.</string>
     <string name="cost_rate">Kurs acuan · USD 1 = IDR %1$,d (23 Des 2026)</string>
-    <string name="assistant">Asisten belajar</string>
+    <string name="assistant">Asisten Cerdas</string>
     <string name="about">Tentang Glossa AI</string>
     <string name="about_body">Baca Mushaf Madinah, dengarkan murotal, dan pelajari setiap ayat melalui terjemahan, catatan tata bahasa, dan Glossa AI.</string>
     <string name="github_unavailable">GitHub tidak dapat dibuka. Pastikan peramban tersedia.</string>

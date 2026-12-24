@@ -19,7 +19,7 @@
     <string name="cost_question">سؤال واحد عن آية</string>
     <string name="cost_note">البحث المحلي مجاني. تختلف التكلفة الفعلية حسب طول النص المُعالَج والإجابة.</string>
     <string name="cost_rate">سعر الصرف المرجعي · دولار واحد = %1$,d روبية إندونيسية (23 ديسمبر 2026)</string>
-    <string name="assistant">مساعد الدراسة</string>
+    <string name="assistant">المساعد الذكي</string>
     <string name="about">حول Glossa AI</string>
     <string name="about_body">اقرأ مصحف المدينة واستمع إلى التلاوات وتدبّر الآيات بمساعدة الترجمات والشروح النحوية وGlossa AI.</string>
     <string name="github_unavailable">تعذّر فتح GitHub. تأكد من توفر متصفح.</string>
