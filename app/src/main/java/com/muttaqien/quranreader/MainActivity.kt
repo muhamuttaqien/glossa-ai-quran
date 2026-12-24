@@ -230,10 +230,7 @@ internal fun readerPalette(theme: ReadingTheme) = when (theme) {
 
 class MainActivity : ComponentActivity() {
     private val downloads by lazy { ViewModelProvider(this)[AudioDownloads::class.java] }
-    private val player = VersePlayer(
-        onUnreadable = { downloads.repair(it, true) },
-        localPath = { downloads.playbackPath(it) }
-    )
+    private val player by lazy { downloads.newPlayer() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -320,7 +317,9 @@ private fun QuranApp(
     }
 
     fun markRead(surah: Int, ayah: Int) {
-        lastRead = VerseReference(surah, ayah)
+        val reference = VerseReference(surah, ayah)
+        if (!reference.canUpdateProgress(selected != null, currentPage, hitMap::pageFor)) return
+        lastRead = reference
         preferences.edit {
             putInt("last_surah", surah)
             putInt("last_ayah", ayah)
@@ -656,7 +655,7 @@ private fun QuranApp(
                 error = listError,
                 retry = { listRetry++ },
                 repository = repository, settings = settings, searchInput = searchInput,
-                dailyBanner = { DailyAyahBanner(repository, settings, surahs, player, reciter, luna) },
+                dailyBanner = { DailyAyahBanner(repository, settings, surahs, downloads, reciter, luna) },
                 changeSearch = { searchInput = it }, closeSearch = ::closeSearch,
                 openVerse = { ref, matchedLanguage ->
                     openBookmarked(surahs[ref.surah - 1], ref.ayah)
