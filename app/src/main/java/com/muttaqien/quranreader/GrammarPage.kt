@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -27,7 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -48,12 +46,10 @@ internal fun GrammarPage(
                 Modifier.fillMaxWidth().padding(start = 4.dp, end = 20.dp, top = 4.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onBack, modifier = Modifier.semantics {
-                    contentDescription = ui(R.string.back_to_morphology)
-                }) { Text("‹", fontSize = 30.sp) }
+                BackButton(ui(R.string.back_to_morphology), onBack)
                 Text(
                     title, Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold
                 )
             }
             LazyColumn(
