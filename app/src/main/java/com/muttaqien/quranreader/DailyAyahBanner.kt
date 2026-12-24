@@ -120,8 +120,9 @@ internal fun DailyAyahBanner(
         val daily = verse
         val ref = daily?.first?.ref
         val surah = ref?.let { surahs[it.surah - 1] }
+        val title = ui(R.string.daily_ayah)
         ReadingBanner(
-            title = ui(R.string.daily_ayah),
+            title = if (daily != null) "$title (${ui(daily.first.topic.label)})" else title,
             subtitle = if (surah != null) ui.verseLabel(surah, ref.ayah)
                 else ui(if (failed) R.string.retry else R.string.loading),
             containerColor = Color.Black, image = remember { topic.background(settings.dailySeed, day) }
