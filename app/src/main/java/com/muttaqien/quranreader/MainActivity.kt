@@ -655,7 +655,7 @@ private fun QuranApp(
                 surahs = surahs, tab = tab, onTab = { tab = it }, bookmarks = bookmarks, lastRead = lastRead,
                 error = listError,
                 retry = { listRetry++ },
-                repository = repository, language = language, searchInput = searchInput,
+                repository = repository, settings = settings, searchInput = searchInput,
                 changeSearch = { searchInput = it }, closeSearch = ::closeSearch,
                 openVerse = { ref, matchedLanguage ->
                     openBookmarked(surahs[ref.surah - 1], ref.ayah)
@@ -1127,7 +1127,7 @@ private fun RangeRepeatSelector(totalPlays: Int?, onSelect: (Int?) -> Unit) {
 
 @Composable
 private fun IndexScreen(
-    repository: QuranRepository, language: TranslationLanguage, searchInput: String?,
+    repository: QuranRepository, settings: AppPreferences, searchInput: String?,
     changeSearch: (String) -> Unit, closeSearch: () -> Unit, openVerse: (VerseReference, TranslationLanguage?) -> Unit,
     surahs: List<Surah>, tab: Int, onTab: (Int) -> Unit,
     bookmarks: Set<String>, lastRead: VerseReference,
@@ -1144,7 +1144,7 @@ private fun IndexScreen(
     Column(modifier.fillMaxSize()) {
         if (searchInput != null && surahs.isNotEmpty()) {
             indexTabState.SaveableStateProvider("search") {
-                SurahSearch(repository, surahs, night, language, searchInput, changeSearch, closeSearch, open, openVerse)
+                SurahSearch(repository, surahs, night, settings.translation, searchInput, changeSearch, closeSearch, open, openVerse)
             }
             return@Column
         }
@@ -1193,36 +1193,40 @@ private fun IndexScreen(
                 }
             }
         }
-        if (lastRead.surah in 1..114 && surahs.isNotEmpty()) {
-            val lastSurah = surahs.firstOrNull { it.number == lastRead.surah }
-            if (lastSurah != null) {
-                Card(
-                    Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp).clickable {
-                        open(lastSurah, lastRead.ayah.coerceIn(1, lastSurah.ayahCount))
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    colors = CardDefaults.cardColors(containerColor = if (night) CardsBlack else MaterialTheme.colorScheme.surface)
-                ) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(ui(R.string.continue_reading), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("${lastSurah.displayName(ui.language)}  •  ${ui(R.string.verse, lastRead.ayah.coerceIn(1, lastSurah.ayahCount))}", fontWeight = FontWeight.SemiBold)
-                        }
-                        Text("›", fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurface)
-                    }
-                }
-            }
-        }
         if (error != null) { Failure(error, retry); return@Column }
         if (surahs.isEmpty()) { Loading(); return@Column }
+        val readingHeader: @Composable () -> Unit = {
+            Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
+                val lastSurah = surahs.getOrNull(lastRead.surah - 1)
+                if (lastSurah != null) {
+                    Card(
+                        Modifier.fillMaxWidth().padding(bottom = 10.dp).clickable {
+                            open(lastSurah, lastRead.ayah.coerceIn(1, lastSurah.ayahCount))
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        colors = CardDefaults.cardColors(containerColor = if (night) CardsBlack else MaterialTheme.colorScheme.surface)
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(ui(R.string.continue_reading), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("${lastSurah.displayName(ui.language)}  •  ${ui(R.string.verse, lastRead.ayah.coerceIn(1, lastSurah.ayahCount))}", fontWeight = FontWeight.SemiBold)
+                            }
+                            Text("›", fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
+                }
+                DailyAyahBanner(repository, settings, surahs, openBookmarked)
+            }
+        }
         indexTabState.SaveableStateProvider(tab) {
             when (tab) {
                 0 -> LazyColumn(Modifier.weight(1f)) {
+                    item("readingHeader") { readingHeader() }
                     items(surahs, key = { it.number }) { surah -> SurahRow(surah, night) { open(surah, 1) } }
                 }
                 1 -> {
-                    JuzList(night, openJuz, openSectionPage, Modifier.weight(1f))
+                    JuzList(night, openJuz, openSectionPage, Modifier.weight(1f), readingHeader)
                 }
                 else -> {
                     val entries = bookmarks.asSequence().mapNotNull { key ->
@@ -1231,8 +1235,9 @@ private fun IndexScreen(
                         val ayah = parts.getOrNull(1)?.toIntOrNull()
                         if (surah != null && ayah != null && ayah in 1..surah.ayahCount) surah to ayah else null
                     }.sortedWith(compareBy({ it.first.number }, { it.second })).toList()
-                    if (entries.isEmpty()) Text(ui(R.string.no_bookmarks), Modifier.padding(24.dp))
                     LazyColumn(Modifier.weight(1f)) {
+                        item("readingHeader") { readingHeader() }
+                        if (entries.isEmpty()) item { Text(ui(R.string.no_bookmarks), Modifier.padding(24.dp)) }
                         items(entries, key = { "${it.first.number}:${it.second}" }) { (surah, ayah) ->
                             Row(
                                 Modifier.fillMaxWidth().clickable { openBookmarked(surah, ayah) }.padding(22.dp),
@@ -1254,13 +1259,14 @@ private fun IndexScreen(
 @Composable
 private fun JuzList(
     night: Boolean, openJuz: (Int) -> Unit, openPage: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier, readingHeader: @Composable () -> Unit
 ) {
     val ui = LocalUi.current
     var expandedJuz by rememberSaveable { mutableIntStateOf(0) }
     val listState = rememberLazyListState()
 
     LazyColumn(modifier, state = listState) {
+        item("readingHeader") { readingHeader() }
         items(juzSections.size, key = { it + 1 }) { index ->
             val number = index + 1
             val parts = juzSections[index]
@@ -1577,7 +1583,7 @@ private fun MushafPage(
 internal fun Surah.displayName(language: AppLanguage) =
     if (language == AppLanguage.Arabic) arabicName else name
 
-private fun translationCredits(chapter: Chapter, language: TranslationLanguage): String = when (language) {
+internal fun translationCredits(chapter: Chapter, language: TranslationLanguage): String = when (language) {
     TranslationLanguage.English -> chapter.translatorEn
     TranslationLanguage.Both -> "${chapter.translatorEn} • ${chapter.translatorId}"
     TranslationLanguage.Indonesian -> chapter.translatorId
@@ -1612,15 +1618,15 @@ private fun ArabicDisclosure(ayah: Ayah, night: Boolean, maxHeight: Dp, expanded
                 val height = (passage.height * progress.value).roundToInt()
                 layout(passage.width, height) { passage.placeRelative(0, 0) }
             }
-        ArabicPassage(ayah, night, reveal.heightIn(max = maxHeight).verticalScroll(rememberScrollState()))
+        ArabicPassage(ayah.arabic, night, reveal.heightIn(max = maxHeight).verticalScroll(rememberScrollState()))
     }
 }
 
 @Composable
-private fun ArabicPassage(ayah: Ayah, night: Boolean, modifier: Modifier = Modifier) {
+internal fun ArabicPassage(arabic: String, night: Boolean, modifier: Modifier = Modifier) {
     Column(modifier) {
         Text(
-            ayah.arabic, Modifier.fillMaxWidth().padding(vertical = 10.dp),
+            arabic, Modifier.fillMaxWidth().padding(vertical = 10.dp),
             color = if (night) TextWhite else ArabicBlack,
             textAlign = TextAlign.Right, fontSize = 29.sp, lineHeight = 53.sp,
             style = TextStyle(textDirection = TextDirection.Rtl, fontFamily = QuranArabicFont)
@@ -1631,7 +1637,7 @@ private fun ArabicPassage(ayah: Ayah, night: Boolean, modifier: Modifier = Modif
 }
 
 @Composable
-private fun TranslationContent(ayah: Ayah, language: TranslationLanguage) {
+internal fun TranslationContent(ayah: Ayah, language: TranslationLanguage) {
     val ui = LocalUi.current
     Column {
         if (language != TranslationLanguage.Indonesian) {
@@ -1712,7 +1718,7 @@ private fun AyahCard(
                 }
             }
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                ArabicPassage(ayah, night)
+                ArabicPassage(ayah.arabic, night)
                 TranslationContent(ayah, language)
                 Text(translationCredits(chapter, language), Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             }

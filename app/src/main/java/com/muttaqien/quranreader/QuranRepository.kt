@@ -194,6 +194,16 @@ class QuranRepository(private val context: Context) {
         return (offset + 1)..(offset + chapters[surah - 1].ayahCount)
     }
 
+    // Resolve the daily verse locally, even when translations have not been cached.
+    internal suspend fun dailyAyah(topic: DailyTopic, seed: Long, day: Long) = withContext(Dispatchers.IO) {
+        val ref = context.assets.open("daily_ayah.csv").bufferedReader().useLines { rows ->
+            pickDailyAyah(rows, topic, seed, day)
+        }
+        val numbers = verseNumbers(ref.surah)
+        require(ref.ayah in 1..numbers.count())
+        ref to qpcHafsVerses[numbers.first + ref.ayah - 2]
+    }
+
     private fun JSONObject.verifiedAyahs(surah: Int, numbers: IntRange): JSONArray {
         require(getInt("number") == surah)
         val rows = getJSONArray("ayahs")
