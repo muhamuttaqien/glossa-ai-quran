@@ -14,7 +14,7 @@
     <string name="ai_on">On</string>
     <string name="ai_off">Off</string>
     <string name="ai_setup">Not configured</string>
-    <string name="cost_info">Info Cost Estimation</string>
+    <string name="cost_info">Cost Estimation</string>
     <string name="cost_search">One AI search</string>
     <string name="cost_question">One ayah question</string>
     <string name="cost_note">Local searches are free. Actual costs vary with the amount of text processed and generated.</string>
