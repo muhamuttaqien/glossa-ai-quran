@@ -186,4 +186,11 @@
     <string name="resume_all">Resume all 114 surahs</string>
     <string name="all_audio_saved">All 114 surahs available offline</string>
     <string name="download_all_hint">Download all 114 surahs by %1$s? Saved ayahs will be skipped. This can use a lot of data and storage. Wi-Fi is recommended.</string>
+    <string name="bookmark_settings">Bookmarks</string>
+    <string name="bookmark_hint">Saved: %1$d. Restoring adds only new bookmarks.</string>
+    <string name="bookmark_backup">Back up bookmarks</string>
+    <string name="bookmark_restore">Restore bookmarks</string>
+    <string name="bookmark_saved">Bookmarks backed up: %1$d</string>
+    <string name="bookmark_added">New bookmarks added: %1$d</string>
+    <string name="bookmark_file_error">Check the Glossa backup file and file access, then try again.</string>
 </resources>

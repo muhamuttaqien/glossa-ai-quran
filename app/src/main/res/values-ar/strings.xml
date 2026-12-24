@@ -186,4 +186,11 @@
     <string name="resume_all">استئناف تنزيل السور الـ١١٤</string>
     <string name="all_audio_saved">جميع السور الـ١١٤ متاحة دون اتصال</string>
     <string name="download_all_hint">هل تريد تنزيل جميع السور بصوت %1$s؟ سيتم تخطي الآيات المحفوظة. قد يستهلك التنزيل قدرًا كبيرًا من البيانات ومساحة التخزين. يُفضّل استخدام الواي فاي.</string>
+    <string name="bookmark_settings">العلامات</string>
+    <string name="bookmark_hint">المحفوظة: %1$d. تُضاف العلامات الجديدة فقط عند الاستعادة.</string>
+    <string name="bookmark_backup">إنشاء نسخة احتياطية للعلامات</string>
+    <string name="bookmark_restore">استعادة العلامات</string>
+    <string name="bookmark_saved">العلامات التي تم نسخها: %1$d</string>
+    <string name="bookmark_added">العلامات الجديدة المضافة: %1$d</string>
+    <string name="bookmark_file_error">تحقق من ملف النسخة الاحتياطية لتطبيق Glossa وإذن الوصول إليه ثم أعد المحاولة.</string>
 </resources>

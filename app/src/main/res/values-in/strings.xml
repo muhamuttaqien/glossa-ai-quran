@@ -186,4 +186,11 @@
     <string name="resume_all">Lanjutkan unduhan 114 surah</string>
     <string name="all_audio_saved">Semua 114 surah tersedia offline</string>
     <string name="download_all_hint">Unduh semua 114 surah dengan bacaan %1$s? Ayat yang sudah tersimpan akan dilewati. Unduhan ini membutuhkan banyak data dan ruang penyimpanan. Sebaiknya gunakan Wi-Fi.</string>
+    <string name="bookmark_settings">Penanda</string>
+    <string name="bookmark_hint">Tersimpan: %1$d. Pemulihan hanya menambahkan penanda baru.</string>
+    <string name="bookmark_backup">Cadangkan penanda</string>
+    <string name="bookmark_restore">Pulihkan penanda</string>
+    <string name="bookmark_saved">Penanda yang dicadangkan: %1$d</string>
+    <string name="bookmark_added">Penanda baru yang ditambahkan: %1$d</string>
+    <string name="bookmark_file_error">Periksa berkas cadangan Glossa dan izin akses berkas, lalu coba lagi.</string>
 </resources>

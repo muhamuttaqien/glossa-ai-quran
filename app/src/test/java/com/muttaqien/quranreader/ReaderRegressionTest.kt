@@ -8,6 +8,26 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ReaderRegressionTest {
+    @Test fun bookmarkBackupsRoundTripAndMergeWithoutDuplicates() {
+        val chapters = listOf(Surah(1, "", "", 7, ""), Surah(2, "", "", 286, ""))
+        val original = setOf("2:255", "1:1", "1:7")
+        val data = BookmarkBackup.encode(original)
+        val restored = BookmarkBackup.read(data.inputStream(), chapters)
+        assertEquals(listOf("1:1", "1:7", "2:255"), restored.toList())
+        assertEquals(original + "2:1", setOf("1:1", "2:1") + restored)
+        assertEquals(restored, BookmarkBackup.read(data.decodeToString().replace("\n", "\r\n").byteInputStream(), chapters))
+    }
+
+    @Test fun invalidBookmarkFilesAreRejectedBeforeMerge() {
+        val chapters = listOf(Surah(1, "", "", 7, ""))
+        val file = BookmarkBackup.encode(setOf("1:1", "1:7")).decodeToString()
+        for (bad in listOf("", "1:2", file.replace("v1", "v2"), file.substringBefore("End"),
+            file.replace("1:7", "1:8"), file.replace("1:1", "0:1"), file.replace("1:7", "2:1"),
+            file.replace("1:7", "1:0"), file.replace("End 2", "End 1"), "x".repeat(65537))) {
+            assertThrows(IllegalArgumentException::class.java) { BookmarkBackup.read(bad.byteInputStream(), chapters) }
+        }
+    }
+
     @Test fun listenControlsCycleWithoutChangingTheOtherSetting() {
         var options = ListenOptions(totalPlays = 3, pass = 2)
         for (speed in listOf(1.25f, 1.5f, 0.5f, 0.75f, 1f, 1.25f)) {

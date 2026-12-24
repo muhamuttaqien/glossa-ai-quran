@@ -926,7 +926,19 @@ private fun QuranApp(
     }
 
     // Keep the underlying list composed so Back restores the exact reading position.
-    if (showSettings) AppSettingsPage(settings, luna, back = { showSettings = false }) { close ->
+    if (showSettings) AppSettingsPage(settings, luna, back = { showSettings = false },
+        bookmarkActions = {
+            BookmarkActions(repository, bookmarks) { imported ->
+                val merged = bookmarks + imported
+                val added = merged.size - bookmarks.size
+                if (added > 0) {
+                    preferences.edit { putStringSet("bookmarks", merged) }
+                    bookmarks = merged
+                }
+                added
+            }
+        }
+    ) { close ->
         AudioDownloadsPage(
             downloads, repository, surahs, reciter, ::chooseReciter, close,
             listError, retry = { listRetry++ }
