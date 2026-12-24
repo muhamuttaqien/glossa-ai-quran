@@ -37,10 +37,25 @@ internal fun ListenControls(player: VersePlayer, onStop: () -> Unit) {
     val ready = !player.loading && player.error == null
     // Reserve space for the longest rate so cycling never moves the controls.
     val speedWidth = with(LocalDensity.current) { maxOf(56.dp, 44.sp.toDp() + 6.dp) }
-    val transport = @Composable {
+    val stopAndRepeat = @Composable {
         IconButton(onClick = onStop, modifier = Modifier.semantics { contentDescription = ui(R.string.stop) }) {
             Box(Modifier.size(16.dp).background(LocalContentColor.current, MaterialTheme.shapes.extraSmall))
         }
+        val repeatLabel = when (val count = options.totalPlays) {
+            null -> ui(R.string.until_stopped)
+            1 -> ui(R.string.play_once)
+            else -> ui(R.string.play_count, count)
+        }
+        IconButton(
+            onClick = player::cycleListenRepeat,
+            modifier = Modifier.width(56.dp).semantics {
+                contentDescription = "${ui(R.string.listen_repeat)}, $repeatLabel"
+            }
+        ) {
+            RepeatIcon(options.totalPlays)
+        }
+    }
+    val transport = @Composable {
         SeekButton(false, ready, player::seekListen)
         val label = when {
             player.loading -> R.string.loading
@@ -63,20 +78,7 @@ internal fun ListenControls(player: VersePlayer, onStop: () -> Unit) {
         }
         SeekButton(true, ready, player::seekListen)
     }
-    val settings = @Composable {
-        val repeatLabel = when (val count = options.totalPlays) {
-            null -> ui(R.string.until_stopped)
-            1 -> ui(R.string.play_once)
-            else -> ui(R.string.play_count, count)
-        }
-        IconButton(
-            onClick = player::cycleListenRepeat,
-            modifier = Modifier.width(56.dp).semantics {
-                contentDescription = "${ui(R.string.listen_repeat)}, $repeatLabel"
-            }
-        ) {
-            RepeatIcon(options.totalPlays)
-        }
+    val speed = @Composable {
         val rate = options.speed.rateLabel()
         IconButton(
             onClick = player::cycleListenSpeed,
@@ -93,13 +95,18 @@ internal fun ListenControls(player: VersePlayer, onStop: () -> Unit) {
         val row = Modifier.fillMaxWidth().heightIn(min = 63.dp)
         if (maxWidth >= 248.dp + speedWidth) {
             Row(row, Arrangement.SpaceEvenly, Alignment.CenterVertically) {
+                stopAndRepeat()
                 transport()
-                settings()
+                speed()
             }
         } else {
             Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                // Keep both seek buttons next to Play and put the trio within thumb reach.
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
+                    stopAndRepeat()
+                    speed()
+                }
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) { transport() }
-                Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) { settings() }
             }
         }
     }
@@ -151,7 +158,7 @@ private fun SeekButton(forward: Boolean, enabled: Boolean, seek: (Boolean) -> Un
 
 @Composable
 private fun RepeatIcon(count: Int?) {
-    val ink = if (count == 1) LocalContentColor.current else MaterialTheme.colorScheme.primary
+    val ink = LocalContentColor.current
     Box(contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(22.dp, 18.dp)) {
             val stroke = 1.8.dp.toPx()
