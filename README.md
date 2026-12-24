@@ -30,7 +30,7 @@ Browse by surah or juz, or search for `2:255`. Long-press an ayah to open three 
 
 The Mushaf, Arabic text, morphology notes and concept search work offline from the first launch.
 
-- **Concepts** links English and Indonesian terms to Arabic words. For example, `human` and `manusia` return the same verses. Coverage depends on the word glosses and curated synonyms.
+- **Arabic** highlights the Arabic words that match an English or Indonesian search term. For example, `human` and `manusia` return the same verses. Coverage depends on the word glosses and curated synonyms.
 - **Translation** finds phrases in the translated text. The first full search downloads and caches both editions.
 - **Audio downloads** lets you save individual surahs or all 114 for a chosen reciter.
 

@@ -116,7 +116,7 @@ internal fun ColumnScope.SurahSearch(
         )
     }
     if (query.kind == SearchKind.Translation) {
-        ReaderTabs(listOf(R.string.search_concepts, R.string.translation), if (literal) 1 else 0) { tab ->
+        ReaderTabs(listOf(R.string.arabic, R.string.translation), if (literal) 1 else 0) { tab ->
             if (literal != (tab == 1)) {
                 restore = null
                 list.requestScrollToItem(0)
@@ -143,7 +143,7 @@ internal fun ColumnScope.SurahSearch(
         if (partial) item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(ui(when {
-                    kind == SearchKind.Concept -> R.string.concept_error
+                    kind == SearchKind.Concept || kind == SearchKind.Arabic -> R.string.arabic_search_error
                     failed -> R.string.translation_error
                     else -> R.string.search_incomplete
                 }), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
@@ -167,7 +167,7 @@ internal fun ColumnScope.SurahSearch(
             }
         } else if (!loading && !partial && names.isEmpty() && direct == null) {
             item {
-                val message = if (kind == SearchKind.Concept) R.string.no_concept else R.string.no_search_results
+                val message = if (kind == SearchKind.Concept) R.string.no_arabic_match else R.string.no_search_results
                 Text(ui(message), Modifier.padding(22.dp))
             }
         }
