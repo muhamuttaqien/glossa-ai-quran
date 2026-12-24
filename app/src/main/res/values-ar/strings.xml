@@ -50,6 +50,11 @@
     <string name="ai_search_example">الصبر عند الشدائد</string>
     <string name="ai_search_off">البحث المحلي متاح. فعّل Glossa AI في الإعدادات للبحث بالمعنى.</string>
     <string name="ayah_query_limit">اكتب عبارة بحث لا تتجاوز %1$d حرفًا.</string>
+    <string name="ai_search_limit">تجاوزت نتائج البحث الحد المسموح به للرد. جرّب عبارة أكثر تحديدًا.</string>
+    <string name="ai_search_incomplete">لم يكتمل البحث. حاول مرة أخرى.</string>
+    <string name="ai_search_failed">تعذّر تحميل نتائج البحث. حاول مرة أخرى.</string>
+    <string name="ai_search_offline">أنت غير متصل بالإنترنت. اتصل بالإنترنت للبحث باستخدام Glossa AI.</string>
+    <string name="local_verse_matches">النتائج المحلية · %1$d</string>
     <string name="unverified_ayah">تعذّر التحقق من الآيات المقترحة. جرّب صياغة أخرى.</string>
     <string name="search_quran">البحث في القرآن</string>
     <string name="clear_search">مسح البحث</string>

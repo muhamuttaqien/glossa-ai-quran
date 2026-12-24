@@ -27,6 +27,9 @@ internal fun lunaNotice(error: Exception): UiMessage = when (error) {
     else -> UiMessage(R.string.api_reply_failure)
 }
 
+internal fun ayahSearchNotice(error: Exception): UiMessage =
+    if (error is IOException) lunaNotice(error) else UiMessage(R.string.ai_search_failed)
+
 internal fun questionInstructions(suggest: Boolean): String =
     if (!suggest) "Do not suggest any further questions."
     else """
@@ -192,7 +195,7 @@ internal class LunaClient(private val readKey: () -> String, glossary: () -> Str
                 For each give ref as surah:ayah in digits and cue as 3–5 consecutive relevant Arabic words
                 in Uthmani spelling without vowels (entire ayah if shorter). Return no matches if unsure.
             """.trimIndent())
-            .put("reasoning", JSONObject().put("effort", "low"))
+            .put("reasoning", JSONObject().put("effort", "none"))
             .put("max_output_tokens", 384)
             .put("text", JSONObject().put("format", JSONObject(AYAH_SEARCH_FORMAT)))
             .toString().toByteArray()
@@ -245,8 +248,18 @@ private const val AYAH_SEARCH_FORMAT = """
 }
 """
 
+internal fun checkAyahSearchStatus(status: String, reason: String?) {
+    val message = when {
+        status == "completed" -> return
+        status != "incomplete" -> R.string.ai_search_failed
+        reason == "max_output_tokens" -> R.string.ai_search_limit
+        else -> R.string.ai_search_incomplete
+    }
+    throw LunaFailure(UiMessage(message))
+}
+
 internal fun parseAyahCandidates(result: JSONObject): List<AyahCandidate> {
-    if (result.optString("status") != "completed") throw LunaFailure(UiMessage(R.string.api_incomplete))
+    checkAyahSearchStatus(result.optString("status"), result.optJSONObject("incomplete_details")?.optString("reason"))
     val output = result.getJSONArray("output")
     for (i in 0 until output.length()) {
         val item = output.getJSONObject(i)
@@ -256,12 +269,12 @@ internal fun parseAyahCandidates(result: JSONObject): List<AyahCandidate> {
             val part = parts.getJSONObject(j)
             if (part.optString("type") != "output_text") continue
             val rows = JSONObject(part.getString("text")).getJSONArray("matches")
-            if (rows.length() > 5) throw LunaFailure(UiMessage(R.string.api_unexpected))
+            if (rows.length() > 5) throw LunaFailure(UiMessage(R.string.ai_search_failed))
             return List(rows.length()) { row ->
                 val match = rows.getJSONObject(row)
                 AyahCandidate(match.getString("ref"), match.getString("cue"))
             }
         }
     }
-    throw LunaFailure(UiMessage(R.string.api_unexpected))
+    throw LunaFailure(UiMessage(R.string.ai_search_failed))
 }
