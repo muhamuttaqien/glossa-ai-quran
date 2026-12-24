@@ -17,6 +17,7 @@
     <string name="assistant">مساعد الدراسة</string>
     <string name="about">حول Glossa AI</string>
     <string name="about_body">اقرأ مصحف المدينة واستمع إلى التلاوات وتدبّر الآيات بمساعدة الترجمات والشروح النحوية وGlossa AI.</string>
+    <string name="github_unavailable">تعذّر فتح GitHub. تأكد من توفر متصفح.</string>
     <string name="version">الإصدار %1$s</string>
     <string name="index_caption">إصدار القرآن الكريم</string>
     <string name="surah_tab">السور</string>
