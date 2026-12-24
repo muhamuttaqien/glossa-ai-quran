@@ -32,6 +32,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -41,13 +42,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -60,7 +58,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -72,14 +71,13 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
-import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
@@ -92,8 +90,8 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -156,7 +154,6 @@ private val DarkLine = Color(0xFF303030)
 private val TextWhite = Color(0xFFF8F8F8)
 private val Paper = Color(0xFFFFFEFA)
 private val Ink = Color(0xFF222423)
-private val Gold = Color(0xFFB89A65)
 private val ArabicBlack = Color(0xFF080808)
 internal val QuranArabicFont = FontFamily(Font(R.font.qpc_hafs_v22))
 private val LightLine = Color(0xFFE6E4DC)
@@ -201,9 +198,16 @@ private fun ReaderChrome(content: @Composable () -> Unit) {
 
 private val LightScheme = lightColorScheme(
     primary = Color(0xFFB32632), onPrimary = Color.White,
-    background = Color(0xFFF7F6F2), surface = Paper,
-    onSurface = Ink, secondary = Gold, outlineVariant = LightLine,
-    surfaceContainerLow = Color(0xFFFCFCFB), onSurfaceVariant = Color(0xFF555552),
+    primaryContainer = Color(0xFFFCE4E5), onPrimaryContainer = Ink,
+    secondary = Color(0xFF705229), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFEEEAE1), onSecondaryContainer = Ink,
+    background = Color(0xFFF7F6F2), onBackground = Ink,
+    surface = Paper, onSurface = Ink, surfaceTint = Color.Transparent,
+    surfaceVariant = Color(0xFFEEEDE9), onSurfaceVariant = Color(0xFF555552),
+    outline = Color(0xFF787773), outlineVariant = LightLine,
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFFCFCFB),
+    surfaceContainer = Paper, surfaceContainerHigh = Color(0xFFFAF9F6),
+    surfaceContainerHighest = Color(0xFFEDECE8),
 )
 
 private val SepiaPaper = Color(0xFFF6ECD5)
@@ -763,7 +767,7 @@ private fun QuranApp(
                                     ) {
                                         Text(
                                             ui(label), style = MaterialTheme.typography.labelLarge,
-                                            color = if (active) MaterialTheme.colorScheme.onSurface else Color.Gray,
+                                            color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                                             textAlign = TextAlign.Center
                                         )
                                     }
@@ -1045,7 +1049,8 @@ private fun QuranApp(
         }) {
             key(surah.number, ayah.number) {
                 var showArabic by remember { mutableStateOf(false) }
-                val label = "${surah.displayName(ui.language)} • ${surah.number}:${ayah.number}"
+                val referenceLabel = "\u2066${surah.number}:${ayah.number}\u2069"
+                val label = "${surah.displayName(ui.language)} • $referenceLabel"
                 Text(
                     label,
                     Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
@@ -1055,7 +1060,7 @@ private fun QuranApp(
                     ayah.morphology,
                     Modifier.weight(1f, fill = false),
                     onOpenWord = { index ->
-                        val title = "${if (ui.language == AppLanguage.Arabic) surah.arabicName else surah.name} · ${surah.number}:${ayah.number} · ${ui(R.string.word, index + 1)}"
+                        val title = "${surah.displayName(ui.language)} · $referenceLabel · ${ui(R.string.word, index + 1)}"
                         context.startActivity(GrammarActivity.intent(context, title, ayah.morphology[index]))
                     },
                     lunaPage = { active, viewport ->
@@ -1169,12 +1174,12 @@ private fun RangeRepeatSelector(totalPlays: Int?, onSelect: (Int?) -> Unit) {
         1 -> ui(R.string.play_once)
         else -> ui(R.string.play_count, count)
     }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(ui(R.string.repeat_range), Modifier.weight(1f), fontWeight = FontWeight.Medium)
+    val options = listOf(1, 2, 3, 5, 10, null)
+    val selector: @Composable () -> Unit = {
         Box {
             TextButton(onClick = { expanded = true }) { Text("${label(totalPlays)}  ▾") }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                listOf(1, 2, 3, 5, 10, null).forEach { count ->
+                options.forEach { count ->
                     DropdownMenuItem(
                         text = { Text(if (count == totalPlays) "✓  ${label(count)}" else label(count)) },
                         onClick = {
@@ -1183,6 +1188,23 @@ private fun RangeRepeatSelector(totalPlays: Int?, onSelect: (Int?) -> Unit) {
                         }
                     )
                 }
+            }
+        }
+    }
+    val title = ui(R.string.repeat_range)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Reserve the longest count so choosing another repeat keeps Play in place.
+        val fits = labelsFit(listOf(title) + options.map { "${label(it)}  ▾" },
+            MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), maxWidth / 2 - 8.dp)
+        if (fits) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                selector()
+            }
+        } else {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+                Text(title, Modifier.fillMaxWidth(), fontWeight = FontWeight.Medium)
+                selector()
             }
         }
     }
@@ -1212,8 +1234,8 @@ private fun IndexScreen(
             }
             return@Column
         }
-        Surface(color = SurfaceBlack) {
-            Column {
+        ReaderChrome {
+            Column(Modifier.background(SurfaceBlack)) {
                 Row(Modifier.fillMaxWidth().padding(start = 22.dp, top = 19.dp, end = 4.dp, bottom = 10.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -1223,36 +1245,12 @@ private fun IndexScreen(
                     IconButton(onClick = { changeSearch("") }, enabled = surahs.isNotEmpty()) {
                         Icon(Icons.Filled.Search, ui(R.string.search_quran), tint = TextWhite, modifier = Modifier.size(23.dp))
                     }
-                    IconButton(onClick = openSettings) {
-                        Icon(Icons.Filled.MoreVert, ui(R.string.settings), tint = TextWhite, modifier = Modifier.size(23.dp))
-                    }
+                    MenuButton(ui(R.string.settings), openSettings)
                 }
-                TabRow(
-                    selectedTabIndex = tab,
-                    containerColor = SurfaceBlack,
-                    contentColor = Brand,
-                    indicator = { positions ->
-                        val active = positions[tab]
-                        TabRowDefaults.SecondaryIndicator(
-                            Modifier.wrapContentSize(Alignment.BottomStart)
-                                .offset(x = active.left).width(active.width)
-                        )
-                    }
-                ) {
-                    tabs.forEachIndexed { index, label ->
-                        Tab(
-                            selected = tab == index,
-                            onClick = {
-                                if (index != tab) {
-                                    focus.clearFocus()
-                                    onTab(index)
-                                }
-                            },
-                            selectedContentColor = TextWhite,
-                            text = {
-                                Text(ui(label), fontSize = 12.sp, color = if (tab == index) TextWhite else TextWhite.copy(alpha = 0.6f))
-                            }
-                        )
+                ReaderTabs(tabs, tab, home = true) { index ->
+                    if (index != tab) {
+                        focus.clearFocus()
+                        onTab(index)
                     }
                 }
             }
@@ -1360,7 +1358,7 @@ private fun JuzList(
                                     fontSize = 13.sp,
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
                                 )
-                                Text("›", fontSize = 18.sp)
+                                NextChevron()
                             }
                         }
                     }
@@ -1378,12 +1376,45 @@ internal fun SurahRow(surah: Surah, night: Boolean, open: () -> Unit) {
         Modifier.fillMaxWidth().clickable(onClick = open).padding(horizontal = 22.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(surah.number.toString(), Modifier.padding(end = 22.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
-        Column(Modifier.weight(1f)) {
-            Text(surah.name, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(ui(R.string.verse_count, surah.ayahCount, ui(if (surah.revelationType == "Meccan") R.string.meccan else R.string.medinan)), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // Reserve three digits so names line up across 9/10 and 99/100.
+        val numberWidth = with(LocalDensity.current) { 15.sp.toDp() * 1.9f }
+        Text(surah.number.toString(), Modifier.padding(end = 12.dp).widthIn(min = numberWidth),
+            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
+        BoxWithConstraints(Modifier.weight(1f)) {
+            // Keep every row in the same arrangement, even for the longest surah.
+            val inline = maxWidth >= with(LocalDensity.current) {
+                // Scale each script at its displayed size for Android's nonlinear font scaling.
+                20.sp.toDp() * 5 + 16.sp.toDp() * 8 + 8.dp
+            }
+            val details: @Composable (Modifier) -> Unit = { modifier ->
+                Column(modifier) {
+                    Text(surah.name, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                    Text(
+                        ui(R.string.verse_count, surah.ayahCount,
+                            ui(if (surah.revelationType == "Meccan") R.string.meccan else R.string.medinan)),
+                        fontSize = 12.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            val arabic: @Composable () -> Unit = {
+                Text(
+                    surah.arabicName, color = if (night) TextWhite else ArabicBlack,
+                    style = TextStyle(fontFamily = QuranArabicFont, textDirection = TextDirection.Rtl),
+                    fontSize = 20.sp, lineHeight = 32.sp, textAlign = TextAlign.Right
+                )
+            }
+            if (inline) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    details(Modifier.weight(1f).padding(end = 8.dp))
+                    arabic()
+                }
+            } else {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+                    details(Modifier.fillMaxWidth())
+                    arabic()
+                }
+            }
         }
-        Text(surah.arabicName, Modifier.widthIn(max = 110.dp), color = if (night) TextWhite else ArabicBlack, fontSize = 20.sp, textAlign = TextAlign.Right, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     HorizontalDivider(Modifier.padding(horizontal = 22.dp), color = MaterialTheme.colorScheme.outlineVariant)
 }
@@ -1403,9 +1434,7 @@ private fun ReaderHeader(
     fun closeMenu() { expanded = false; menuPage = 0 }
     Surface(color = SurfaceBlack) {
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = back, modifier = Modifier.semantics { contentDescription = ui(R.string.back_to_index) }) {
-                Text("‹", color = TextWhite, fontSize = 26.sp)
-            }
+            BackButton(ui(R.string.back_to_index), back)
             FlowRow(
                 modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {},
                 horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
@@ -1428,10 +1457,7 @@ private fun ReaderHeader(
                 )
             }
             Box {
-                IconButton(onClick = { menuPage = 0; expanded = true },
-                    modifier = Modifier.semantics { contentDescription = ui(R.string.reader_menu) }) {
-                    Text("⋮", color = TextWhite, fontSize = 26.sp)
-                }
+                MenuButton(ui(R.string.reader_menu)) { menuPage = 0; expanded = true }
                 DropdownMenu(expanded = expanded, onDismissRequest = { closeMenu() }) {
                     when (menuPage) {
                         1 -> {
@@ -1461,14 +1487,14 @@ private fun ReaderHeader(
                             DropdownMenuItem(text = {
                                 Column {
                                     Text(ui(R.string.reciter))
-                                    Text(reciter.label, color = Color.Gray, fontSize = 12.sp)
+                                    Text(reciter.label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                                 }
                             }, onClick = { menuPage = 1 })
                             val languageName = ui(language.label)
                             DropdownMenuItem(text = {
                                 Column {
                                     Text(ui(R.string.translation_language))
-                                    Text(languageName, color = Color.Gray, fontSize = 12.sp)
+                                    Text(languageName, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                                 }
                             }, onClick = { menuPage = 2 })
                             HorizontalDivider()
@@ -1699,15 +1725,19 @@ internal fun ArabicPassage(arabic: String, night: Boolean, modifier: Modifier = 
 @Composable
 internal fun TranslationContent(ayah: Ayah, language: TranslationLanguage) {
     val ui = LocalUi.current
-    Column {
+    // The translation editions are Latin-script even when the interface is Arabic.
+    Column(Modifier.fillMaxWidth()) {
+        val body = LocalTextStyle.current.copy(
+            textDirection = TextDirection.Ltr, textAlign = TextAlign.Left, lineHeight = 25.sp
+        )
         if (language != TranslationLanguage.Indonesian) {
             if (language == TranslationLanguage.Both) Text(ui(R.string.english_heading), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Text(ayah.translationEn, lineHeight = 25.sp)
+            Text(ayah.translationEn, Modifier.fillMaxWidth(), style = body)
         }
         if (language == TranslationLanguage.Both) Spacer(Modifier.height(14.dp))
         if (language != TranslationLanguage.English) {
             if (language == TranslationLanguage.Both) Text(ui(R.string.indonesian_heading), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Text(ayah.translationId, lineHeight = 25.sp)
+            Text(ayah.translationId, Modifier.fillMaxWidth(), style = body)
         }
     }
 }
@@ -1743,9 +1773,7 @@ private fun AyahCard(
             Row(Modifier.fillMaxWidth().padding(start = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
                 Box {
-                    IconButton(onClick = { actionsExpanded = true }, modifier = Modifier.semantics { contentDescription = ui(R.string.ayah_actions) }) {
-                        Text("⋮", color = MaterialTheme.colorScheme.onSurface, fontSize = 24.sp)
-                    }
+                    MenuButton(ui(R.string.ayah_actions)) { actionsExpanded = true }
                     DropdownMenu(expanded = actionsExpanded, onDismissRequest = { actionsExpanded = false }) {
                         DropdownMenuItem(
                             text = { Text(ui(if (isBookmarked) R.string.bookmarked else R.string.bookmark)) },
@@ -1780,7 +1808,7 @@ private fun AyahCard(
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                 ArabicPassage(ayah.arabic, night)
                 TranslationContent(ayah, language)
-                Text(translationCredits(chapter, language), Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                Text(translationCredits(chapter, language), Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             }
         }
     }
@@ -1804,7 +1832,7 @@ private fun PlayerBar(
                         }
                         if (player.loading) append(" • ").append(ui(R.string.loading))
                     },
-                    Modifier.fillMaxWidth(), color = Color.Gray, fontSize = 12.sp, textAlign = TextAlign.Center,
+                    Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, textAlign = TextAlign.Center,
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
             }
@@ -1817,14 +1845,14 @@ private fun PlayerBar(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 val canGoPrevious = verse > (range?.first ?: 0) && !audioLoading
                 val canGoNext = verse in 0 until (range?.last ?: count - 1) && !audioLoading
-                TextButton(onClick = onPrevious, modifier = Modifier.semantics { contentDescription = ui(R.string.previous_verse) }, enabled = canGoPrevious) {
-                    Text("‹", color = if (canGoPrevious) TextWhite else Color.Gray, fontSize = 26.sp)
+                IconButton(onClick = onPrevious, enabled = canGoPrevious) {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, ui(R.string.previous_verse))
                 }
                 Button(onClick = onToggle, enabled = !audioLoading && (!player.loading || listening)) {
                     Text(if (player.playing && !listening) ui(R.string.pause) else ui(R.string.play))
                 }
-                TextButton(onClick = onNext, modifier = Modifier.semantics { contentDescription = ui(R.string.next_verse) }, enabled = canGoNext) {
-                    Text("›", color = if (canGoNext) TextWhite else Color.Gray, fontSize = 26.sp)
+                IconButton(onClick = onNext, enabled = canGoNext) {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, ui(R.string.next_verse))
                 }
             }
         }

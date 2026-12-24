@@ -19,8 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,7 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
@@ -61,30 +58,6 @@ internal enum class StudyTab(val label: Int) {
 }
 
 @Composable
-internal fun ReaderTabs(labels: List<Int>, selected: Int, onSelect: (Int) -> Unit) {
-    val ui = LocalUi.current
-    val colors = MaterialTheme.colorScheme
-    TabRow(
-        selectedTabIndex = selected,
-        containerColor = Color.Transparent,
-        contentColor = colors.primary,
-        modifier = Modifier.padding(horizontal = 12.dp)
-    ) {
-        labels.forEachIndexed { index, label ->
-            Tab(
-                selected = selected == index,
-                onClick = { onSelect(index) },
-                selectedContentColor = colors.onSurface,
-                unselectedContentColor = colors.onSurfaceVariant,
-                modifier = Modifier.heightIn(min = 48.dp)
-            ) {
-                Text(ui(label), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
-            }
-        }
-    }
-}
-
-@Composable
 internal fun AyahStudyPanel(
     words: List<MorphologyWord>,
     modifier: Modifier,
@@ -105,8 +78,11 @@ internal fun AyahStudyPanel(
                 val translationLimit = minOf(readingLimit, available * 0.6f)
                 Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
                     arabic(available - translationLimit)
+                    // Even a one-line translation needs enough shared height for the
+                    // chat toolbar, composer and a readable portion of the answer.
+                    val minimum = minOf(translationLimit, 104.dp)
                     Column(
-                        Modifier.fillMaxWidth().heightIn(max = translationLimit)
+                        Modifier.fillMaxWidth().heightIn(min = minimum, max = translationLimit)
                             .verticalScroll(rememberScrollState()).padding(vertical = 12.dp)
                     ) { translation() }
                 }
@@ -172,7 +148,7 @@ private fun MorphologyList(words: List<MorphologyWord>, modifier: Modifier, onOp
                             textAlign = TextAlign.Right, fontSize = 26.sp, lineHeight = 42.sp
                         )
                     )
-                    Text("›", color = colors.onSurfaceVariant, fontSize = 22.sp)
+                    NextChevron()
                 }
                 word.labels(ui.language)?.let {
                     Text(it, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium,
