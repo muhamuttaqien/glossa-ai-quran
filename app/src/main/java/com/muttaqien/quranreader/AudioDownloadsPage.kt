@@ -29,8 +29,13 @@ internal fun AudioDownloadsPage(
     val type = MaterialTheme.typography
     val focus = LocalFocusManager.current
     val task = downloads.task
+    val names = remember(surahs) { surahs.map(::SurahSearchName) }
     var menu by remember { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
+    val matches = remember(query, names) {
+        val search = SearchQuery(query)
+        names.filter(search::matches).map { it.surah }
+    }
     var confirmAll by remember(reciter) { mutableStateOf(false) }
     var removing by remember(reciter) { mutableStateOf<Surah?>(null) }
     val counts by key(reciter, surahs) {
@@ -140,8 +145,6 @@ internal fun AudioDownloadsPage(
                         shape = MaterialTheme.shapes.medium, placeholder = { Text(ui(R.string.search_surahs)) })
                 }
                 val saved = counts
-                val filter = query.searchKey()
-                val matches = surahs.filter { it.matchesSearch(filter) }
                 when {
                     listError != null -> item {
                         Text(ui(listError), inset, color = colors.error)

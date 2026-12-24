@@ -1,5 +1,9 @@
 package com.muttaqien.quranreader
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+
 internal fun String.searchKey(): String = buildString {
     for (c in this@searchKey.trim()) when {
         c.isDigit() -> append(c.digitToInt())
@@ -8,9 +12,6 @@ internal fun String.searchKey(): String = buildString {
         else -> append(c.lowercaseChar())
     }
 }
-
-internal fun Surah.matchesSearch(key: String) =
-    number.toString() == key || name.searchKey().contains(key) || arabicName.searchKey().contains(key)
 
 // Preserve printed order, but prefer a surah explicitly opened from the index or a bookmark.
 internal fun List<VerseReference>.rangeOptions(selected: Int): List<VerseReference> =
@@ -21,3 +22,23 @@ internal fun List<VerseReference>.rangeOptions(selected: Int): List<VerseReferen
 internal inline fun VerseReference.canUpdateProgress(
     readerOpen: Boolean, currentPage: Int, pageFor: (VerseReference) -> Int?
 ): Boolean = readerOpen && pageFor(this) == currentPage
+
+// A missing translation must not hide the other surahs on the same printed page.
+internal suspend fun availablePageChapters(
+    references: List<VerseReference>, load: suspend (Int) -> Chapter?
+): Map<Int, Chapter> = coroutineScope {
+    val requests = references.map { it.surah }.distinct().associateWith { number ->
+        async {
+            try {
+                load(number)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+    buildMap {
+        for ((number, request) in requests) request.await()?.let { put(number, it) }
+    }
+}

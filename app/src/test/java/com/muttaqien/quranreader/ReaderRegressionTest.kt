@@ -1,6 +1,9 @@
 package com.muttaqien.quranreader
 
+import java.io.IOException
 import java.nio.file.Files
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -10,6 +13,48 @@ class ReaderRegressionTest {
         assertEquals(listOf(114, 112, 113), verses.rangeOptions(114).map { it.surah })
         assertEquals(VerseReference(113, 1), verses.rangeOptions(113).first())
         assertEquals(verses.first(), verses.rangeOptions(111).first())
+    }
+
+    @Test fun sharedPageKeepsAvailableChaptersAndRetriesOnlyOnRequest() = runBlocking {
+        val refs = listOf(112, 113, 114).flatMap { s -> (1..3).map { VerseReference(s, it) } }
+        val calls = mutableListOf<Int>()
+        val saved = Chapter(emptyList(), "id", "en")
+        val result = availablePageChapters(refs) { n ->
+            calls += n
+            if (n == 113) throw IOException("Offline")
+            saved
+        }
+        assertEquals(listOf(112, 113, 114), calls.sorted())
+        assertEquals(listOf(112, 114), result.keys.toList())
+        assertEquals(3, availablePageChapters(refs) { saved }.size)
+        assertTrue(availablePageChapters(refs) { null }.isEmpty())
+    }
+
+    @Test(expected = CancellationException::class)
+    fun sharedPagePropagatesCancellation() {
+        runBlocking {
+            availablePageChapters(listOf(VerseReference(1, 1))) { throw CancellationException() }
+        }
+    }
+
+    @Test fun playbackRespectsSurahEndAndRangePasses() {
+        fun steps(start: PlaybackStep, last: Int, limit: Int) =
+            generateSequence(start) { it.next(last) }.take(limit).map { it.index }.toList()
+        assertEquals(listOf(4, 5, 6), steps(PlaybackStep(4, null), 6, 10))
+        assertEquals(listOf(1, 2, 1, 2, 1, 2), steps(PlaybackStep(1, PlaybackRange(1, 2, 3)), 6, 10))
+        assertEquals(listOf(5, 5), steps(PlaybackStep(5, PlaybackRange(5, 5, 2)), 6, 10))
+        assertEquals(List(10) { 6 }, steps(PlaybackStep(6, PlaybackRange(6, 6, null)), 6, 10))
+    }
+
+    @Test fun everyReciterUsesLocalAyahNumbersForOfflineAndQueuedPlayback() {
+        val last = Surah(114, "", "", 6, "")
+        val tracks = Reciter.entries.map { it.urls(last) }
+        assertEquals(6, tracks.map { it.getValue(1) }.distinct().size)
+        tracks.forEach { urls ->
+            assertEquals((1..6).toList(), urls.keys.toList())
+            assertTrue(urls.getValue(1).endsWith("/114001.mp3"))
+            assertTrue(urls.getValue(6).endsWith("/114006.mp3"))
+        }
     }
 
     @Test fun readingPlanAndJuzBoundariesAreSeparate() {
@@ -48,10 +93,11 @@ class ReaderRegressionTest {
 
     @Test fun arabicAndLatinSearch() {
         val surah = Surah(2, "Al-Baqara", "سُورَةُ ٱلْبَقَرَةِ", 286, "Medinan")
-        for (query in listOf("2", "٢", "۲", "البقرة", "BaQara")) {
-            assertTrue(query, surah.matchesSearch(query.searchKey()))
+        val entry = SurahSearchName(surah)
+        for (query in listOf("2", "٢", "۲", "البقرة", "BaQara", "al baqarah", "البَقَرَةِ")) {
+            assertTrue(query, SearchQuery(query).matches(entry))
         }
-        assertFalse(surah.matchesSearch("٢١".searchKey()))
+        assertFalse(SearchQuery("٢١").matches(entry))
     }
 
     @Test fun searchSurahSpellingsAndDirectReferences() {
@@ -115,7 +161,7 @@ class ReaderRegressionTest {
             val reciter = Reciter.Afasy
             for (url in reciter.urls(surah).values) {
                 val file = dir.resolve(url.substringAfter("/data/"))
-                file.parentFile.mkdirs()
+                checkNotNull(file.parentFile).mkdirs()
                 file.writeBytes(byteArrayOf(1))
                 assertNull(store.local(url))
                 file.writeBytes("ID3".toByteArray() + ByteArray(1024))

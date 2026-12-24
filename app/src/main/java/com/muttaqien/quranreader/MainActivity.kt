@@ -306,9 +306,14 @@ private fun QuranApp(
     var pendingListen by remember { mutableStateOf<VerseReference?>(null) }
     var pendingPlay by remember { mutableStateOf<PendingPlayback?>(null) }
     var currentPage by rememberSaveable { mutableIntStateOf(1) }
-    var pageTranslations by remember(currentPage, selected?.number, chapter) { mutableStateOf<List<PageTranslation>>(emptyList()) }
-    var pageTranslationError by remember(currentPage, selected?.number, chapter) { mutableStateOf<UiMessage?>(null) }
     var pageTranslationRetry by remember { mutableIntStateOf(0) }
+    // A shared page keeps its cards and scroll position when Listen changes surah.
+    var pageTranslations by remember(currentPage, selected != null, pageTranslationRetry) {
+        mutableStateOf<List<PageTranslation>>(emptyList())
+    }
+    var pageTranslationError by remember(currentPage, selected != null, pageTranslationRetry) {
+        mutableStateOf<UiMessage?>(null)
+    }
     val verseListState = rememberLazyListState()
 
     fun selectRangeSurah(first: VerseReference) {
@@ -387,13 +392,13 @@ private fun QuranApp(
         preferences.edit { putStringSet("bookmarks", bookmarks) }
     }
 
-    fun shareAyah(surah: Surah, ayah: Ayah, sourceChapter: Chapter, choice: TranslationLanguage = language) {
-        val translations = when (choice) {
+    fun shareAyah(surah: Surah, ayah: Ayah, sourceChapter: Chapter?, choice: TranslationLanguage = language) {
+        val translations = if (sourceChapter == null) "" else when (choice) {
             TranslationLanguage.English -> "${ayah.translationEn}\n${sourceChapter.translatorEn}"
             TranslationLanguage.Both -> "${ayah.translationEn}\n${sourceChapter.translatorEn}\n\n${ayah.translationId}\n${sourceChapter.translatorId}"
             TranslationLanguage.Indonesian -> "${ayah.translationId}\n${sourceChapter.translatorId}"
         }
-        val text = "${surah.name} ${surah.number}:${ayah.number}\n${ayah.arabic}\n\n$translations"
+        val text = "${surah.name} ${surah.number}:${ayah.number}\n${ayah.arabic}\n\n$translations".trimEnd()
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, text)
@@ -403,7 +408,14 @@ private fun QuranApp(
 
     LaunchedEffect(listRetry) {
         listError = null
-        try { surahs = repository.surahs() }
+        try {
+            surahs = withContext(Dispatchers.IO) {
+                val chapters = repository.surahs()
+                // Parse the bundled page index off the main thread before the first tap.
+                hitMap.pageFor(VerseReference(1, 1))
+                chapters
+            }
+        }
         catch (e: CancellationException) { throw e }
         catch (_: Exception) {
             selected = null
@@ -413,41 +425,40 @@ private fun QuranApp(
     LaunchedEffect(selected?.number, openRevision, chapterRetry, surahs) {
         val surah = selected ?: return@LaunchedEffect
         if (surahs.isEmpty()) return@LaunchedEffect
-        chapter = null
+        chapter = pageTranslations.firstOrNull { it.reference.surah == surah.number }?.chapter
         chapterError = null
+        if (chapter != null) return@LaunchedEffect
         try { chapter = repository.chapter(surah.number) }
         catch (e: CancellationException) { throw e }
         catch (_: Exception) { chapterError = UiMessage(R.string.chapter_error) }
     }
-    LaunchedEffect(chapterError, audioError, player.error, pendingFocusedAyah, pendingPlay, pendingListen) {
+    LaunchedEffect(audioError, player.error) {
         if (selected != null && player.error != null) {
             activeRange = null
             listening = false
             chromeVisible = true
         }
-        if ((chapterError != null && pendingFocusedAyah != null) ||
-            ((audioError != null || chapterError != null) && (pendingPlay != null || pendingListen != null))
-        ) chromeVisible = true
+        if (audioError != null) chromeVisible = true
     }
-    LaunchedEffect(mode, currentPage, selected?.number, chapter, pageTranslationRetry, surahs) {
+    LaunchedEffect(mode, currentPage, selected?.number, chapter, chapterError, pageTranslationRetry, surahs) {
         if (mode != 1 || surahs.isEmpty() || pageTranslations.isNotEmpty()) return@LaunchedEffect
-        pageTranslationError = null
-        val selectedChapter = chapter ?: return@LaunchedEffect
         val selectedSurah = selected ?: return@LaunchedEffect
-        try {
-            val references = hitMap.versesOn(currentPage)
-            check(references.isNotEmpty())
-            val chapters = references.map { it.surah }.distinct().associateWith { number ->
-                if (number == selectedSurah.number) selectedChapter else repository.chapter(number)
-            }
-            pageTranslations = references.map { reference ->
-                val surah = surahs.first { it.number == reference.surah }
-                val sourceChapter = chapters.getValue(reference.surah)
-                val ayah = sourceChapter.verses.first { it.number == reference.ayah }
-                PageTranslation(reference, surah, ayah, sourceChapter)
-            }
-        } catch (e: CancellationException) { throw e }
-        catch (_: Exception) { pageTranslationError = UiMessage(R.string.translation_error) }
+        val selectedChapter = chapter
+        if (selectedChapter == null && chapterError == null) return@LaunchedEffect
+        pageTranslationError = null
+        val references = hitMap.versesOn(currentPage)
+        val chapters = availablePageChapters(references) { number ->
+            if (number == selectedSurah.number) selectedChapter else repository.chapter(number)
+        }
+        val cards = references.mapNotNull { reference ->
+            val source = chapters[reference.surah] ?: return@mapNotNull null
+            val ayah = source.verses.getOrNull(reference.ayah - 1) ?: return@mapNotNull null
+            PageTranslation(reference, surahs[reference.surah - 1], ayah, source)
+        }
+        if (cards.isEmpty() || cards.size < references.size) {
+            pageTranslationError = UiMessage(R.string.translation_error)
+        }
+        pageTranslations = cards
     }
     LaunchedEffect(currentPage, pageTranslations) {
         if (pageTranslations.isNotEmpty()) verseListState.scrollToItem(0)
@@ -459,36 +470,41 @@ private fun QuranApp(
             pendingFocusedAyah = null
             return@LaunchedEffect
         }
-        val ayah = chapter?.verses?.firstOrNull { it.number == reference.ayah }
-            ?: return@LaunchedEffect
+        // The study tools use bundled data even if the translation request stalls.
+        val ayah = chapter?.verses?.getOrNull(reference.ayah - 1) ?: try {
+            repository.localStudyAyah(reference)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            chromeVisible = true
+            return@LaunchedEffect
+        }
         focusedAyah = ayah
         markRead(reference.surah, reference.ayah)
         pendingFocusedAyah = null
     }
 
+    // The surah index, hit map and reciter paths are local. A pending or failed
+    // translation request must not block Play, Listen, or an offline range.
     fun prepareVerse(index: Int): String? {
-        val verses = chapter?.verses ?: return null
         val surah = selected ?: return null
-        if (index !in verses.indices) return null
-        val url = audioUrls[verses[index].number]
-        if (url == null) {
-            audioError = UiMessage(R.string.audio_missing, verses[index].number)
+        if (index !in 0 until surah.ayahCount) return null
+        val reference = VerseReference(surah.number, index + 1)
+        val url = audioUrls[reference.ayah]
+        val page = hitMap.pageFor(reference)
+        if (url == null || page == null) {
+            audioError = UiMessage(R.string.audio_missing, reference.ayah)
             return null
         }
         currentVerse = index
-        val reference = VerseReference(surah.number, verses[index].number)
-        if (reference !in hitMap.versesOn(currentPage)) {
-            currentPage = hitMap.pageFor(reference) ?: verses[index].page
-        }
-        markRead(surah.number, verses[index].number)
+        currentPage = page
+        markRead(reference.surah, reference.ayah)
         return url
     }
 
     fun queueFollowing(step: PlaybackStep) {
-        val verses = chapter?.verses ?: return
-        val next = step.next(verses.lastIndex) ?: return
-        val number = verses[next.index].number
-        val url = audioUrls[number] ?: return
+        val next = step.next(audioUrls.size - 1) ?: return
+        val url = audioUrls[next.index + 1] ?: return
         player.enqueue(url) {
             // Move the page and highlight only when the previous audio has finished.
             prepareVerse(next.index)
@@ -498,15 +514,14 @@ private fun QuranApp(
     }
 
     fun playVerses(index: Int, range: PlaybackRange? = null) {
-        val verses = chapter?.verses ?: return
-        if (index !in verses.indices || (range != null && index !in range.first..range.last)) return
+        if (range != null && index !in range.first..range.last) return
         val url = prepareVerse(index) ?: return
         listening = false
         activeRange = range
         val step = PlaybackStep(index, range)
         player.play(url) {
-            val next = PlaybackStep(currentVerse, activeRange).next(verses.lastIndex)
-            if (next != null) audioError = UiMessage(R.string.audio_missing, verses[next.index].number)
+            val next = PlaybackStep(currentVerse, activeRange).next(audioUrls.size - 1)
+            if (next != null) audioError = UiMessage(R.string.audio_missing, next.index + 1)
             activeRange = null
         }
         queueFollowing(step)
@@ -548,20 +563,16 @@ private fun QuranApp(
             pendingListen = reference
         }
     }
-    LaunchedEffect(pendingPlay, selected?.number, chapter, audioUrls) {
+    LaunchedEffect(pendingPlay, selected?.number, audioUrls) {
         val request = pendingPlay ?: return@LaunchedEffect
         val reference = request.reference
-        if (selected?.number != reference.surah || chapter == null ||
-            audioUrls[reference.ayah] == null
-        ) return@LaunchedEffect
+        if (selected?.number != reference.surah || audioUrls[reference.ayah] == null) return@LaunchedEffect
         pendingPlay = null
         playVerses(reference.ayah - 1, request.range)
     }
-    LaunchedEffect(pendingListen, selected?.number, chapter, audioUrls) {
+    LaunchedEffect(pendingListen, selected?.number, audioUrls) {
         val reference = pendingListen ?: return@LaunchedEffect
-        if (selected?.number != reference.surah || chapter == null ||
-            audioUrls[reference.ayah] == null
-        ) return@LaunchedEffect
+        if (selected?.number != reference.surah || audioUrls[reference.ayah] == null) return@LaunchedEffect
         pendingListen = null
         listenVerse(reference.ayah - 1)
     }
@@ -678,11 +689,18 @@ private fun QuranApp(
                 modifier = Modifier.padding(padding)
             )
         } else {
-            val verses = chapter?.verses.orEmpty()
+            val playbackRef = currentVerse.takeIf { it in 0 until readerSurah.ayahCount }
+                ?.let { VerseReference(readerSurah.number, it + 1) }
             // Lazy items outlive the composition that supplied them while a new page loads.
             val translations = pageTranslations
             val translationFailure = pageTranslationError
-            val chapterFailure = chapterError
+            fun retryTranslations() {
+                pageTranslationRetry++
+                if (chapterError != null) {
+                    chapterError = null
+                    chapterRetry++
+                }
+            }
             val pageChoices = remember(currentPage, readerSurah.number) {
                 hitMap.versesOn(currentPage).rangeOptions(readerSurah.number)
             }
@@ -779,7 +797,7 @@ private fun QuranApp(
                                 TextButton(onClick = { audioError = null; chapterRetry++ }) { Text(ui(R.string.retry)) }
                             }
                         }
-                        chapterError?.takeIf { mode == 0 }?.let { message ->
+                        chapterError?.takeIf { mode == 0 && pendingFocusedAyah != null }?.let { message ->
                             Row(
                                 Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -789,14 +807,12 @@ private fun QuranApp(
                             }
                         }
                         PlayerBar(
-                            player, currentVerse, verses.size, activeRange, listening,
-                            verses.isEmpty() || audioUrls.isEmpty(),
+                            player, currentVerse, readerSurah.ayahCount, activeRange, listening,
+                            audioUrls.isEmpty(),
                             onPrevious = { playVerses((currentVerse - 1).coerceAtLeast(activeRange?.first ?: 0), activeRange) },
-                            onNext = { playVerses((currentVerse + 1).coerceAtMost(activeRange?.last ?: verses.lastIndex), activeRange) },
+                            onNext = { playVerses((currentVerse + 1).coerceAtMost(activeRange?.last ?: readerSurah.ayahCount - 1), activeRange) },
                             onToggle = {
-                                val playingOnPage = verses.getOrNull(currentVerse)?.let {
-                                    VerseReference(readerSurah.number, it.number) in hitMap.versesOn(currentPage)
-                                } == true
+                                val playingOnPage = playbackRef != null && hitMap.pageFor(playbackRef) == currentPage
                                 if (player.active && !listening) {
                                     player.toggle()
                                 } else if (listening && playingOnPage) {
@@ -815,98 +831,91 @@ private fun QuranApp(
                 }
             }
 
-            if (mode == 0 || (chapter != null && chapterError == null)) {
-                Box(Modifier.fillMaxSize().padding(padding)) {
-                    if (mode == 0) {
-                        MushafPage(
-                            currentPage, night, hitMap,
-                            selectedAyah = focusedAyah?.let { VerseReference(readerSurah.number, it.number) }
-                                ?: pendingFocusedAyah
-                                ?: (if (player.active) verses.getOrNull(currentVerse)?.let {
-                                    VerseReference(readerSurah.number, it.number)
-                                } else null)
-                                ?: bookmarkedTarget,
-                            chromeVisible = chromeVisible,
-                            onToggleControls = { chromeVisible = !chromeVisible },
-                            onPrevious = { turnPage(currentPage - 1) },
-                            onNext = { turnPage(currentPage + 1) },
-                            onLongPressAt = { x, y, width, height ->
-                                hitMap.verseAt(currentPage, x, y, width, height)
-                                    ?.let(::openPageAyah)
-                            },
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else {
-                        // Loading and retry must be readable in every theme and still let
-                        // the reader reveal the tabs without waiting for a network response.
-                        val viewport = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
-                            .semantics {
-                                customActions = listOf(
-                                    CustomAccessibilityAction(
-                                        if (chromeVisible) ui(R.string.hide_controls) else ui(R.string.show_controls)
-                                    ) { chromeVisible = !chromeVisible; true }
-                                )
-                            }
-                            .pointerInput(chromeVisible) {
-                                detectTapGestures(onTap = { chromeVisible = !chromeVisible })
-                            }
-                        if (translations.isEmpty()) {
-                            Box(viewport, contentAlignment = Alignment.Center) {
-                                if (translationFailure != null) {
-                                    Failure(translationFailure) { pageTranslationRetry++ }
-                                } else Loading()
-                            }
-                        } else LazyColumn(
-                            viewport,
-                            // The controls overlay this fixed viewport. Toggling them must not move the cards.
-                            state = verseListState
-                        ) {
-                            items(translations, key = { "${it.reference.surah}:${it.reference.ayah}" }) { item ->
-                                AyahCard(
-                                    item.ayah, night, language, item.chapter,
-                                    label = if (translations.any { it.surah.number != item.surah.number })
-                                        "${item.surah.displayName(ui.language)} • ${ui(R.string.ayah, item.ayah.number)}" else ui(R.string.ayah, item.ayah.number),
-                                    isBookmarked = "${item.surah.number}:${item.ayah.number}" in bookmarks,
-                                    audioReady = if (item.surah.number == readerSurah.number)
-                                        audioUrls.containsKey(item.ayah.number) else true,
-                                    isListening = isListeningTo(item.reference),
-                                    listen = { toggleListen(item.reference) },
-                                    bookmark = { toggleBookmark(item.surah.number, item.ayah.number) },
-                                    share = { shareAyah(item.surah, item.ayah, item.chapter) },
-                                ) {
-                                    markRead(item.surah.number, item.ayah.number)
-                                    chromeVisible = !chromeVisible
-                                }
-                            }
-                            item {
-                                Text(
-                                    "${ui(R.string.arabic)}: King Fahd Qur'an Printing Complex (Hafs v22) • " +
-                                        ui(R.string.translation_credit, translationCredits(translations.first().chapter, language)),
-                                    Modifier.fillMaxWidth().padding(20.dp),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, textAlign = TextAlign.Center
-                                )
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                if (mode == 0) {
+                    MushafPage(
+                        currentPage, night, hitMap,
+                        selectedAyah = focusedAyah?.let { VerseReference(readerSurah.number, it.number) }
+                            ?: pendingFocusedAyah
+                            ?: playbackRef?.takeIf { player.active }
+                            ?: bookmarkedTarget,
+                        chromeVisible = chromeVisible,
+                        onToggleControls = { chromeVisible = !chromeVisible },
+                        onPrevious = { turnPage(currentPage - 1) },
+                        onNext = { turnPage(currentPage + 1) },
+                        onLongPressAt = { x, y, width, height ->
+                            hitMap.verseAt(currentPage, x, y, width, height)
+                                ?.let(::openPageAyah)
+                        },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    // Loading and retry must be readable in every theme and still let
+                    // the reader reveal the tabs without waiting for a network response.
+                    val viewport = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+                        .semantics {
+                            customActions = listOf(
+                                CustomAccessibilityAction(
+                                    if (chromeVisible) ui(R.string.hide_controls) else ui(R.string.show_controls)
+                                ) { chromeVisible = !chromeVisible; true }
+                            )
+                        }
+                        .pointerInput(chromeVisible) {
+                            detectTapGestures(onTap = { chromeVisible = !chromeVisible })
+                        }
+                    if (translations.isEmpty()) {
+                        Box(viewport, contentAlignment = Alignment.Center) {
+                            if (translationFailure != null) {
+                                Failure(translationFailure, ::retryTranslations)
+                            } else Loading()
+                        }
+                    } else LazyColumn(
+                        viewport,
+                        // The controls overlay this fixed viewport. Toggling them must not move the cards.
+                        state = verseListState
+                    ) {
+                        if (translationFailure != null) {
+                            item { Failure(translationFailure, ::retryTranslations) }
+                        }
+                        items(translations, key = { "${it.reference.surah}:${it.reference.ayah}" }) { item ->
+                            AyahCard(
+                                item.ayah, night, language, item.chapter,
+                                label = if (pageChoices.size > 1)
+                                    "${item.surah.displayName(ui.language)} • ${ui(R.string.ayah, item.ayah.number)}" else ui(R.string.ayah, item.ayah.number),
+                                isBookmarked = "${item.surah.number}:${item.ayah.number}" in bookmarks,
+                                audioReady = if (item.surah.number == readerSurah.number)
+                                    audioUrls.containsKey(item.ayah.number) else true,
+                                isListening = isListeningTo(item.reference),
+                                listen = { toggleListen(item.reference) },
+                                bookmark = { toggleBookmark(item.surah.number, item.ayah.number) },
+                                share = { shareAyah(item.surah, item.ayah, item.chapter) },
+                            ) {
+                                markRead(item.surah.number, item.ayah.number)
+                                chromeVisible = !chromeVisible
                             }
                         }
+                        item {
+                            Text(
+                                "${ui(R.string.arabic)}: King Fahd Qur'an Printing Complex (Hafs v22) • " +
+                                    ui(R.string.translation_credit, translationCredits(translations.first().chapter, language)),
+                                Modifier.fillMaxWidth().padding(20.dp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, textAlign = TextAlign.Center
+                            )
+                        }
                     }
-                    AnimatedVisibility(
-                        visible = chromeVisible,
-                        modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
-                        enter = slideInVertically(animationSpec = tween(ReaderChromeAnimationDurationMs)) { -it } + fadeIn(tween(ReaderChromeAnimationDurationMs)),
-                        exit = slideOutVertically(animationSpec = tween(ReaderChromeAnimationDurationMs)) { -it } + fadeOut(tween(ReaderChromeAnimationDurationMs))
-                    ) { topControls() }
-                    AnimatedVisibility(
-                        visible = chromeVisible,
-                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
-                        enter = slideInVertically(animationSpec = tween(ReaderChromeAnimationDurationMs)) { it } + fadeIn(tween(ReaderChromeAnimationDurationMs)),
-                        exit = slideOutVertically(animationSpec = tween(ReaderChromeAnimationDurationMs)) { it } + fadeOut(tween(ReaderChromeAnimationDurationMs))
-                    ) { bottomControls() }
                 }
-            } else {
-                Column(Modifier.fillMaxSize().padding(padding).background(MaterialTheme.colorScheme.background)) {
-                    topControls()
-                    if (chapterFailure != null) Failure(chapterFailure) { chapterRetry++ }
-                    else if (chapter == null) Loading()
-                }
+                AnimatedVisibility(
+                    visible = chromeVisible,
+                    modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
+                    enter = slideInVertically(animationSpec = tween(ReaderChromeAnimationDurationMs)) { -it } + fadeIn(tween(ReaderChromeAnimationDurationMs)),
+                    exit = slideOutVertically(animationSpec = tween(ReaderChromeAnimationDurationMs)) { -it } + fadeOut(tween(ReaderChromeAnimationDurationMs))
+                ) { topControls() }
+                AnimatedVisibility(
+                    visible = chromeVisible,
+                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+                    enter = slideInVertically(animationSpec = tween(ReaderChromeAnimationDurationMs)) { it } + fadeIn(tween(ReaderChromeAnimationDurationMs)),
+                    exit = slideOutVertically(animationSpec = tween(ReaderChromeAnimationDurationMs)) { it } + fadeOut(tween(ReaderChromeAnimationDurationMs))
+                ) { bottomControls() }
             }
         }
     }
@@ -922,7 +931,7 @@ private fun QuranApp(
     val targetSurah = rangeSurah
     if (targetSurah != null) {
         val count = targetSurah.ayahCount
-        val canStart = targetSurah.number != selected?.number || (chapter != null && audioUrls.isNotEmpty())
+        val canStart = targetSurah.number != selected?.number || audioUrls.isNotEmpty()
         val from = rangeStartInput.toIntOrNull()
         val to = rangeEndInput.toIntOrNull()
         val validRange = from != null && to != null && from in 1..count && to in from..count
@@ -996,7 +1005,7 @@ private fun QuranApp(
         }
     }
 
-    val ayah = focusedAyah
+    val ayah = focusedAyah?.let { local -> chapter?.verses?.getOrNull(local.number - 1) ?: local }
     val surah = selected
     if (ayah != null && surah != null) {
         val panelLanguage = if (language == TranslationLanguage.Both) language else searchLanguage ?: language
@@ -1025,6 +1034,10 @@ private fun QuranApp(
                     },
                     translationActions = {
                         HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                        if (player.error != null && currentVerse == ayah.number - 1) {
+                            Text(ui(R.string.playback_error), Modifier.padding(horizontal = 20.dp),
+                                color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        }
                         // Keep Listen within reach of the right thumb in either layout direction.
                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                             AyahActions(
@@ -1032,18 +1045,28 @@ private fun QuranApp(
                                 audioReady = audioUrls.containsKey(ayah.number),
                                 isListening = isListeningTo(reference),
                                 bookmark = { toggleBookmark(surah.number, ayah.number) },
-                                share = { chapter?.let { shareAyah(surah, ayah, it, panelLanguage) } },
+                                share = { shareAyah(surah, ayah, chapter, panelLanguage) },
                                 listen = { toggleListen(reference) }
                             )
                         }
                     }
                 ) {
-                    TranslationContent(ayah, panelLanguage)
-                    Text(
-                        ui(R.string.translation_credit, chapter?.let { translationCredits(it, panelLanguage) }.orEmpty()),
-                        Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 12.sp
-                    )
+                    val source = chapter
+                    when {
+                        source != null -> {
+                            TranslationContent(ayah, panelLanguage)
+                            Text(
+                                ui(R.string.translation_credit, translationCredits(source, panelLanguage)),
+                                Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 12.sp
+                            )
+                        }
+                        chapterError != null -> {
+                            Text(ui(R.string.translation_error), color = MaterialTheme.colorScheme.error)
+                            TextButton(onClick = { chapterRetry++ }) { Text(ui(R.string.retry)) }
+                        }
+                        else -> Text(ui(R.string.loading_translations))
+                    }
                 }
             }
         }
