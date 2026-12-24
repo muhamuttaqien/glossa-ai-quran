@@ -1196,25 +1196,18 @@ private fun IndexScreen(
         if (error != null) { Failure(error, retry); return@Column }
         if (surahs.isEmpty()) { Loading(); return@Column }
         val readingHeader: @Composable () -> Unit = {
-            Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
+            Column(
+                Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 val lastSurah = surahs.getOrNull(lastRead.surah - 1)
                 if (lastSurah != null) {
-                    Card(
-                        Modifier.fillMaxWidth().padding(bottom = 10.dp).clickable {
-                            open(lastSurah, lastRead.ayah.coerceIn(1, lastSurah.ayahCount))
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        colors = CardDefaults.cardColors(containerColor = if (night) CardsBlack else MaterialTheme.colorScheme.surface)
-                    ) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(ui(R.string.continue_reading), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("${lastSurah.displayName(ui.language)}  •  ${ui(R.string.verse, lastRead.ayah.coerceIn(1, lastSurah.ayahCount))}", fontWeight = FontWeight.SemiBold)
-                            }
-                            Text("›", fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurface)
-                        }
-                    }
+                    val ayah = lastRead.ayah.coerceIn(1, lastSurah.ayahCount)
+                    ReadingBanner(
+                        title = ui(R.string.continue_reading),
+                        subtitle = ui.verseLabel(lastSurah, ayah),
+                        containerColor = if (night) CardsBlack else MaterialTheme.colorScheme.surface
+                    ) { open(lastSurah, ayah) }
                 }
                 DailyAyahBanner(repository, settings, surahs, openBookmarked)
             }
