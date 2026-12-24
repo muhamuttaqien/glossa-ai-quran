@@ -1,0 +1,205 @@
+package com.muttaqien.quranreader
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+
+internal enum class StudyTab(val label: Int) {
+    Translation(R.string.translation), Morphology(R.string.morphology), GlossaAI(R.string.ai_name);
+
+    companion object {
+        fun forAyah(hasMorphology: Boolean) =
+            if (hasMorphology) entries else listOf(Translation, GlossaAI)
+    }
+}
+
+@Composable
+internal fun ReaderTabs(labels: List<Int>, selected: Int, onSelect: (Int) -> Unit) {
+    val ui = LocalUi.current
+    val colors = MaterialTheme.colorScheme
+    TabRow(
+        selectedTabIndex = selected,
+        containerColor = Color.Transparent,
+        contentColor = colors.primary,
+        modifier = Modifier.padding(horizontal = 12.dp)
+    ) {
+        labels.forEachIndexed { index, label ->
+            Tab(
+                selected = selected == index,
+                onClick = { onSelect(index) },
+                selectedContentColor = colors.onSurface,
+                unselectedContentColor = colors.onSurfaceVariant,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text(ui(label), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun AyahStudyPanel(
+    words: List<MorphologyWord>,
+    modifier: Modifier,
+    onOpenWord: (Int) -> Unit,
+    lunaPage: @Composable (Boolean, Modifier) -> Unit,
+    translationActions: @Composable () -> Unit,
+    arabic: @Composable (maxHeight: Dp) -> Unit,
+    translation: @Composable () -> Unit
+) {
+    val translationPage = @Composable { pageModifier: Modifier ->
+        // Include the pinned actions in the height available to both study tabs.
+        Column(pageModifier.fillMaxWidth()) {
+            val readingLimit = LocalConfiguration.current.screenHeightDp.dp * 0.42f
+            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+                // Reserve the disclosure row and both viewports before opening the Arabic text.
+                // The translation's measured height and scroll range never depend on its sibling.
+                val available = (maxHeight - 48.dp).coerceAtLeast(0.dp)
+                val translationLimit = minOf(readingLimit, available * 0.6f)
+                Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+                    arabic(available - translationLimit)
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(max = translationLimit)
+                            .verticalScroll(rememberScrollState()).padding(vertical = 12.dp)
+                    ) { translation() }
+                }
+            }
+            translationActions()
+        }
+    }
+
+    val tabs = StudyTab.forAyah(words.isNotEmpty())
+    var translationHeightPx by remember { mutableIntStateOf(0) }
+    val pager = rememberPagerState(pageCount = { tabs.size })
+    val scope = rememberCoroutineScope()
+    Column(modifier.fillMaxWidth()) {
+        ReaderTabs(tabs.map { it.label }, pager.currentPage) { index ->
+            scope.launch { pager.animateScrollToPage(index) }
+        }
+        // Keep Translation measured even on the last tab so the sheet never resizes on swipe.
+        HorizontalPager(
+            state = pager,
+            beyondViewportPageCount = tabs.lastIndex,
+            verticalAlignment = Alignment.Bottom,
+            modifier = Modifier.fillMaxWidth()
+        ) { page ->
+            val tab = tabs[page]
+            if (tab != StudyTab.Translation && translationHeightPx == 0) return@HorizontalPager
+            val viewport = Modifier.height(with(LocalDensity.current) { translationHeightPx.toDp() })
+            when (tab) {
+                StudyTab.Translation -> translationPage(Modifier.onSizeChanged { translationHeightPx = it.height })
+                StudyTab.Morphology -> MorphologyList(words, viewport, onOpenWord)
+                StudyTab.GlossaAI -> lunaPage(pager.currentPage == page, viewport)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MorphologyList(words: List<MorphologyWord>, modifier: Modifier, onOpenWord: (Int) -> Unit) {
+    val ui = LocalUi.current
+    val colors = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    LazyColumn(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+    ) {
+        itemsIndexed(words) { index, word ->
+            if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = colors.onSurface.copy(alpha = 0.10f))
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                    .clickable(role = Role.Button, onClickLabel = ui(R.string.open_word, index + 1)) { onOpenWord(index) }
+                    .padding(12.dp)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("${index + 1}.", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                    Text(word.meaning(ui.language), Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                    Text(
+                        word.forQpcFont(), Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = QuranArabicFont, textDirection = TextDirection.Rtl,
+                            textAlign = TextAlign.Right, fontSize = 26.sp, lineHeight = 42.sp
+                        )
+                    )
+                    Text("›", color = colors.onSurfaceVariant, fontSize = 22.sp)
+                }
+                word.labels(ui.language)?.let {
+                    Text(it, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium,
+                        lineHeight = 22.sp, color = colors.onSurfaceVariant)
+                }
+            }
+        }
+        item {
+            Text(ui(R.string.full_glossary),
+                Modifier.fillMaxWidth().clickable(role = Role.Button) {
+                    context.startActivity(GrammarActivity.glossaryIntent(context))
+                }.padding(12.dp), color = colors.primary, fontWeight = FontWeight.Medium)
+        }
+        item {
+            val links = TextLinkStyles(style = SpanStyle(textDecoration = TextDecoration.Underline))
+            Text(
+                buildAnnotatedString {
+                    append("${ui(R.string.arabic)}: ")
+                    withLink(LinkAnnotation.Url("https://tanzil.net/", links)) { append("Tanzil") }
+                    append("\n${ui(R.string.study_sources)}: ")
+                    withLink(LinkAnnotation.Url("https://corpus.quran.com/", links)) { append("Quranic Arabic Corpus") }
+                    append(" ${ui(R.string.and_word)} ")
+                    withLink(LinkAnnotation.Url("https://doi.org/10.17632/9yvrzxktmr.6", links)) { append("MASAQ") }
+                },
+                Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant, lineHeight = 20.sp
+            )
+        }
+    }
+}

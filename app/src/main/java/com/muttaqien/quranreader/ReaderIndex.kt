@@ -1,0 +1,44 @@
+package com.muttaqien.quranreader
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+
+internal fun String.searchKey(): String = buildString {
+    for (c in this@searchKey.trim()) when {
+        c.isDigit() -> append(c.digitToInt())
+        c == 'ـ' || c.category == CharCategory.NON_SPACING_MARK -> Unit
+        c in "ٱأإآ" -> append('ا')
+        else -> append(c.lowercaseChar())
+    }
+}
+
+// Preserve printed order, but prefer a surah explicitly opened from the index or a bookmark.
+internal fun List<VerseReference>.rangeOptions(selected: Int): List<VerseReference> =
+    distinctBy { it.surah }.sortedBy { if (it.surah == selected) 0 else 1 }
+
+// The index retains the last page number even while a daily preview is open.
+// A shared Mushaf page can contain ayahs from more than one surah.
+internal inline fun VerseReference.canUpdateProgress(
+    readerOpen: Boolean, currentPage: Int, pageFor: (VerseReference) -> Int?
+): Boolean = readerOpen && pageFor(this) == currentPage
+
+// A missing translation must not hide the other surahs on the same printed page.
+internal suspend fun availablePageChapters(
+    references: List<VerseReference>, load: suspend (Int) -> Chapter?
+): Map<Int, Chapter> = coroutineScope {
+    val requests = references.map { it.surah }.distinct().associateWith { number ->
+        async {
+            try {
+                load(number)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+    buildMap {
+        for ((number, request) in requests) request.await()?.let { put(number, it) }
+    }
+}

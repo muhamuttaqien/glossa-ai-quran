@@ -1,0 +1,300 @@
+package com.muttaqien.quranreader
+
+import java.io.IOException
+import java.nio.file.Files
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+
+class ReaderRegressionTest {
+    @Test fun questionPreferenceControlsBothPromptAndResponseShape() {
+        assertFalse("follow_ups" in lunaSchema(false))
+        assertFalse("follow_ups" in questionInstructions(false))
+        assertTrue("follow_ups" in questionInstructions(true))
+        assertTrue("follow_ups" in lunaSchema(true))
+        for (enabled in listOf(true, false)) {
+            assertTrue("\"answer\"" in lunaSchema(enabled))
+            assertTrue("\"additionalProperties\": false" in lunaSchema(enabled))
+        }
+    }
+
+    @Test fun bundledConceptsAgreeAcrossLanguagesAndHighlightTheArabicWord() {
+        val assets = java.io.File("src/main/assets")
+        val chapters = Regex("numberOfAyahs\":\\s*(\\d+)").findAll(assets.resolve("surahs.json").readText())
+            .mapIndexed { i, match -> Surah(i + 1, "", "", match.groupValues[1].toInt(), "") }.toList()
+        val text = java.util.zip.GZIPInputStream(assets.resolve("qpc_hafs_v22.dat").inputStream())
+            .bufferedReader().use { it.readText() }
+        val verses = Regex("\"([^\"]+)\"").findAll(text).map { it.groupValues[1] }.toList()
+        assertEquals(6236, verses.size)
+        val concepts = ConceptIndex.read(assets.resolve("concepts.dat").inputStream(), chapters, verses)
+        val index = SearchIndex(chapters, concepts = concepts)
+        assertTrue(index.complete)
+        fun find(query: String) = index.find(SearchQuery(query), TranslationLanguage.Indonesian)
+        for ((id, en) in listOf("manusia" to "human", "ilmu" to "knowledge", "kesabaran" to "patience",
+            "bumi" to "earth", "langit" to "sky", "air" to "water", "surga" to "paradise",
+            "bulan" to "moon", "cahaya" to "light", "salat" to "prayer", "Al-Qur’an" to "quran")) {
+            val hits = find(id)
+            assertTrue(id, hits.isNotEmpty())
+            assertTrue(id, hits == index.find(SearchQuery(en), TranslationLanguage.English))
+            val refs = hits.map { it.reference }
+            assertEquals(refs.distinct().sortedWith(compareBy({ it.surah }, { it.ayah })), refs)
+            assertTrue(hits.all { it.language == null && it.text.substring(it.match).isNotBlank() })
+        }
+        val humans = find(" HUMAN   beings ")
+        assertEquals(344, humans.size)
+        assertTrue(humans == find("mankind") && humans == find("manusia"))
+        val hit = humans.single { it.reference == VerseReference(2, 21) }
+        assertEquals("الناس", hit.text.substring(hit.match).searchKey())
+        assertEquals(VerseReference(114, 6), humans.last().reference)
+        assertFalse(humans.any { it.reference == VerseReference(4, 138) })
+        assertFalse(find("paradise").any { it.reference == VerseReference(2, 265) })
+        assertFalse(find("month") == find("moon"))
+        assertTrue(find("hum").isEmpty())
+        assertTrue(find("nonexistentconcept").isEmpty())
+    }
+
+    @Test fun bookmarkBackupsRoundTripAndMergeWithoutDuplicates() {
+        val chapters = listOf(Surah(1, "", "", 7, ""), Surah(2, "", "", 286, ""))
+        val original = setOf("2:255", "1:1", "1:7")
+        val data = BookmarkBackup.encode(original)
+        val restored = BookmarkBackup.read(data.inputStream(), chapters)
+        assertEquals(listOf("1:1", "1:7", "2:255"), restored.toList())
+        assertEquals(original + "2:1", setOf("1:1", "2:1") + restored)
+        assertEquals(restored, BookmarkBackup.read(data.decodeToString().replace("\n", "\r\n").byteInputStream(), chapters))
+    }
+
+    @Test fun invalidBookmarkFilesAreRejectedBeforeMerge() {
+        val chapters = listOf(Surah(1, "", "", 7, ""))
+        val file = BookmarkBackup.encode(setOf("1:1", "1:7")).decodeToString()
+        for (bad in listOf("", "1:2", file.replace("v1", "v2"), file.substringBefore("End"),
+            file.replace("1:7", "1:8"), file.replace("1:1", "0:1"), file.replace("1:7", "2:1"),
+            file.replace("1:7", "1:0"), file.replace("End 2", "End 1"), "x".repeat(65537))) {
+            assertThrows(IllegalArgumentException::class.java) { BookmarkBackup.read(bad.byteInputStream(), chapters) }
+        }
+    }
+
+    @Test fun listenControlsCycleWithoutChangingTheOtherSetting() {
+        var options = ListenOptions(totalPlays = 3, pass = 2)
+        for (speed in listOf(1.25f, 1.5f, 0.5f, 0.75f, 1f, 1.25f)) {
+            options = options.cycleSpeed()
+            assertEquals(ListenOptions(3, 2, speed), options)
+        }
+        for (count in listOf(5, 10, null, 1, 2, 3)) {
+            options = options.cycleRepeat()
+            assertEquals(ListenOptions(count, 1, 1.25f), options)
+        }
+    }
+
+    @Test fun listenProgressStaysInBoundsWithMissingOrLateTimestamps() {
+        assertEquals(0f, ListenOptions.progress(100, -1))
+        assertEquals(0f, ListenOptions.progress(0, 0))
+        assertEquals(0f, ListenOptions.progress(-1, 100))
+        assertEquals(0.25f, ListenOptions.progress(3000, 12000))
+        assertEquals(1f, ListenOptions.progress(12001, 12000))
+    }
+
+    @Test fun listenSkipsThreeSecondsOnlyWithinTheSelectedRecording() {
+        assertEquals(2000, ListenOptions.seekTarget(5000, 12000, false))
+        assertEquals(8000, ListenOptions.seekTarget(5000, 12000, true))
+        assertEquals(0, ListenOptions.seekTarget(100, 250, false))
+        assertEquals(249, ListenOptions.seekTarget(100, 250, true))
+        assertNull(ListenOptions.seekTarget(0, -1, true))
+        assertNull(ListenOptions.seekTarget(0, 0, false))
+        assertNull(ListenOptions.seekTarget(-1, 100, true))
+    }
+
+    @Test fun listenRepeatIncludesCurrentPassAndRetainsSpeed() {
+        assertEquals(1f, ListenOptions().speed)
+        assertNull(ListenOptions().nextPass())
+        assertEquals(listOf(1, 2, 3, 5, 10, null), ListenOptions.counts)
+        assertEquals(listOf(1f, 1.25f, 1.5f, 0.5f, 0.75f), ListenOptions.speeds)
+        for (count in ListenOptions.counts) {
+            val passes = generateSequence(ListenOptions(totalPlays = count, speed = 0.75f)) {
+                it.nextPass()
+            }.take(20).toList()
+            assertEquals(count ?: 20, passes.size)
+            assertTrue(passes.all { it.speed == 0.75f })
+        }
+    }
+
+    @Test fun sharedPageRespectsSelectedSurah() {
+        val verses = listOf(112, 113, 114).flatMap { s -> (1..3).map { VerseReference(s, it) } }
+        assertEquals(listOf(114, 112, 113), verses.rangeOptions(114).map { it.surah })
+        assertEquals(VerseReference(113, 1), verses.rangeOptions(113).first())
+        assertEquals(verses.first(), verses.rangeOptions(111).first())
+    }
+
+    @Test fun sharedPageKeepsAvailableChaptersAndRetriesOnlyOnRequest() = runBlocking {
+        val refs = listOf(112, 113, 114).flatMap { s -> (1..3).map { VerseReference(s, it) } }
+        val calls = mutableListOf<Int>()
+        val saved = Chapter(emptyList(), "id", "en")
+        val result = availablePageChapters(refs) { n ->
+            calls += n
+            if (n == 113) throw IOException("Offline")
+            saved
+        }
+        assertEquals(listOf(112, 113, 114), calls.sorted())
+        assertEquals(listOf(112, 114), result.keys.toList())
+        assertEquals(3, availablePageChapters(refs) { saved }.size)
+        assertTrue(availablePageChapters(refs) { null }.isEmpty())
+    }
+
+    @Test(expected = CancellationException::class)
+    fun sharedPagePropagatesCancellation() {
+        runBlocking {
+            availablePageChapters(listOf(VerseReference(1, 1))) { throw CancellationException() }
+        }
+    }
+
+    @Test fun playbackRespectsSurahEndAndRangePasses() {
+        fun steps(start: PlaybackStep, last: Int, limit: Int) =
+            generateSequence(start) { it.next(last) }.take(limit).map { it.index }.toList()
+        assertEquals(listOf(4, 5, 6), steps(PlaybackStep(4, null), 6, 10))
+        assertEquals(listOf(1, 2, 1, 2, 1, 2), steps(PlaybackStep(1, PlaybackRange(1, 2, 3)), 6, 10))
+        assertEquals(listOf(5, 5), steps(PlaybackStep(5, PlaybackRange(5, 5, 2)), 6, 10))
+        assertEquals(List(10) { 6 }, steps(PlaybackStep(6, PlaybackRange(6, 6, null)), 6, 10))
+    }
+
+    @Test fun everyReciterUsesLocalAyahNumbersForOfflineAndQueuedPlayback() {
+        val last = Surah(114, "", "", 6, "")
+        val tracks = Reciter.entries.map { it.urls(last) }
+        assertEquals(6, tracks.map { it.getValue(1) }.distinct().size)
+        tracks.forEach { urls ->
+            assertEquals((1..6).toList(), urls.keys.toList())
+            assertTrue(urls.getValue(1).endsWith("/114001.mp3"))
+            assertTrue(urls.getValue(6).endsWith("/114006.mp3"))
+        }
+    }
+
+    @Test fun readingPlanAndJuzBoundariesAreSeparate() {
+        assertEquals(30, juzStarts.distinct().size)
+        assertEquals(VerseReference(5, 82), juzStarts[6])
+        assertEquals(122, juzSections[6].first().pages.first)
+        assertEquals((1..604).toList(), juzSections.flatten().flatMap { it.pages })
+    }
+
+    @Test fun studyDataCoversAllJuzAndReloadsOlderEntries() {
+        val opened = mutableListOf<String>()
+        val data = Morphology { path ->
+            opened += path
+            val juz = path.substringAfterLast("juz").substringBefore('.').toIntOrNull()
+            if (juz == null) {
+                "".byteInputStream()
+            } else {
+                val first = juzStarts[juz - 1]
+                "${first.surah}:${first.ayah}\tكلمة\tword $juz".byteInputStream()
+            }
+        }
+        juzStarts.forEachIndexed { index, ref ->
+            val number = index + 1
+            assertEquals(number, studyJuz(ref))
+            if (ref.ayah > 1) assertEquals(index, studyJuz(ref.copy(ayah = ref.ayah - 1)))
+            repeat(2) {
+                assertEquals("word $number", data.words(number, ref).single().gloss)
+            }
+        }
+        assertEquals(30, studyJuz(VerseReference(114, 6)))
+        assertEquals(1, opened.count { it == "morphology/juz30.tsv" })
+        assertEquals("word 1", data.words(1, juzStarts.first()).single().gloss)
+        assertEquals(2, opened.count { it == "morphology/juz1.tsv" })
+        assertTrue(data.words(31, VerseReference(114, 6)).isEmpty())
+    }
+
+    @Test fun arabicAndLatinSearch() {
+        val surah = Surah(2, "Al-Baqara", "سُورَةُ ٱلْبَقَرَةِ", 286, "Medinan")
+        val entry = SurahSearchName(surah)
+        for (query in listOf("2", "٢", "۲", "البقرة", "BaQara", "al baqarah", "البَقَرَةِ")) {
+            assertTrue(query, SearchQuery(query).matches(entry))
+        }
+        assertFalse(SearchQuery("٢١").matches(entry))
+    }
+
+    @Test fun searchSurahSpellingsAndDirectReferences() {
+        val first = Surah(1, "Al-Faatiha", "الفاتحة", 7, "Meccan")
+        val second = Surah(2, "Al-Baqara", "البقرة", 286, "Medinan")
+        val surahs = listOf(first, second)
+        listOf("Al Fātiḥah", "fatihah", "al-fatiha", "الفَاتِحَة").forEach {
+            assertTrue(it, SearchQuery(it).matches(SurahSearchName(first)))
+        }
+        assertTrue(SearchQuery("Baqarah").matches(SurahSearchName(second)))
+        assertTrue(SearchQuery("۲").matches(SurahSearchName(second)))
+        assertEquals(VerseReference(2, 255), SearchQuery(" ٢ : ٢٥٥ ").reference(surahs))
+        listOf("0:1", "1:8", "2:0", "2:287", "115:1", "2:9999999999").forEach {
+            assertNull(it, SearchQuery(it).reference(surahs))
+        }
+    }
+
+    @Test fun switchingSearchTabsReusesOnlyCompletedResultsForTheCurrentQuery() {
+        val saved = SearchResults()
+        val chapters = listOf(Surah(1, "First", "", 1, ""))
+        val edition = TranslationBook("EN", listOf(SearchText("a human")))
+        val partial = SearchIndex(chapters, english = edition)
+        val complete = SearchIndex(chapters, english = edition, indonesian = TranslationBook("ID", listOf(SearchText("manusia"))))
+        val hits = complete.find(SearchQuery("human"), TranslationLanguage.English)
+        saved.retain(SearchKind.Translation, partial, hits)
+        assertNull(saved[SearchKind.Translation])
+        saved.retain(SearchKind.Translation, complete, hits)
+        assertNull(saved[SearchKind.Concept])
+        assertSame(hits, saved[SearchKind.Translation])
+        assertNull(SearchResults()[SearchKind.Translation])
+    }
+
+    @Test fun translationSearchFindsPhrasesAndDeduplicatesBilingualMatches() {
+        val chapters = listOf(Surah(1, "First", "", 2, ""), Surah(2, "Second", "", 1, ""))
+        val index = SearchIndex(chapters,
+            english = TranslationBook("EN", listOf(SearchText("A kind word"), null, SearchText("name"))),
+            indonesian = TranslationBook("ID", listOf(SearchText("Kata baik"), SearchText("sabar"), SearchText("name")))
+        )
+        assertFalse(index.complete)
+        val phrase = index.find(SearchQuery("KIND  word"), TranslationLanguage.Indonesian).single()
+        assertEquals("kind word", phrase.text.substring(phrase.match))
+        assertEquals("EN", phrase.source)
+        assertEquals(VerseReference(1, 2), index.find(SearchQuery("Sabar"), TranslationLanguage.English).single().reference)
+        val both = index.find(SearchQuery("name"), TranslationLanguage.Indonesian).single()
+        assertEquals(VerseReference(2, 1), both.reference)
+        assertEquals("ID", both.source)
+        assertTrue(index.find(SearchQuery(" "), TranslationLanguage.Both).isEmpty())
+        assertTrue(index.find(SearchQuery("missing"), TranslationLanguage.Both).isEmpty())
+    }
+
+    @Test fun searchHighlightPreservesMarksAndWhitespace() {
+        val text = SearchText("مِثَالٌ   ثَانٍ")
+        assertEquals("مِثَالٌ", text.text.substring(text.match("مثال")!!))
+        assertEquals("ثَانٍ", text.text.substring(text.match("ثان")!!))
+        assertEquals(text.text, text.text.substring(text.match("مثال ثان")!!))
+    }
+
+    @Test fun shortAndMixedResponses() {
+        val en = "Patience brings peace."
+        val id = "Kesabaran membawa ketenangan."
+        assertTrue(LunaLanguage.English.acceptsProse(en))
+        assertTrue(LunaLanguage.Indonesian.acceptsProse(id))
+        for (language in listOf(LunaLanguage.English, LunaLanguage.Indonesian)) {
+            assertFalse(language.acceptsProse("$en $id"))
+            assertFalse(language.acceptsProse("$id $en"))
+            assertFalse(language.acceptsProse("هذه الآية تتحدث عن الرحمة"))
+        }
+        assertTrue(LunaLanguage.Auto.acceptsProse("هذه الآية تتحدث عن الرحمة"))
+    }
+
+    @Test fun invalidCacheIsNotAvailableOffline() {
+        val dir = Files.createTempDirectory("audio-test").toFile()
+        try {
+            val store = AudioStore(dir) { error("Network access") }
+            val surah = Surah(1, "", "", 7, "")
+            val reciter = Reciter.Afasy
+            for (url in reciter.urls(surah).values) {
+                val file = dir.resolve(url.substringAfter("/data/"))
+                checkNotNull(file.parentFile).mkdirs()
+                file.writeBytes(byteArrayOf(1))
+                assertNull(store.local(url))
+                file.writeBytes("ID3".toByteArray() + ByteArray(1024))
+                assertNull(store.local(url))
+            }
+            assertTrue(store.counts(reciter, listOf(surah)).isEmpty())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+}
