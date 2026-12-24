@@ -1,13 +1,39 @@
 package com.muttaqien.quranreader
 
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import java.io.IOException
 import java.nio.file.Files
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.Assert.*
 import org.junit.Test
 
 class ReaderRegressionTest {
+    @Test fun costExamplesShowSmallUsdAmountsAndRoundedRupiah() {
+        assertEquals("USD\u00a00.00013  ·  IDR\u00a02.40", CostExample.Search.amounts(AppLanguage.English))
+        assertEquals("USD\u00a00,00050  ·  IDR\u00a09,22", CostExample.Question.amounts(AppLanguage.Indonesian))
+        assertEquals("USD\u00a00.00050  ·  IDR\u00a09.22", CostExample.Question.amounts(AppLanguage.Arabic))
+    }
+
+    @Test fun searchExampleFillsOnlyThePhraseAndLeavesCursorAtEnd() {
+        for (example in listOf("patience during hardship", "sabar saat menghadapi kesulitan", "الصبر عند الشدائد")) {
+            var field: TextFieldValue? = null
+            val hint = searchExampleHint("“$example”.", example, TextLinkStyles()) { field = it }
+            assertNull(field)
+            val range = hint.getLinkAnnotations(0, hint.length).single()
+            assertEquals(example, hint.text.substring(range.start, range.end))
+            val link = range.item as LinkAnnotation.Clickable
+            requireNotNull(link.linkInteractionListener).onClick(link)
+            assertEquals(example, field?.text)
+            assertEquals(TextRange(example.length), field?.selection)
+        }
+    }
+
     @Test fun questionPreferenceControlsBothPromptAndResponseShape() {
         assertFalse("follow_ups" in lunaSchema(false))
         assertFalse("follow_ups" in questionInstructions(false))
@@ -19,15 +45,158 @@ class ReaderRegressionTest {
         }
     }
 
-    @Test fun bundledConceptsAgreeAcrossLanguagesAndHighlightTheArabicWord() {
+    private class SearchAssets {
         val assets = java.io.File("src/main/assets")
         val chapters = Regex("numberOfAyahs\":\\s*(\\d+)").findAll(assets.resolve("surahs.json").readText())
             .mapIndexed { i, match -> Surah(i + 1, "", "", match.groupValues[1].toInt(), "") }.toList()
         val text = java.util.zip.GZIPInputStream(assets.resolve("qpc_hafs_v22.dat").inputStream())
             .bufferedReader().use { it.readText() }
         val verses = Regex("\"([^\"]+)\"").findAll(text).map { it.groupValues[1] }.toList()
-        assertEquals(6236, verses.size)
+        init { assertEquals(6236, verses.size) }
         val concepts = ConceptIndex.read(assets.resolve("concepts.dat").inputStream(), chapters, verses)
+        fun finder(online: () -> Boolean = { true }) = AyahFinder(chapters, verses.map(::SearchText), { concepts }, online)
+    }
+
+    @Test fun aiSearchUsesLocalParallelVersesAndReferencesWithoutApi() = runBlocking {
+        val finder = SearchAssets().finder { false }
+        suspend fun local(text: String) = finder.find(text, { null }) { error("Unexpected API request") }
+        val death = listOf(VerseReference(3, 185), VerseReference(21, 35), VerseReference(29, 57))
+        for (phrase in listOf("setiap yang bernyawa pasti mati", "every soul shall taste death", "كل نفس ذائقة الموت")) {
+            val results = local(phrase)
+            assertEquals(phrase, death, results.hits.map { it.reference })
+            assertNull(results.destination)
+        }
+        assertEquals(VerseReference(2, 255), local("٢:٢٥٥").destination)
+        assertEquals(VerseReference(114, 6), local("114:6").destination)
+        assertTrue(local("2:287").hits.isEmpty())
+        assertEquals(344, local("manusia").hits.size)
+        val edition = TranslationBook("sample", listOf(SearchText("a cached translation")))
+        val book = SearchIndex(listOf(Surah(1, "", "", 1, "")), english = edition)
+        assertEquals(VerseReference(1, 1), finder.find("cached translation", { book }, null).destination)
+    }
+
+    @Test fun submittedDescriptionsUseAiBeforeLocalMatchesExceptForReferencesAndCache() = runBlocking {
+        var online = true
+        val finder = SearchAssets().finder { online }
+        var requests = 0
+        suspend fun search(text: String) = finder.find(text, { error("Unexpected translation scan") }) {
+            requests++
+            listOf(AyahCandidate("2:153", "استعينوا بالصبر والصلاة"))
+        }
+        assertEquals(VerseReference(2, 255), search("٢:٢٥٥").destination)
+        assertTrue(search("2:287").hits.isEmpty())
+        assertEquals(0, requests)
+        val first = search("patience during hardship")
+        assertEquals(VerseReference(2, 153), first.hits.single().reference)
+        assertTrue(first.hits.single().let { "وٰة" in it.text.substring(it.match) })
+        assertNull(first.localReason)
+        assertEquals(first, search("  Patience   during hardship "))
+        online = false
+        assertEquals(first, search("patience during hardship"))
+        assertEquals(1, requests)
+        online = true
+        search("manusia")
+        search("كل نفس ذائقة الموت")
+        assertEquals(3, requests)
+    }
+
+    @Test fun offlineExamplesInAllLanguagesAndInterruptedSearchesDoNotShadowAi() = runBlocking {
+        var online = false
+        val finder = SearchAssets().finder { online }
+        val example = "patience during hardship"
+        for (text in listOf(example, "sabar saat menghadapi kesulitan", "الصبر عند الشدائد")) {
+            val local = finder.find(text, { null }) { error("Unexpected request") }
+            assertEquals(text, listOf(VerseReference(2, 177)), local.hits.map { it.reference })
+            assertNull(local.destination)
+            assertEquals(R.string.ai_search_offline, local.localReason?.id)
+        }
+        val miss = assertThrows(LunaFailure::class.java) {
+            runBlocking { finder.find("patience without hardship", { null }) { error("Unexpected request") } }
+        }
+        assertEquals(R.string.ai_search_offline, miss.notice.id)
+        online = true
+        var calls = 0
+        val fallback = finder.find(example, { null }) {
+            calls++
+            throw LunaFailure(UiMessage(R.string.ai_search_limit))
+        }
+        assertEquals(R.string.ai_search_limit, fallback.localReason?.id)
+        assertEquals(VerseReference(2, 177), fallback.hits.single().reference)
+        assertEquals(1, calls)
+        val interrupted = finder.find(example, { null }) { calls++; throw IOException() }
+        assertEquals(R.string.api_interrupted, interrupted.localReason?.id)
+        val fresh = finder.find(example, { null }) { calls++; emptyList() }
+        assertTrue(fresh.hits.isEmpty())
+        assertNull(fresh.localReason)
+        assertEquals(3, calls)
+    }
+
+    @Test fun searchErrorsUseSearchCopyAndPreserveApiFailures() {
+        checkAyahSearchStatus("completed", null)
+        fun notice(status: String, reason: String?) = ayahSearchNotice(assertThrows(LunaFailure::class.java) {
+            checkAyahSearchStatus(status, reason)
+        }).id
+        assertEquals(R.string.ai_search_limit, notice("incomplete", "max_output_tokens"))
+        assertEquals(R.string.ai_search_incomplete, notice("incomplete", null))
+        assertEquals(R.string.ai_search_failed, notice("failed", null))
+        assertEquals(R.string.ai_search_failed, ayahSearchNotice(IllegalArgumentException()).id)
+        assertEquals(R.string.api_key_rejected, ayahSearchNotice(LunaFailure(UiMessage(R.string.api_key_rejected))).id)
+        assertEquals(R.string.api_reply_failure, lunaNotice(IllegalArgumentException()).id)
+    }
+
+    @Test fun aiSearchChecksEvidenceDeduplicatesAndCachesOnlyCompletedResults() = runBlocking {
+        val data = SearchAssets()
+        val finder = data.finder()
+        val first = AyahCandidate("2:255", "وسع كرسيه السماوات والأرض")
+        var calls = 0
+        suspend fun lookup(query: String) = finder.find(query, { null }) { calls++; listOf(first) }
+        val result = lookup("Where is the verse of the throne?")
+        assertEquals(VerseReference(2, 255), result.destination)
+        assertEquals(data.verses[261], result.hits.single().text)
+        assertEquals(result, lookup(" WHERE   is the verse of the throne? "))
+        assertEquals(1, calls)
+        val shared = finder.find("wording repeated in different chapters", { null }) {
+            listOf(AyahCandidate("3:185", "كل نفس ذائقة الموت"))
+        }
+        assertNull(shared.destination)
+        val bad = listOf(AyahCandidate("115:1", first.cue), first.copy(ref = "1:1"), first.copy(ref = "2:287"))
+        val other = "unverified query"
+        assertThrows(LunaFailure::class.java) { runBlocking { finder.find(other, { null }) { bad } } }
+        val mixed = finder.find(other, { null }) { bad + first + first }
+        assertEquals(1, mixed.hits.size)
+        assertNull(mixed.destination)
+        assertThrows(LunaFailure::class.java) { runBlocking { finder.find("an uncached idea", { null }, null) } }
+        for (unsafe in listOf("", "sk-" + "a".repeat(20), "a".repeat(MAX_AYAH_QUERY + 1))) {
+            assertThrows(IllegalArgumentException::class.java) { runBlocking { lookup(unsafe) } }
+        }
+        assertEquals(1, calls)
+    }
+
+    @Test fun concurrentSearchesShareOneRequestAndCancellationAllowsRetry() = runBlocking {
+        val finder = SearchAssets().finder()
+        var requests = 0
+        suspend fun lookup() = finder.find("a remembered verse with unfamiliar wording", { null }) {
+            requests++
+            yield()
+            if (requests == 1) throw CancellationException()
+            emptyList()
+        }
+        try {
+            lookup()
+            fail("Cancellation must propagate")
+        } catch (_: CancellationException) {
+            assertEquals(1, requests)
+        }
+        val first = async { lookup() }
+        val second = async { lookup() }
+        assertEquals(first.await(), second.await())
+        assertEquals(2, requests)
+    }
+
+    @Test fun bundledConceptsAgreeAcrossLanguagesAndHighlightTheArabicWord() {
+        val data = SearchAssets()
+        val chapters = data.chapters
+        val concepts = data.concepts
         val index = SearchIndex(chapters, concepts = concepts)
         assertTrue(index.complete)
         fun find(query: String) = index.find(SearchQuery(query), TranslationLanguage.Indonesian)
@@ -54,6 +223,15 @@ class ReaderRegressionTest {
         assertTrue(find("nonexistentconcept").isEmpty())
     }
 
+    @Test fun bookmarkListUsesUniqueValidReferencesInMushafOrder() {
+        val chapters = listOf(Surah(1, "", "", 7, ""), Surah(2, "", "", 286, ""), Surah(114, "", "", 6, ""))
+        val keys = setOf("114:6", "2:255", "2:10", "2:2", "1:7", "02:2", "2:287", "1:0", "3:1", "1", "2:1:3")
+        val rows = bookmarkEntries(keys, chapters)
+        assertEquals(listOf("1:7", "2:2", "2:10", "2:255", "114:6"),
+            rows.map { (surah, ayah) -> "${surah.number}:$ayah" })
+        assertTrue(bookmarkEntries(emptySet(), chapters).isEmpty())
+    }
+
     @Test fun bookmarkBackupsRoundTripAndMergeWithoutDuplicates() {
         val chapters = listOf(Surah(1, "", "", 7, ""), Surah(2, "", "", 286, ""))
         val original = setOf("2:255", "1:1", "1:7")
@@ -69,7 +247,7 @@ class ReaderRegressionTest {
         val file = BookmarkBackup.encode(setOf("1:1", "1:7")).decodeToString()
         for (bad in listOf("", "1:2", file.replace("v1", "v2"), file.substringBefore("End"),
             file.replace("1:7", "1:8"), file.replace("1:1", "0:1"), file.replace("1:7", "2:1"),
-            file.replace("1:7", "1:0"), file.replace("End 2", "End 1"), "x".repeat(65537))) {
+            file.replace("1:7", "1:1"), file.replace("1:7", "1:0"), file.replace("End 2", "End 1"), "x".repeat(65537))) {
             assertThrows(IllegalArgumentException::class.java) { BookmarkBackup.read(bad.byteInputStream(), chapters) }
         }
     }
@@ -276,6 +454,52 @@ class ReaderRegressionTest {
             assertFalse(language.acceptsProse("هذه الآية تتحدث عن الرحمة"))
         }
         assertTrue(LunaLanguage.Auto.acceptsProse("هذه الآية تتحدث عن الرحمة"))
+    }
+
+    @Test fun credentialsStayOutOfOtherInputs() {
+        val suffix = "x".repeat(32)
+        assertTrue(validOpenAiKey("sk-proj-$suffix"))
+        assertFalse(validOpenAiKey("sk-ant-api03-$suffix"))
+        assertTrue(looksLikeApiKey("query: AIza$suffix"))
+        assertTrue(looksLikeApiKey("token_sk-ant-api03-$suffix"))
+        assertFalse(looksLikeApiKey("patience during hardship"))
+    }
+
+    @Test fun legacyBookmarksProduceRestorableCanonicalReferences() {
+        val chapters = listOf(Surah(1, "", "", 7, ""))
+        val clean = canonicalBookmarks(setOf("01:1", "1:1", "1:07", "1:9", "bad"), chapters)
+        assertEquals(setOf("1:1", "1:7"), clean)
+        assertEquals(clean, BookmarkBackup.read(BookmarkBackup.encode(clean).inputStream(), chapters))
+    }
+
+    @Test fun commonArabicSpellingHighlightsUnmodifiedHafs() {
+        val data = SearchAssets()
+        val text = SearchText(data.verses[7 + 152])
+        val span = requireNotNull(text.match("بالصبر والصلاة"))
+        assertEquals(text.match("بالصبر والصلوة"), span)
+        assertTrue("وٰة" in text.text.substring(span))
+        assertNull(SearchText("قوة").match("قاة"))
+    }
+
+    @Test fun translationOutageDoesNotBlockAudioAndCancellationPropagates() = runBlocking {
+        val dir = Files.createTempDirectory("audio-queue").toFile()
+        try {
+            var attempts = 0
+            val store = AudioStore(dir) { attempts++; throw IOException("Audio endpoint") }
+            val chapter = Surah(1, "", "", 7, "")
+            try {
+                store.transfer(Reciter.Afasy, listOf(chapter), false, { throw IOException("Translation") }) {}
+                fail("The recording is unavailable")
+            } catch (e: IOException) {
+                assertEquals("Audio endpoint", e.message)
+            }
+            try {
+                store.transfer(Reciter.Afasy, listOf(chapter), false, { throw CancellationException() }) {}
+                fail("Cancellation must propagate")
+            } catch (_: CancellationException) {
+                assertEquals(1, attempts)
+            }
+        } finally { dir.deleteRecursively() }
     }
 
     @Test fun invalidCacheIsNotAvailableOffline() {

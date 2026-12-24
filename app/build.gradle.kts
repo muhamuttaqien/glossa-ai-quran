@@ -12,8 +12,8 @@ android {
         applicationId = "com.muttaqien.quranreader"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.5.2"
+        versionCode = 5
+        versionName = "1.5.3"
     }
 
     buildFeatures { compose = true }
@@ -26,6 +26,7 @@ android {
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20250517")
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui")

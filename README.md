@@ -1,44 +1,65 @@
-# Glossa AI — Qur'an Version
+# Glossa AI — Discover, Understand, and Reflect on the Qur’an through Prompting.
 
-**v1.5.2 · Android 8.0+ · Kotlin and Jetpack Compose**
+**v1.5.3 · Android 8.0+ · Kotlin and Jetpack Compose**
 
-Read, listen to and study the Qur'an one ayah at a time. Glossa AI preserves the 604-page Madinah Mushaf layout and its Uthmani script (Hafs from Asim).
+Read the 604-page Madinah Mushaf in Uthmani script, following the Hafs reading from Asim. Search for an ayah from memory, explore its Arabic grammar, or reflect on a daily verse. The reader works offline. You can also connect your preferred AI provider.
 
-[Reader guide](docs/reader.md) · [Sources and permissions](docs/sources.md) · [Light and dark settings preview](preview/glossa-quran-v1.5.2-preview.png)
+[Reader guide](docs/reader.md) · [AI setup](#choose-an-ai-provider) · [v1.5.3 preview](preview/glossa-quran-v1.5.3-preview.png) · [Sources and permissions](docs/sources.md) · [Build and test](#build-and-test)
 
-## Preview
+## Three ways to use Glossa AI
 
-![Glossa AI - Qur'an Version (v1.5.2) — Al-Baqara 2:8 selected in the Mushaf with suggested questions in Light and Dark](preview/glossa-quran-v1.5.2-ayah.png)
+*Select a preview to enlarge it. These interface mockups include an illustrative conversation.*
 
-*Interface mockup of the Glossa AI tab for Al-Baqara 2:8 in Light and Dark.*
+### Discover · AI Search
 
-## Start with an ayah
+Tap **G.** in Search and describe an ayah in your own words. Try **patience during hardship**. Tap the underlined example to edit it, then press **Search**. Glossa AI interprets your description and the app checks suggested passages against the Arabic text on your device. A clear match opens in the Mushaf. If several ayahs match, choose one from the list.
 
-Browse by surah or juz, or search for `2:255`. Long-press an ayah to open three tabs.
+<p align="center">
+  <a href="preview/glossa-quran-v1.5.2-search.png"><img src="preview/glossa-quran-v1.5.2-search.png" width="620" alt="AI Search with patience during hardship in the search field"></a>
+</p>
 
-| Tab | What you can do |
-| --- | --- |
-| **Translation** | Read English, Indonesian or both. Bookmark, share or listen to the selected ayah. |
-| **Morphology** | Explore 77,429 word entries across all 30 juz. Tap a word for grammar notes and examples from a glossary of 169 terms. |
-| **Glossa AI** | Ask about the selected ayah. The assistant can use up to two preceding and two following ayahs for context. |
+### Understand · Ayah Chat
 
-**Listen** plays a single ayah with speed and repeat controls. **Play** continues through the surah. For memorization, choose **⋮ → Play ayah range** and repeat a passage with one of six reciters.
+Long-press an ayah and open **Glossa AI**. Ask “What is the main message of this ayah?” or choose **Explain the Arabic wording** to explore its grammar. The selected ayah stays in focus, with up to two verses on either side for context.
 
-**Ayah of the Day** offers a verse from one of nine topics or all topics. Opening it keeps your place in **Continue reading**.
+<p align="center">
+  <a href="preview/glossa-quran-v1.5.2-ayah.png"><img src="preview/glossa-quran-v1.5.2-ayah.png" width="620" alt="Al-Baqara 2:8 highlighted in the Mushaf with two starter questions"></a>
+</p>
 
-## Search and offline access
+### Reflect · Ayah of the Day
 
-The Mushaf, Arabic text, morphology notes and concept search work offline from the first launch.
+Choose one of nine topics or keep **All topics**. Open the daily ayah to listen, then tap **Glossa AI** to ask how the ayah relates to its topic. For example, Ar-Rahmaan 55:5 invites a question about the sun, the moon, and the patterns we observe in nature. Your place in **Continue reading** stays unchanged.
 
-- **Concepts** links English and Indonesian terms to Arabic words. For example, `human` and `manusia` return the same verses. Coverage depends on the word glosses and curated synonyms.
-- **Translation** finds phrases in the translated text. The first full search downloads and caches both editions.
-- **Audio downloads** lets you save individual surahs or all 114 for a chosen reciter.
+<p align="center">
+  <a href="preview/glossa-quran-v1.5.2-daily.png"><img src="preview/glossa-quran-v1.5.2-daily.png" width="620" alt="Example Science conversation about Ar-Rahmaan 55:5 with three follow-up questions"></a>
+</p>
 
-## Settings and privacy
+## Read, study, and listen
 
-Choose English, Indonesian or Arabic for the interface and Light, Sepia or Dark for reading. **Settings → Bookmarks** exports verse references to a text file. Restoring a backup adds only missing bookmarks.
+- **Read offline.** Browse by surah or juz, jump to `2:255`, or search Arabic text. In **Arabic** search, terms such as `human` and `manusia` find the same verses using a built-in index of word meanings and synonyms.
+- **Bookmarks.** Saved ayahs appear in Mushaf order with a white ribbon. Tap a row to open the highlighted ayah.
+- **Translation** offers English, Indonesian, or both. The first full translation search downloads and caches both editions.
+- **Morphology** covers 77,429 word entries across all 30 juz. Tap a word to explore grammar notes and examples from a glossary of 169 terms.
+- **Listen** plays one ayah. **Play** continues through the surah. Select one of six reciters, repeat an ayah range, adjust listening speed, or download recitations for offline use. Audio downloads can continue if the translation service is unavailable.
 
-AI features are optional. In **Settings → Glossa AI**, enter your personal OpenAI API key, select a reply language and toggle question suggestions. Requests send your question and relevant verse context to OpenAI and may incur charges. Verify explanations against trusted sources.
+Choose English, Indonesian, or Arabic for the interface and a Light, Sepia, or Dark theme. Back up or restore saved ayahs under **Settings → Bookmarks**.
+
+## Choose an AI provider
+
+Open **Settings → Smart Assistant → Glossa AI**, select a provider, enter its API key, and tap **Test key**. Turn on Glossa AI and tap **Save**. The same selection applies to AI Search, Ayah Chat, and Ayah of the Day.
+
+| Provider | Model | API key |
+| --- | --- | --- |
+| OpenAI (default) | GPT-6 Luna | [OpenAI Platform](https://platform.openai.com/api-keys) |
+| Anthropic | Claude Haiku 5.5 | [Claude Console](https://platform.claude.com/settings/keys) |
+| Google | Gemini 3.5 Flash-Lite | [Google AI Studio](https://aistudio.google.com/apikey) |
+
+Each key is encrypted separately on the device. Only the selected provider receives new AI requests. **Cost Estimation** shows sample charges in USD and IDR for that model.
+
+- **Search** sends a new description when you press Search. Verse references and up to 32 recent searches per provider can be reused locally during the session.
+- **Chat** sends your question, verse context, and up to four previous exchanges. You can set a reply language and turn suggested questions on or off.
+
+Review the [privacy and usage notes](docs/reader.md#glossa-ai-for-personal-use) before connecting a provider. Check AI explanations against trusted sources.
 
 ## Build and test
 

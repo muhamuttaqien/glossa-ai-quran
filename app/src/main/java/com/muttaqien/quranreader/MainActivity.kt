@@ -415,6 +415,8 @@ private fun QuranApp(
                 hitMap.pageFor(VerseReference(1, 1))
                 chapters
             }
+            // Keep legacy references consistent across the list, actions and file export.
+            bookmarks = canonicalBookmarks(bookmarks, surahs)
         }
         catch (e: CancellationException) { throw e }
         catch (_: Exception) {
@@ -649,7 +651,7 @@ private fun QuranApp(
     val dailyBanner: @Composable () -> Unit = if (surahs.isEmpty()) ({}) else
         rememberDailyAyahBanner(repository, settings, surahs, downloads, reciter, luna)
     // Retain complete results only for the current search, including a visit to the reader.
-    val searchResults = remember(searchInput, language) { SearchResults() }
+    val searchResults = remember(searchInput, language, luna.keyVersion, luna.enabled) { SearchResults() }
     val reading = selected != null && !showSettings
     val darkSystemBars = reading || night
     val systemBarColor = if (darkSystemBars) Background else MaterialTheme.colorScheme.background
@@ -677,7 +679,7 @@ private fun QuranApp(
                 error = listError,
                 retry = { listRetry++ },
                 repository = repository, settings = settings, searchInput = searchInput,
-                dailyBanner = dailyBanner, searchResults = searchResults,
+                dailyBanner = dailyBanner, searchResults = searchResults, luna = luna,
                 changeSearch = { searchInput = it }, closeSearch = ::closeSearch,
                 openVerse = { ref, matchedLanguage ->
                     openBookmarked(surahs[ref.surah - 1], ref.ayah)
@@ -1189,7 +1191,7 @@ private fun RangeRepeatSelector(totalPlays: Int?, onSelect: (Int?) -> Unit) {
 @Composable
 private fun IndexScreen(
     repository: QuranRepository, settings: AppPreferences, searchInput: String?,
-    dailyBanner: @Composable () -> Unit, searchResults: SearchResults,
+    dailyBanner: @Composable () -> Unit, searchResults: SearchResults, luna: LunaAccess,
     changeSearch: (String) -> Unit, closeSearch: () -> Unit, openVerse: (VerseReference, TranslationLanguage?) -> Unit,
     surahs: List<Surah>, tab: Int, onTab: (Int) -> Unit,
     bookmarks: Set<String>, lastRead: VerseReference,
@@ -1206,7 +1208,7 @@ private fun IndexScreen(
     Column(modifier.fillMaxSize()) {
         if (searchInput != null && surahs.isNotEmpty()) {
             indexTabState.SaveableStateProvider("search") {
-                SurahSearch(repository, surahs, night, settings.translation, searchInput, searchResults, changeSearch, closeSearch, open, openVerse)
+                SurahSearch(repository, luna, surahs, night, settings.translation, searchInput, searchResults, changeSearch, closeSearch, open, openVerse)
             }
             return@Column
         }
@@ -1283,28 +1285,7 @@ private fun IndexScreen(
                 1 -> {
                     JuzList(night, openJuz, openSectionPage, Modifier.weight(1f), readingHeader)
                 }
-                else -> {
-                    val entries = bookmarks.asSequence().mapNotNull { key ->
-                        val parts = key.split(':')
-                        val surah = surahs.firstOrNull { it.number == parts.getOrNull(0)?.toIntOrNull() }
-                        val ayah = parts.getOrNull(1)?.toIntOrNull()
-                        if (surah != null && ayah != null && ayah in 1..surah.ayahCount) surah to ayah else null
-                    }.sortedWith(compareBy({ it.first.number }, { it.second })).toList()
-                    LazyColumn(Modifier.weight(1f)) {
-                        item("readingHeader") { readingHeader() }
-                        if (entries.isEmpty()) item { Text(ui(R.string.no_bookmarks), Modifier.padding(24.dp)) }
-                        items(entries, key = { "${it.first.number}:${it.second}" }) { (surah, ayah) ->
-                            Row(
-                                Modifier.fillMaxWidth().clickable { openBookmarked(surah, ayah) }.padding(22.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("${surah.displayName(ui.language)} • ${ui(R.string.verse, ayah)}", Modifier.weight(1f))
-                                Text("★", color = if (night) TextWhite else Gold)
-                            }
-                            HorizontalDivider()
-                        }
-                    }
-                }
+                else -> BookmarkList(bookmarks, surahs, night, Modifier.weight(1f), readingHeader, openBookmarked)
             }
         }
     }

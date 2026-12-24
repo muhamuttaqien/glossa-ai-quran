@@ -1,6 +1,8 @@
 package com.muttaqien.quranreader
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -105,6 +107,27 @@ class QuranRepository(private val context: Context) {
         // searchIndexes loads the chapter list before accessing this lazy value.
         context.assets.open("concepts.dat").use { ConceptIndex.read(it, requireNotNull(index), qpcHafsVerses) }
     }
+    // Results are session-only and specific to the provider that suggested them.
+    private val finders = (AiProvider.entries + null).associateWith {
+        lazy { AyahFinder(requireNotNull(index), arabicIndex, { concepts }, ::hasSearchConnection) }
+    }
+
+    private fun hasSearchConnection(): Boolean {
+        // If Android cannot report network state, let the request handle connectivity.
+        return try {
+            val manager = context.getSystemService(ConnectivityManager::class.java) ?: return true
+            val network = manager.activeNetwork ?: return false
+            manager.getNetworkCapabilities(network)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) != false
+        } catch (_: SecurityException) {
+            true
+        }
+    }
+
+    internal suspend fun findAyahs(query: String, client: LunaClient?): AyahMatches = withContext(Dispatchers.IO) {
+        surahs()
+        finders.getValue(client?.provider).value.find(query, ::savedTranslations, client?.let { it::findAyahs })
+    }
+
     private val searchLock = Mutex()
     @Volatile private var translationIndex: SearchIndex? = null
 
@@ -181,7 +204,7 @@ class QuranRepository(private val context: Context) {
         }
     }
 
-    // Fetch a fixed edition once. Search terms never leave the device.
+    // Fetch a fixed edition once. No query goes to the translation provider.
     private fun searchEdition(identifier: String, chapters: List<Surah>): TranslationBook {
         try {
             return fetch("quran/$identifier", "search-$identifier.json") { root ->

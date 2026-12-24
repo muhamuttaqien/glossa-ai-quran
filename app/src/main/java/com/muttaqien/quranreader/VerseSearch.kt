@@ -58,6 +58,7 @@ internal data class VerseHit(
 
 // Owned by one query and translation preference. Incomplete downloads stay retryable.
 internal class SearchResults {
+    var ayahMatches: AyahMatches? = null
     private val finished = mutableMapOf<SearchKind, List<VerseHit>>()
 
     operator fun get(kind: SearchKind) = finished[kind]
@@ -69,8 +70,13 @@ internal class SearchResults {
 internal class SearchText(val text: String) {
     private val normalized = text.searchKey().replace(WHITESPACE, " ")
 
+    // Hafs uses a superscript alif on waw in words such as الصلاة and الزكاة.
+    // Keep the normalized length identical so highlights use original offsets.
+    private val alternate = if ("وٰة" in text) text.replace("وٰة", "اة").searchKey().replace(WHITESPACE, " ") else null
+
     fun match(key: String): IntRange? {
-        val at = normalized.indexOf(key)
+        val literal = normalized.indexOf(key)
+        val at = if (literal >= 0) literal else alternate?.indexOf(key) ?: return null
         if (at < 0) return null
         if (text.length == normalized.length) return at until (at + key.length)
         // Map normalized Arabic text back to the original glyphs, including their marks.
