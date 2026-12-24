@@ -110,8 +110,8 @@ internal class LunaClient(private val readKey: () -> String, glossary: () -> Str
         context.put("preceding_ayahs", neighbors(ayah.number - ayah.precedingArabic.size, ayah.precedingArabic))
         context.put("following_ayahs", neighbors(ayah.number + 1, ayah.followingArabic))
         if (!wording) {
-            if (language != LunaLanguage.Indonesian) context.put("en.sahih", ayah.translationEn)
-            if (language != LunaLanguage.English) context.put("id.indonesian", ayah.translationId)
+            if (language != LunaLanguage.Indonesian && ayah.translationEn.isNotBlank()) context.put("en.sahih", ayah.translationEn)
+            if (language != LunaLanguage.English && ayah.translationId.isNotBlank()) context.put("id.indonesian", ayah.translationId)
         }
         if (ayah.morphology.isNotEmpty()) {
             context.put("word_notes", JSONArray().apply {

@@ -24,6 +24,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import java.time.Duration
@@ -91,7 +93,7 @@ private fun localDay(): Long {
 @Composable
 internal fun DailyAyahBanner(
     repository: QuranRepository, settings: AppPreferences, surahs: List<Surah>,
-    openInMushaf: (Surah, Int) -> Unit
+    player: VersePlayer, reciter: Reciter, luna: LunaAccess
 ) {
     val ui = LocalUi.current
     val topic = settings.dailyTopic
@@ -100,7 +102,7 @@ internal fun DailyAyahBanner(
     val today = localDay()
     val day = openedDay ?: today
     key(topic, day) {
-        var verse by remember { mutableStateOf<Pair<VerseReference, String>?>(null) }
+        var verse by remember { mutableStateOf<Pair<DailyPick, String>?>(null) }
         var failed by remember { mutableStateOf(false) }
         var retry by remember { mutableIntStateOf(0) }
         LaunchedEffect(retry) {
@@ -115,20 +117,19 @@ internal fun DailyAyahBanner(
             }
         }
         val daily = verse
-        val ref = daily?.first
+        val ref = daily?.first?.ref
         val surah = ref?.let { surahs[it.surah - 1] }
         ReadingBanner(
             title = ui(R.string.daily_ayah),
             subtitle = if (surah != null) ui.verseLabel(surah, ref.ayah)
                 else ui(if (failed) R.string.retry else R.string.loading),
-            containerColor = Color.Black, image = topic.background
+            containerColor = Color.Black, image = remember { topic.background(settings.dailySeed, day) }
         ) {
             if (failed) retry++ else openedDay = day
         }
         if (openedDay != null && surah != null) {
-            DailyAyahDialog(repository, settings, surah, ref.ayah, daily.second, close = { openedDay = null }) {
+            DailyAyahDialog(repository, settings, surah, daily.first, daily.second, player, reciter, luna) {
                 openedDay = null
-                openInMushaf(surah, ref.ayah)
             }
         }
     }
@@ -136,10 +137,23 @@ internal fun DailyAyahBanner(
 
 @Composable
 private fun DailyAyahDialog(
-    repository: QuranRepository, settings: AppPreferences, surah: Surah, ayah: Int, arabic: String,
-    close: () -> Unit, openInMushaf: () -> Unit
+    repository: QuranRepository, settings: AppPreferences, surah: Surah, pick: DailyPick,
+    arabic: String, player: VersePlayer, reciter: Reciter, luna: LunaAccess, close: () -> Unit
 ) {
     val ui = LocalUi.current
+    val ayah = pick.ref.ayah
+    val url = remember(surah, ayah, reciter) { reciter.urls(surah).getValue(ayah) }
+    var started by rememberSaveable { mutableStateOf(false) }
+    var chat by rememberSaveable { mutableStateOf(false) }
+    // A restored dialog must never resubmit an API request.
+    var question by remember { mutableStateOf<String?>(null) }
+    DisposableEffect(player, url) {
+        if (!started && !chat) {
+            started = true
+            player.play(url) {}
+        }
+        onDispose { player.stop() }
+    }
     var chapter by remember { mutableStateOf<Chapter?>(null) }
     var failed by remember { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
@@ -154,31 +168,93 @@ private fun DailyAyahDialog(
         }
     }
     val language = settings.translation
+    val loaded = chapter
+    val label = ui.verseLabel(surah, ayah)
+    val loadingOrRetry: @Composable () -> Unit = {
+        if (failed) {
+            Text(ui(R.string.translation_error))
+            TextButton(onClick = { retry++ }) { Text(ui(R.string.retry)) }
+        } else {
+            Text(ui(R.string.loading))
+        }
+    }
+    if (chat) {
+        var local by remember { mutableStateOf<Ayah?>(null) }
+        LaunchedEffect(loaded, retry) {
+            if (loaded == null && local == null) {
+                try {
+                    local = repository.localStudyAyah(pick.ref)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // The ongoing chapter request can still supply the study context.
+                }
+            }
+        }
+        val studyAyah = loaded?.verses?.get(ayah - 1) ?: local
+        Dialog(
+            onDismissRequest = { chat = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(
+                Modifier.padding(12.dp).widthIn(max = 560.dp).fillMaxWidth().fillMaxHeight(.85f).imePadding(),
+                shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface
+            ) {
+                Column(Modifier.padding(vertical = 8.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(label, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                        TextButton(onClick = close) { Text(ui(R.string.daily_close)) }
+                    }
+                    HorizontalDivider()
+                    if (studyAyah != null) {
+                        key(luna.keyVersion) {
+                            LunaChat(
+                                luna, surah, studyAyah, true, Modifier.weight(1f),
+                                initialQuestion = question, onQuestionStarted = { question = null }
+                            )
+                        }
+                    } else {
+                        Column(Modifier.padding(20.dp)) { loadingOrRetry() }
+                    }
+                }
+            }
+        }
+        return
+    }
     AlertDialog(
         onDismissRequest = close,
-        title = { Text(ui(R.string.daily_ayah), fontSize = 21.sp, fontFamily = FontFamily.Serif) },
-        text = {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                Text(ui.verseLabel(surah, ayah), fontWeight = FontWeight.SemiBold)
-                ArabicPassage(arabic, settings.theme == ReadingTheme.Dark)
-                val loaded = chapter
-                when {
-                    loaded != null -> {
-                        TranslationContent(loaded.verses[ayah - 1], language)
-                        Text(
-                            translationCredits(loaded, language), Modifier.padding(top = 12.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp
-                        )
-                    }
-                    failed -> {
-                        Text(ui(R.string.translation_error))
-                        TextButton(onClick = { retry++ }) { Text(ui(R.string.retry)) }
-                    }
-                    else -> Text(ui(R.string.loading))
+        title = {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(ui(R.string.daily_ayah), Modifier.weight(1f), fontSize = 21.sp, fontFamily = FontFamily.Serif)
+                TextButton(onClick = { if (player.active) player.stop() else player.play(url) {} }) {
+                    Text(ui(if (player.active) R.string.stop else R.string.listen))
                 }
             }
         },
+        text = {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                Text(label, fontWeight = FontWeight.SemiBold)
+                player.error?.let { Text(ui(it), color = MaterialTheme.colorScheme.error) }
+                ArabicPassage(arabic, settings.theme == ReadingTheme.Dark)
+                if (loaded != null) {
+                    TranslationContent(loaded.verses[ayah - 1], language)
+                    Text(
+                        translationCredits(loaded, language), Modifier.padding(top = 12.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp
+                    )
+                } else loadingOrRetry()
+            }
+        },
         dismissButton = { TextButton(onClick = close) { Text(ui(R.string.daily_close)) } },
-        confirmButton = { TextButton(onClick = openInMushaf) { Text(ui(R.string.daily_open)) } }
+        confirmButton = {
+            TextButton(onClick = {
+                player.stop()
+                question = pick.question
+                chat = true
+            }) { Text(ui(R.string.ai_name)) }
+        }
     )
 }

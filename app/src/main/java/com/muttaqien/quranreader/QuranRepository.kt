@@ -196,12 +196,21 @@ class QuranRepository(private val context: Context) {
 
     // Resolve the daily verse locally, even when translations have not been cached.
     internal suspend fun dailyAyah(topic: DailyTopic, seed: Long, day: Long) = withContext(Dispatchers.IO) {
-        val ref = context.assets.open("daily_ayah.csv").bufferedReader().useLines { rows ->
+        val pick = context.assets.open("daily_ayah.csv").bufferedReader().useLines { rows ->
             pickDailyAyah(rows, topic, seed, day)
         }
+        val ref = pick.ref
         val numbers = verseNumbers(ref.surah)
         require(ref.ayah in 1..numbers.count())
-        ref to qpcHafsVerses[numbers.first + ref.ayah - 2]
+        pick to qpcHafsVerses[numbers.first + ref.ayah - 2]
+    }
+
+    // The daily chat can start before the bilingual chapter is available.
+    internal suspend fun localStudyAyah(ref: VerseReference): Ayah = withContext(Dispatchers.IO) {
+        val numbers = verseNumbers(ref.surah)
+        require(ref.ayah in 1..numbers.count())
+        makeAyah(ref, numbers.first + ref.ayah - 1, numbers, checkNotNull(hitMap.pageFor(ref)),
+            studyJuz(ref), indonesian = "", english = "")
     }
 
     private fun JSONObject.verifiedAyahs(surah: Int, numbers: IntRange): JSONArray {
