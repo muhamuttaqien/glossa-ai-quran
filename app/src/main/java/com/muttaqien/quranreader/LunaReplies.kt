@@ -23,7 +23,10 @@ private val englishMarkers = """
     here means meaning refers indicates example describes verb noun subject object pronoun word
     verse phrase sentence because there used show shows relationship between explain role
     context grammar message main emphasis difference form purpose these those more makes yes no why faith god mercy
-    meaning examples explanation translation subject object emphasis conclusion summary
+    examples explanation translation conclusion summary each also if then than which we our you your
+    us always never will through after before according its may must here other both only one two
+    patience brings peace trust prayer learn teaches reminds gratitude guides guidance wisdom kindness
+    compassion righteousness forgiveness comes gives strengthens hearts believers sincere hope steadfast
 """.trim().split(Regex("\\s+")).toSet()
 private val indonesianMarkers = """
     yang dan atau tetapi melainkan tidak bukan dengan dalam pada dari di ke untuk sebagai karena
@@ -31,27 +34,49 @@ private val indonesianMarkers = """
     kata ayat arti makna berarti menunjukkan menjelaskan merujuk tersebut kalimat bahasa bentuk
     contoh subjek objek kerja ganti sifat peran fungsi digunakan mengandung menegaskan bahwa
     agar lebih jika juga pesan utama hubungan antara penjelasan maksud perbedaan konteks
-    jelaskan penggunaannya artinya dapat bisa disebut secara oleh hanya mengajarkan sebutkan ya benar tidak simpulan kesimpulan terjemahan rahmat iman
+    jelaskan penggunaannya artinya dapat bisa disebut secara oleh hanya mengajarkan sebutkan ya benar simpulan kesimpulan terjemahan rahmat iman
+    setiap selalu sungguh maka setelah sebelum bagi kami kamu engkau mu pun serta telah sudah akan harus
+    kesabaran membawa ketenangan sabar doa mengingatkan rasa syukur petunjuk ilmu kasih sayang
+    hikmah hidayah ampunan hati ikhlas memberi orang beriman menguatkan baik tetap
 """.trim().split(Regex("\\s+")).toSet()
 private val latinWords = Regex("[a-z]+")
 private val arabicRun = Regex("""[\u0600-\u06ff]+(?:[ \t]+[\u0600-\u06ff]+)*""")
 
+// Use word formation as supporting evidence for short prose without function words.
+// Neutral names and transliterated grammar terms should not decide a sentence's language.
+private fun languageSignal(word: String): Int = when {
+    word in englishMarkers -> 2
+    word in indonesianMarkers -> -2
+    word.length < 6 -> 0
+    word.endsWith("nya") || word.endsWith("kan") ||
+        word.startsWith("ke") && word.endsWith("an") ||
+        word.startsWith("meng") || word.startsWith("meny") -> -1
+    word.endsWith("ness") || word.endsWith("tion") || word.endsWith("ing") ||
+        word.endsWith("ment") || word.endsWith("fully") -> 1
+    else -> 0
+}
+
+private val clauseBreak = Regex("""[\n.!?؟;:،,]+""")
+
 internal fun LunaLanguage.acceptsProse(text: String): Boolean {
     if (this == LunaLanguage.Auto) return true
-    val expected = if (this == LunaLanguage.English) englishMarkers else indonesianMarkers
-    val other = if (this == LunaLanguage.English) indonesianMarkers else englishMarkers
-    var total = 0
-    var contrary = 0
-    for (line in text.lowercase().split(Regex("""[\n.!?؟]+"""))) {
-        val words = latinWords.findAll(line).map { it.value }.toList()
-        val good = words.count { it in expected }
-        val bad = words.count { it in other }
-        if (bad > good && (bad >= 2 || good == 0 && words.size <= 3)) return false
-        if (arabicRun.findAll(line).any { it.value.count(Char::isLetter) > 55 }) return false
-        total += good
-        contrary += bad
+    val direction = if (this == LunaLanguage.English) 1 else -1
+    var evidence = 0
+    for (clause in text.lowercase().split(clauseBreak)) {
+        if (arabicRun.findAll(clause).any { it.value.count(Char::isLetter) > 55 }) return false
+        var balance = 0
+        var opposing = 0
+        for (match in latinWords.findAll(clause)) {
+            val score = languageSignal(match.value) * direction
+            balance += score
+            // A single borrowed term is common. A run of opposing cues indicates a switch.
+            if (score > 0) opposing = 0 else opposing -= score
+            if (opposing >= 4) return false
+        }
+        if (balance <= -2) return false
+        evidence += balance
     }
-    return total > contrary
+    return evidence > 0
 }
 
 // Catch a pasted credential even when it follows prose or spans a separate line.

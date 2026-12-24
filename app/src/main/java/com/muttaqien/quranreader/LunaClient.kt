@@ -93,6 +93,8 @@ internal class LunaClient(private val readKey: () -> String, glossary: () -> Str
             Phrase each question as the reader would ask it. Avoid quizzes and offers of help.
             Use the same required reply language, plain text and a question mark. Keep each
             question under 100 characters. For wording questions, stay focused on Arabic grammar.
+            Before responding, check each sentence and follow-up against the language rule.
+            Rewrite mismatched prose in the requested language while preserving Arabic quotations.
             Use these grammar terms when relevant, explaining them in the required language:
             $terms
             ${language.replyRule} Use complete sentences in that language, including each follow-up.

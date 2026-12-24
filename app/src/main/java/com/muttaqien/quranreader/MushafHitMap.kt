@@ -20,6 +20,31 @@ class MushafHitMap(private val context: Context) {
             JSONObject(it.readText())
         }
     }
+    // Whole-line rectangles can overlap even when individual words do not.
+    private val edgeWords by lazy {
+        context.assets.open("mushaf/touch_edges.json").bufferedReader().use { JSONObject(it.readText()) }
+    }
+
+    private fun resolveOverlap(page: Int, x: Float, y: Float, candidates: List<VerseReference>): VerseReference? {
+        val words = edgeWords.optJSONArray(page.toString()) ?: return null
+        var nearest: VerseReference? = null
+        var best = Float.POSITIVE_INFINITY
+        for (i in 0 until words.length()) {
+            val word = words.getJSONArray(i)
+            val ref = VerseReference(word.getInt(1), word.getInt(2))
+            if (ref !in candidates) continue
+            val area = imageArea(word)
+            val dx = maxOf(area.left - x, 0f, x - area.right)
+            val dy = maxOf(area.top - y, 0f, y - area.bottom)
+            val distance = dx * dx + dy * dy
+            if (distance < best) {
+                best = distance
+                nearest = ref
+            }
+        }
+        return nearest
+    }
+
     private val versePages: Map<VerseReference, Int> by lazy {
         buildMap {
             for (page in 1..604) {
@@ -68,7 +93,7 @@ class MushafHitMap(private val context: Context) {
         // An exact press on a printed segment should always select it. The old
         // fixed boundary exclusion rejected most of the short 2:1 segment.
         val exact = areas.filter { (_, area) -> area.contains(x, y) }.map { it.first }.distinct()
-        if (exact.size > 1) return null
+        if (exact.size > 1) return resolveOverlap(page, x, y, exact)
         if (exact.size == 1) return exact.first()
 
         // Allow a small miss beside a printed segment, but choose the nearest

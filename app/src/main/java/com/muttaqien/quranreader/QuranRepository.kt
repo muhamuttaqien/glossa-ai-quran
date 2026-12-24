@@ -71,39 +71,32 @@ class QuranRepository(private val context: Context) {
         }
     }
 
-    suspend fun juzStart(juz: Int): VerseReference = withContext(Dispatchers.IO) {
+    fun juzStart(juz: Int): VerseReference {
         require(juz in 1..30)
-        fetch("juz/$juz/quran-uthmani?limit=1", "juz-start-$juz.json") { root ->
-            val first = root.getJSONObject("data").getJSONArray("ayahs").getJSONObject(0)
-            val surah = first.getJSONObject("surah").getInt("number")
-            val ayah = first.getInt("numberInSurah")
-            require(first.optInt("juz", juz) == juz && surah in 1..114 && ayah > 0)
-            VerseReference(surah, ayah)
-        }
+        return juzStarts[juz - 1]
     }
 
     suspend fun surahs(): List<Surah> = index ?: withContext(Dispatchers.IO) {
-        fetch("surah", "surahs.json") { root ->
-            val data = root.getJSONArray("data")
-            require(data.length() == 114)
-            List(data.length()) { i ->
-                val item = data.getJSONObject(i)
-                require(item.getInt("number") == i + 1 && item.getInt("numberOfAyahs") > 0)
-                Surah(
-                    i + 1, item.getString("englishName"),
-                    item.getString("name"), item.getInt("numberOfAyahs"),
-                    item.getString("revelationType")
-                )
-            }.also { require(it.sumOf(Surah::ayahCount) == 6236) }
-        }.also { index = it }
+        val data = context.assets.open("surahs.json").bufferedReader().use { JSONArray(it.readText()) }
+        require(data.length() == 114)
+        List(data.length()) { i ->
+            val item = data.getJSONObject(i)
+            require(item.getInt("number") == i + 1 && item.getInt("numberOfAyahs") > 0)
+            Surah(
+                i + 1, item.getString("englishName"),
+                item.getString("name"), item.getInt("numberOfAyahs"),
+                item.getString("revelationType")
+            )
+        }.also {
+            require(it.sumOf(Surah::ayahCount) == 6236)
+            index = it
+        }
     }
 
     internal suspend fun prepareOfflineChapter(number: Int) = withContext(Dispatchers.IO) {
         chapter(number)
         val cache = context.filesDir.resolve("quran-cache")
-        if (cache.resolve("surahs.json").length() == 0L ||
-            cache.resolve("chapter-bilingual-$number.json").length() == 0L
-        ) throw IOException("Could not save chapter for offline playback")
+        if (cache.resolve("chapter-bilingual-$number.json").length() == 0L) throw IOException("Could not save chapter for offline playback")
     }
 
     // Tie every edition and recording to the same local QPC row before exposing it to the reader.

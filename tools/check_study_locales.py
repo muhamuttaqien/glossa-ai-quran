@@ -43,6 +43,12 @@ def check():
             assert key == f"{ref}:{positions[ref]}", key
             assert re.search("[A-Za-z]", indonesian) and "??" not in indonesian, key
             assert re.search("[ء-ي]", arabic) and not re.search("[A-Za-z]", arabic), key
+            assert indonesian == " ".join(indonesian.split()), key
+            assert not re.search(r"orang-oang|orang-oarng|sesunguhnya|dmikian|apai neraka|nereka|dam Allah|RAsul", indonesian), key
+            if key in ("4:3:24", "4:24:7", "4:25:13", "4:36:24"):
+                assert "المملوكون" in arabic, key
+            if key == "4:33:10":
+                assert "الحلف" in arabic
             glosses[key] = indonesian
             if len(word) == 3:
                 assert ref in ("2:1", "3:1")
@@ -53,6 +59,8 @@ def check():
     # Regression checks for a source split, nulls and the final word after realignment.
     for key, expected in {"2:2:4": "keraguan", "2:181:3": "setelah", "2:181:11": "Allah",
                           "2:197:29": "akal budi", "4:147:11": "Maha Mengetahui",
+                          "4:24:3": "para perempuan", "4:56:2": "orang-orang yang",
+                          "7:36:8": "neraka", "9:24:29": "dan Allah",
                           "4:148:1": "tidak", "5:100:12": "wahai para pemilik",
                           "7:1:1": "Alif Lām Mīm Ṣād", "8:6:4": "setelah",
                           "8:6:5": "menjadi jelas", "9:92:23": "mereka infakkan"}.items():
