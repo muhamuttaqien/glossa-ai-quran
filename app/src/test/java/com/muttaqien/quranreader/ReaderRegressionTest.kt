@@ -8,6 +8,26 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ReaderRegressionTest {
+    @Test fun listenControlsCycleWithoutChangingTheOtherSetting() {
+        var options = ListenOptions(totalPlays = 3, pass = 2)
+        for (speed in listOf(1.25f, 1.5f, 0.5f, 0.75f, 1f, 1.25f)) {
+            options = options.cycleSpeed()
+            assertEquals(ListenOptions(3, 2, speed), options)
+        }
+        for (count in listOf(5, 10, null, 1, 2, 3)) {
+            options = options.cycleRepeat()
+            assertEquals(ListenOptions(count, 1, 1.25f), options)
+        }
+    }
+
+    @Test fun listenProgressStaysInBoundsWithMissingOrLateTimestamps() {
+        assertEquals(0f, ListenOptions.progress(100, -1))
+        assertEquals(0f, ListenOptions.progress(0, 0))
+        assertEquals(0f, ListenOptions.progress(-1, 100))
+        assertEquals(0.25f, ListenOptions.progress(3000, 12000))
+        assertEquals(1f, ListenOptions.progress(12001, 12000))
+    }
+
     @Test fun listenSkipsThreeSecondsOnlyWithinTheSelectedRecording() {
         assertEquals(2000, ListenOptions.seekTarget(5000, 12000, false))
         assertEquals(8000, ListenOptions.seekTarget(5000, 12000, true))

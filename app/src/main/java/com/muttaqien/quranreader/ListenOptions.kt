@@ -6,6 +6,10 @@ internal data class ListenOptions(
     val pass: Int = 1,
     val speed: Float = 1f
 ) {
+    fun cycleRepeat() = copy(totalPlays = counts[(counts.indexOf(totalPlays) + 1) % counts.size], pass = 1)
+
+    fun cycleSpeed() = copy(speed = speeds[(speeds.indexOf(speed) + 1) % speeds.size])
+
     fun nextPass(): ListenOptions? = when {
         totalPlays == null -> this
         pass < totalPlays -> copy(pass = pass + 1)
@@ -16,6 +20,9 @@ internal data class ListenOptions(
         val counts = listOf(1, 2, 3, 5, 10, null)
         val speeds = listOf(1f, 1.25f, 1.5f, 0.5f, 0.75f)
         const val seekSeconds = 3
+
+        fun progress(positionMs: Int, durationMs: Int): Float =
+            if (durationMs <= 0) 0f else (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
 
         fun seekTarget(positionMs: Int, durationMs: Int, forward: Boolean): Int? {
             if (durationMs <= 0 || positionMs < 0) return null
