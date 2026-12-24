@@ -1,5 +1,9 @@
 package com.muttaqien.quranreader
 
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import java.io.IOException
 import java.nio.file.Files
 import kotlinx.coroutines.CancellationException
@@ -10,6 +14,20 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ReaderRegressionTest {
+    @Test fun searchExampleFillsOnlyThePhraseAndLeavesCursorAtEnd() {
+        for (example in listOf("patience during hardship", "sabar saat menghadapi kesulitan", "الصبر عند الشدائد")) {
+            var field: TextFieldValue? = null
+            val hint = searchExampleHint("“$example”.", example, TextLinkStyles()) { field = it }
+            assertNull(field)
+            val range = hint.getLinkAnnotations(0, hint.length).single()
+            assertEquals(example, hint.text.substring(range.start, range.end))
+            val link = range.item as LinkAnnotation.Clickable
+            requireNotNull(link.linkInteractionListener).onClick(link)
+            assertEquals(example, field?.text)
+            assertEquals(TextRange(example.length), field?.selection)
+        }
+    }
+
     @Test fun questionPreferenceControlsBothPromptAndResponseShape() {
         assertFalse("follow_ups" in lunaSchema(false))
         assertFalse("follow_ups" in questionInstructions(false))

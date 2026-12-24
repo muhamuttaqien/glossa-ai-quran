@@ -41,7 +41,8 @@
     <string name="ayah">Ayat %1$d</string>
     <string name="ai_search">Pencarian Glossa AI</string>
     <string name="ask_ayah">Cari ayat berdasarkan makna…</string>
-    <string name="ai_search_hint">Ceritakan kepada Glossa AI ayat yang Anda cari dengan kata-kata sendiri. Coba cari “setiap yang bernyawa pasti mati” atau “sabar saat menghadapi kesulitan”.</string>
+    <string name="ai_search_hint">Temukan ayat yang Anda cari dengan kata-kata sendiri bersama Glossa AI. Coba cari “%1$s”.</string>
+    <string name="ai_search_example">sabar saat menghadapi kesulitan</string>
     <string name="ai_search_off">Pencarian lokal tersedia. Aktifkan Glossa AI di Pengaturan untuk mencari berdasarkan makna.</string>
     <string name="ayah_query_limit">Batasi pencarian hingga %1$d karakter.</string>
     <string name="unverified_ayah">Ayat yang disarankan belum dapat diverifikasi. Coba gunakan kata lain.</string>

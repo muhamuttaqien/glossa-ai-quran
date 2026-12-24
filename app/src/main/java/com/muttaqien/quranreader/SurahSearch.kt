@@ -20,12 +20,18 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -43,6 +49,8 @@ internal fun ColumnScope.SurahSearch(
     val ui = LocalUi.current
     val focus = LocalFocusManager.current
     val requester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    var field by remember { mutableStateOf(TextFieldValue(input, TextRange(input.length))) }
     var focusOnOpen by rememberSaveable { mutableStateOf(true) }
     LaunchedEffect(Unit) {
         if (focusOnOpen) {
@@ -119,11 +127,14 @@ internal fun ColumnScope.SurahSearch(
             if (pending == text) pending = null
         }
     }
-    fun edit(value: String) {
+    fun edit(value: TextFieldValue) {
+        val changed = value.text != field.text
+        field = value
+        if (!changed) return
         pending = null
         restore = null
         list.requestScrollToItem(0)
-        change(value)
+        change(value.text)
     }
     fun submit() {
         focus.clearFocus()
@@ -145,7 +156,7 @@ internal fun ColumnScope.SurahSearch(
             Icon(Icons.AutoMirrored.Filled.ArrowBack, ui(R.string.back))
         }
         OutlinedTextField(
-            input, onValueChange = ::edit, singleLine = true,
+            field, onValueChange = ::edit, singleLine = true,
             placeholder = {
                 Text(ui(if (ai) R.string.ask_ayah else R.string.search_quran),
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -163,7 +174,7 @@ internal fun ColumnScope.SurahSearch(
             },
             trailingIcon = if (input.isEmpty()) null else ({
                 Row {
-                    IconButton(onClick = { edit("") }) {
+                    IconButton(onClick = { edit(TextFieldValue()) }) {
                         Icon(Icons.Filled.Close, ui(R.string.clear_search), Modifier.size(19.dp))
                     }
                     if (ai) IconButton(onClick = ::submit, enabled = pending == null && input.isNotBlank()) {
@@ -188,8 +199,20 @@ internal fun ColumnScope.SurahSearch(
                 TextButton(onClick = { pending = null }) { Text(ui(R.string.cancel)) }
             }
             error != null -> Text(ui(error), padding, color = MaterialTheme.colorScheme.error)
-            results == null -> Text(ui(if (luna.enabled) R.string.ai_search_hint else R.string.ai_search_off),
-                padding, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            results == null && luna.enabled -> {
+                val example = ui(R.string.ai_search_example)
+                val hint = ui(R.string.ai_search_hint, example)
+                val linkStyle = TextLinkStyles(style = SpanStyle(
+                    color = MaterialTheme.colorScheme.onSurface, textDecoration = TextDecoration.Underline
+                ))
+                Text(searchExampleHint(hint, example, linkStyle) {
+                    edit(it)
+                    requester.requestFocus()
+                    keyboard?.show()
+                }, padding, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            results == null -> Text(ui(R.string.ai_search_off), padding,
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             results.isEmpty() -> Text(ui(R.string.no_search_results), padding)
             else -> LazyColumn(Modifier.weight(1f), state = list) {
                 item {
@@ -263,6 +286,18 @@ internal fun ColumnScope.SurahSearch(
                 Text(ui(message), Modifier.padding(22.dp))
             }
         }
+    }
+}
+
+internal fun searchExampleHint(
+    hint: String, example: String, style: TextLinkStyles, fill: (TextFieldValue) -> Unit
+) = buildAnnotatedString {
+    append(hint)
+    val start = hint.indexOf(example)
+    if (start >= 0 && example.isNotEmpty()) {
+        addLink(LinkAnnotation.Clickable("search_example", style) {
+            fill(TextFieldValue(example, TextRange(example.length)))
+        }, start, start + example.length)
     }
 }
 

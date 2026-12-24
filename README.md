@@ -32,7 +32,7 @@ The Mushaf, Arabic text, morphology notes and concept search work offline from t
 
 - **Arabic** highlights the Arabic words that match an English or Indonesian search term. For example, `human` and `manusia` return the same verses. Coverage depends on the word glosses and curated synonyms.
 - **Translation** finds phrases in the translated text. The first full search downloads and caches both editions.
-- Tap **G.** to search by meaning. Press **Search** to check local data first. If needed, Glossa AI sends only the search phrase to OpenAI. A clear match opens in the Mushaf. For several matches, choose a verse from the list.
+- Tap **G.** to search by meaning. Type your own phrase or tap the underlined example to fill the search field. Press **Search** to check local data first. If needed, Glossa AI sends only the search phrase to OpenAI. A clear match opens in the Mushaf. For several matches, choose a verse from the list.
 - **Audio downloads** lets you save individual surahs or all 114 for a chosen reciter.
 
 ## Settings and privacy
