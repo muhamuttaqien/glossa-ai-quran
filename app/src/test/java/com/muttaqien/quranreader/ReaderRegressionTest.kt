@@ -154,6 +154,15 @@ class ReaderRegressionTest {
         assertTrue(find("nonexistentconcept").isEmpty())
     }
 
+    @Test fun bookmarkListUsesUniqueValidReferencesInMushafOrder() {
+        val chapters = listOf(Surah(1, "", "", 7, ""), Surah(2, "", "", 286, ""), Surah(114, "", "", 6, ""))
+        val keys = setOf("114:6", "2:255", "2:10", "2:2", "1:7", "02:2", "2:287", "1:0", "3:1", "1", "2:1:3")
+        val rows = bookmarkEntries(keys, chapters)
+        assertEquals(listOf("1:7", "2:2", "2:10", "2:255", "114:6"),
+            rows.map { (surah, ayah) -> "${surah.number}:$ayah" })
+        assertTrue(bookmarkEntries(emptySet(), chapters).isEmpty())
+    }
+
     @Test fun bookmarkBackupsRoundTripAndMergeWithoutDuplicates() {
         val chapters = listOf(Surah(1, "", "", 7, ""), Surah(2, "", "", 286, ""))
         val original = setOf("2:255", "1:1", "1:7")
