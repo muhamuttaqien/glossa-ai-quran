@@ -124,7 +124,9 @@
     <string name="chapter_error">Ayat gagal dimuat. Coba lagi.</string>
     <string name="translation_error">Terjemahan halaman ini gagal dimuat. Coba lagi.</string>
     <string name="audio_missing">Audio ayat %1$d tidak tersedia.</string>
-    <string name="playback_error">Audio gagal diputar. Periksa koneksi Anda dan coba lagi.</string>
+    <string name="playback_error">Audio ayat %1$d gagal diputar. Coba lagi atau pilih qari lain.</string>
+    <string name="playback_offline">Audio ayat %1$d untuk qari ini belum tersedia secara offline. Sambungkan ke internet lalu coba lagi.</string>
+    <string name="playback_unreadable">Unduhan audio ayat %1$d tidak bisa dibaca. Unduh ulang surah ini di Pengaturan.</string>
     <string name="ai_settings">Pengaturan Glossa AI</string>
     <string name="ai_name">Glossa AI</string>
     <string name="ai_setup_action">Atur</string>

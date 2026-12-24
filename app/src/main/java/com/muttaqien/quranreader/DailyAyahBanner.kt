@@ -249,7 +249,7 @@ private fun DailyAyahDialog(
                     .verticalScroll(rememberScrollState())
             ) {
                 Text(label, fontWeight = FontWeight.SemiBold)
-                player.error?.let { Text(ui(it), color = MaterialTheme.colorScheme.error) }
+                player.error?.let { Text(ui(it, ayah), color = MaterialTheme.colorScheme.error) }
                 ArabicPassage(arabic, settings.theme == ReadingTheme.Dark)
                 if (loaded != null) {
                     TranslationContent(loaded.verses[ayah - 1], language)

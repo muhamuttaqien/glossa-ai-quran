@@ -1048,8 +1048,8 @@ private fun QuranApp(
                         if (!showControls) {
                             HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
                         }
-                        if (player.error != null && currentVerse == ayah.number - 1) {
-                            Text(ui(R.string.playback_error), Modifier.padding(horizontal = 20.dp),
+                        player.error?.takeIf { currentVerse == ayah.number - 1 }?.let { message ->
+                            Text(ui(message, ayah.number), Modifier.padding(horizontal = 20.dp),
                                 color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                         }
                         // Keep Listen within reach of the right thumb in either layout direction.
@@ -1804,7 +1804,12 @@ private fun PlayerBar(
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
             }
-            player.error?.let { Text(ui(it), color = Color(0xFFFFA598), fontSize = 12.sp) }
+            player.error?.let { message ->
+                Text(
+                    ui(message, verse + 1), Modifier.fillMaxWidth(), color = Color(0xFFFFA598),
+                    fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center
+                )
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 val canGoPrevious = verse > (range?.first ?: 0) && !audioLoading
                 val canGoNext = verse in 0 until (range?.last ?: count - 1) && !audioLoading

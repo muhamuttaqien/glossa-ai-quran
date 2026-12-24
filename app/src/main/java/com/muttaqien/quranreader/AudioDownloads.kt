@@ -1,6 +1,8 @@
 package com.muttaqien.quranreader
 
 import android.app.Application
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -30,8 +32,25 @@ internal class AudioDownloads(app: Application) : AndroidViewModel(app) {
     // The reader and daily dialog share downloaded files, never playback state.
     fun newPlayer() = VersePlayer(
         onUnreadable = { repair(it, true) },
-        localPath = ::playbackPath
+        localPath = ::playbackPath,
+        streamError = ::streamError
     )
+
+    // Only consult network state after a stream fails. Never gate offline files or playback.
+    private fun streamError(url: String): Int {
+        if (store.hasFile(url) && store.local(url) == null) return R.string.playback_unreadable
+        val manager = getApplication<Application>().getSystemService(ConnectivityManager::class.java)
+            ?: return R.string.playback_error
+        return try {
+            val network = manager.activeNetwork ?: return R.string.playback_offline
+            val capabilities = manager.getNetworkCapabilities(network)
+            if (capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == false) {
+                R.string.playback_offline
+            } else R.string.playback_error
+        } catch (_: SecurityException) {
+            R.string.playback_error
+        }
+    }
 
     fun playbackPath(url: String): String? {
         val file = store.local(url)
