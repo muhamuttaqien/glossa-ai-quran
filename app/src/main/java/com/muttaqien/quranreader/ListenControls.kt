@@ -38,7 +38,9 @@ internal fun ListenControls(player: VersePlayer, onStop: () -> Unit) {
     val options = player.listenOptions ?: return
     val ui = LocalUi.current
     val ready = !player.loading && player.error == null
-    // Reserve space for the longest rate so cycling never moves the controls.
+    // Reserve space for two digits and the longest speed so neither control shifts on tap.
+    val countWidth = with(LocalDensity.current) { 18.sp.toDp() }
+    val repeatWidth = maxOf(56.dp, 38.dp + countWidth)
     val speedWidth = with(LocalDensity.current) { maxOf(56.dp, 44.sp.toDp() + 6.dp) }
     val transport = @Composable {
         IconButton(onClick = onStop, modifier = Modifier.semantics { contentDescription = ui(R.string.stop) }) {
@@ -74,11 +76,11 @@ internal fun ListenControls(player: VersePlayer, onStop: () -> Unit) {
         }
         IconButton(
             onClick = player::cycleListenRepeat,
-            modifier = Modifier.width(56.dp).semantics {
+            modifier = Modifier.width(repeatWidth).semantics {
                 contentDescription = "${ui(R.string.listen_repeat)}, $repeatLabel"
             }
         ) {
-            RepeatIcon(options.totalPlays)
+            RepeatIcon(options.totalPlays, countWidth)
         }
         val rate = options.speed.rateLabel()
         IconButton(
@@ -94,7 +96,7 @@ internal fun ListenControls(player: VersePlayer, onStop: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
         // Match the height of the action row, including the extra dp of the progress line.
         val row = Modifier.fillMaxWidth().heightIn(min = 63.dp)
-        if (maxWidth >= 248.dp + speedWidth) {
+        if (maxWidth >= 192.dp + repeatWidth + speedWidth) {
             Row(row, Arrangement.SpaceEvenly, Alignment.CenterVertically) {
                 transport()
                 settings()
@@ -153,9 +155,9 @@ private fun SeekButton(forward: Boolean, enabled: Boolean, seek: (Boolean) -> Un
 }
 
 @Composable
-private fun RepeatIcon(count: Int?) {
+private fun RepeatIcon(count: Int?, countWidth: Dp) {
     val ink = LocalContentColor.current
-    Box(contentAlignment = Alignment.Center) {
+    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
         Canvas(Modifier.size(21.dp, 16.dp)) {
             val radius = 5.dp.toPx()
             val head = 2.75.dp.toPx()
@@ -175,14 +177,11 @@ private fun RepeatIcon(count: Int?) {
         }
         Text(
             count?.toString() ?: "∞",
-            fontSize = (if (count == null) 12.dp else 10.dp).toSpFixed(),
-            lineHeight = 12.dp.toSpFixed(),
+            modifier = Modifier.width(countWidth),
+            fontSize = if (count == null) 14.sp else 12.sp,
+            maxLines = 1,
             fontWeight = FontWeight.SemiBold,
             color = ink
         )
     }
 }
-
-// The repeat count scales with its fixed-size icon. Speed text uses normal font scaling.
-@Composable
-private fun Dp.toSpFixed() = with(LocalDensity.current) { toSp() }
