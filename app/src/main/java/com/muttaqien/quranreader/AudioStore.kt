@@ -5,6 +5,7 @@ import java.io.IOException
 import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -108,6 +109,7 @@ internal class AudioStore(
     ) = writer.withLock {
         require(surahs.isNotEmpty() && (!deleting || surahs.size == 1))
         val total = surahs.sumOf { it.ayahCount }
+        var cacheTranslations = !deleting
         var saved = counts(reciter, surahs)
         var done = if (deleting) 0 else saved.values.sum()
         for (surah in surahs) {
@@ -115,7 +117,17 @@ internal class AudioStore(
             var count = saved[surah.number] ?: 0
             if (!deleting && count == surah.ayahCount) continue
             report(AudioTask(reciter, surah, deleting, total, done, saved))
-            if (!deleting) prepareChapter(surah.number)
+            // The separate translation service is optional. Avoid repeating its
+            // timeout for every remaining surah in the same download queue.
+            if (cacheTranslations) {
+                try {
+                    prepareChapter(surah.number)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    cacheTranslations = false
+                }
+            }
             for (url in reciter.urls(surah).values) {
                 currentCoroutineContext().ensureActive()
                 if (deleting) {

@@ -112,7 +112,7 @@ internal fun LunaSettings(access: LunaAccess, manageKey: Boolean = false, dismis
     val scope = rememberCoroutineScope()
     val token = if (manageKey) draft.trim() else ""
     val canToggle = !busy && (manageKey || access.configured)
-    val valid = if (token.isEmpty()) access.configured else token.startsWith("sk-") && token.all { it.code in 33..126 }
+    val valid = if (token.isEmpty()) access.configured else validOpenAiKey(token)
     fun runAction(testing: Boolean = false, block: suspend () -> Unit) {
         if (busy) return
         busy = true

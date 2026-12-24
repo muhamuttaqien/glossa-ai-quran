@@ -49,7 +49,7 @@ internal object BookmarkBackup {
             val surah = requireNotNull(chapters.getOrNull(match.groupValues[1].toInt() - 1))
             require(match.groupValues[2].toInt() in 1..surah.ayahCount)
             key
-        }
+        }.also { require(it.size == lines.size - 2) }
     }
 }
 

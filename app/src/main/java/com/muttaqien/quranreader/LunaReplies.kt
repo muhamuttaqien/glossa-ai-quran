@@ -80,7 +80,7 @@ internal fun LunaLanguage.acceptsProse(text: String): Boolean {
 }
 
 // Catch a pasted credential even when it follows prose or spans a separate line.
-private val pastedKey = Regex("""\bsk-[A-Za-z0-9_-]{16,}""")
+private val pastedKey = Regex("""(?:sk-|AIza)[A-Za-z0-9_-]{16,}""")
 internal fun looksLikeApiKey(question: String): Boolean =
     (question.startsWith("sk-") && question.none { it.isWhitespace() }) || pastedKey.containsMatchIn(question)
 

@@ -247,7 +247,7 @@ class ReaderRegressionTest {
         val file = BookmarkBackup.encode(setOf("1:1", "1:7")).decodeToString()
         for (bad in listOf("", "1:2", file.replace("v1", "v2"), file.substringBefore("End"),
             file.replace("1:7", "1:8"), file.replace("1:1", "0:1"), file.replace("1:7", "2:1"),
-            file.replace("1:7", "1:0"), file.replace("End 2", "End 1"), "x".repeat(65537))) {
+            file.replace("1:7", "1:1"), file.replace("1:7", "1:0"), file.replace("End 2", "End 1"), "x".repeat(65537))) {
             assertThrows(IllegalArgumentException::class.java) { BookmarkBackup.read(bad.byteInputStream(), chapters) }
         }
     }
@@ -454,6 +454,52 @@ class ReaderRegressionTest {
             assertFalse(language.acceptsProse("هذه الآية تتحدث عن الرحمة"))
         }
         assertTrue(LunaLanguage.Auto.acceptsProse("هذه الآية تتحدث عن الرحمة"))
+    }
+
+    @Test fun credentialsStayOutOfOtherInputs() {
+        val suffix = "x".repeat(32)
+        assertTrue(validOpenAiKey("sk-proj-$suffix"))
+        assertFalse(validOpenAiKey("sk-ant-api03-$suffix"))
+        assertTrue(looksLikeApiKey("query: AIza$suffix"))
+        assertTrue(looksLikeApiKey("token_sk-ant-api03-$suffix"))
+        assertFalse(looksLikeApiKey("patience during hardship"))
+    }
+
+    @Test fun legacyBookmarksProduceRestorableCanonicalReferences() {
+        val chapters = listOf(Surah(1, "", "", 7, ""))
+        val clean = canonicalBookmarks(setOf("01:1", "1:1", "1:07", "1:9", "bad"), chapters)
+        assertEquals(setOf("1:1", "1:7"), clean)
+        assertEquals(clean, BookmarkBackup.read(BookmarkBackup.encode(clean).inputStream(), chapters))
+    }
+
+    @Test fun commonArabicSpellingHighlightsUnmodifiedHafs() {
+        val data = SearchAssets()
+        val text = SearchText(data.verses[7 + 152])
+        val span = requireNotNull(text.match("بالصبر والصلاة"))
+        assertEquals(text.match("بالصبر والصلوة"), span)
+        assertTrue("وٰة" in text.text.substring(span))
+        assertNull(SearchText("قوة").match("قاة"))
+    }
+
+    @Test fun translationOutageDoesNotBlockAudioAndCancellationPropagates() = runBlocking {
+        val dir = Files.createTempDirectory("audio-queue").toFile()
+        try {
+            var attempts = 0
+            val store = AudioStore(dir) { attempts++; throw IOException("Audio endpoint") }
+            val chapter = Surah(1, "", "", 7, "")
+            try {
+                store.transfer(Reciter.Afasy, listOf(chapter), false, { throw IOException("Translation") }) {}
+                fail("The recording is unavailable")
+            } catch (e: IOException) {
+                assertEquals("Audio endpoint", e.message)
+            }
+            try {
+                store.transfer(Reciter.Afasy, listOf(chapter), false, { throw CancellationException() }) {}
+                fail("Cancellation must propagate")
+            } catch (_: CancellationException) {
+                assertEquals(1, attempts)
+            }
+        } finally { dir.deleteRecursively() }
     }
 
     @Test fun invalidCacheIsNotAvailableOffline() {

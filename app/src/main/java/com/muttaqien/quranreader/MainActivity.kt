@@ -415,6 +415,8 @@ private fun QuranApp(
                 hitMap.pageFor(VerseReference(1, 1))
                 chapters
             }
+            // Keep legacy references consistent across the list, actions and file export.
+            bookmarks = canonicalBookmarks(bookmarks, surahs)
         }
         catch (e: CancellationException) { throw e }
         catch (_: Exception) {
