@@ -1,9 +1,7 @@
 package com.muttaqien.quranreader
 
 import android.content.Context
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,8 +9,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -37,10 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -196,8 +189,17 @@ internal fun LunaSettings(access: LunaAccess, manageKey: Boolean = false, dismis
                         }
                     }
                 }
-                Text(ui(R.string.reply_language), style = type.labelLarge, color = colors.onSurface)
-                LanguagePicker(language, enabled = !busy, onSelect = { language = it })
+                ChoiceRow(
+                    ui(R.string.reply_language), LunaLanguage.entries, language,
+                    label = { item ->
+                        ui(when (item) {
+                            LunaLanguage.Auto -> R.string.automatic
+                            LunaLanguage.English -> R.string.english
+                            LunaLanguage.Indonesian -> R.string.indonesian
+                        })
+                    },
+                    choose = { language = it }, enabled = !busy, compact = true
+                )
                 Text(ui(R.string.auto_hint), Modifier.padding(top = 6.dp),
                     style = type.bodySmall, color = colors.onSurfaceVariant)
                 Row(
@@ -275,40 +277,4 @@ internal fun LunaSettings(access: LunaAccess, manageKey: Boolean = false, dismis
             TextButton(enabled = !busy, onClick = dismiss) { Text(ui(R.string.cancel), color = colors.onSurfaceVariant) }
         }
     )
-}
-
-@Composable
-private fun LanguagePicker(language: LunaLanguage, enabled: Boolean, onSelect: (LunaLanguage) -> Unit) {
-    val ui = LocalUi.current
-    BoxWithConstraints(
-        Modifier.fillMaxWidth().padding(top = 8.dp)
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f), RoundedCornerShape(12.dp))
-            .padding(4.dp).selectableGroup()
-    ) {
-        // Let the longest label keep its full width on narrow screens and with large system text.
-        val stacked = maxWidth < 214.dp * LocalDensity.current.fontScale
-        val option: @Composable (LunaLanguage, Modifier) -> Unit = { item, modifier ->
-            val selected = item == language
-            Box(
-                modifier.clip(RoundedCornerShape(9.dp))
-                    .background(if (selected) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f) else Color.Transparent)
-                    .selectable(selected, enabled = enabled, role = Role.RadioButton) { onSelect(item) }
-                    .heightIn(min = 48.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                val label = when (item) {
-                    LunaLanguage.Auto -> R.string.automatic
-                    LunaLanguage.English -> R.string.english
-                    LunaLanguage.Indonesian -> R.string.indonesian
-                }
-                Text(ui(label), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
-            }
-        }
-        if (stacked) {
-            Column { LunaLanguage.entries.forEach { option(it, Modifier.fillMaxWidth()) } }
-        } else {
-            Row { LunaLanguage.entries.forEach { option(it, Modifier.weight(1f)) } }
-        }
-    }
 }

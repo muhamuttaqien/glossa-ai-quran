@@ -30,12 +30,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -173,9 +171,7 @@ internal fun AppSettingsPage(
     Surface(Modifier.fillMaxSize(), color = colors.background) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = back, modifier = Modifier.semantics { contentDescription = ui(R.string.back) }) {
-                    Text("‹", fontSize = 30.sp)
-                }
+                BackButton(ui(R.string.back), back)
                 Text(ui(R.string.settings), Modifier.weight(1f).semantics { heading() },
                     textAlign = TextAlign.Center, style = type.titleMedium, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.width(48.dp))
@@ -205,7 +201,7 @@ internal fun AppSettingsPage(
                             }
                             Text("${luna.provider.label} · ${ui(status)}", style = type.bodySmall, color = colors.onSurfaceVariant)
                         }
-                        Text("›", color = colors.onSurfaceVariant, fontSize = 24.sp)
+                        NextChevron()
                     }
                     HorizontalDivider(color = colors.outlineVariant)
                     CostEstimationSetting(luna.provider)
@@ -216,8 +212,7 @@ internal fun AppSettingsPage(
                     Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { audio = true }
                         .heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(ui(R.string.download_audio), Modifier.weight(1f), style = type.titleSmall)
-                        Text(if (ui.language == AppLanguage.Arabic) "‹" else "›",
-                            color = colors.onSurfaceVariant, fontSize = 24.sp)
+                        NextChevron()
                     }
                     HorizontalDivider(color = colors.outlineVariant)
                     Row(Modifier.fillMaxWidth().toggleable(settings.keepAwake, role = Role.Switch,
@@ -283,7 +278,7 @@ private fun CostEstimationSetting(provider: AiProvider) {
             Icon(Icons.Outlined.Info, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(21.dp))
         }
         Text(ui(R.string.cost_info), Modifier.weight(1f).padding(horizontal = 12.dp), style = type.titleSmall)
-        Text(if (ui.language == AppLanguage.Arabic) "‹" else "›", color = colors.onSurfaceVariant, fontSize = 24.sp)
+        NextChevron()
     }
     if (show) {
         AlertDialog(
@@ -325,8 +320,7 @@ private fun DailyTopicSetting(settings: AppPreferences) {
             Text(ui(R.string.daily_ayah), style = MaterialTheme.typography.titleSmall)
             Text(ui(topic.label), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
-        Text(if (ui.language == AppLanguage.Arabic) "‹" else "›",
-            color = colors.onSurfaceVariant, fontSize = 24.sp)
+        NextChevron()
     }
     if (choosing) {
         AlertDialog(
@@ -366,11 +360,14 @@ private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> 
 }
 
 @Composable
-private fun <T> ChoiceRow(
-    title: String, choices: List<T>, selected: T, label: (T) -> String, choose: (T) -> Unit
+internal fun <T> ChoiceRow(
+    title: String, choices: List<T>, selected: T, label: (T) -> String, choose: (T) -> Unit,
+    enabled: Boolean = true, compact: Boolean = false
 ) {
     val colors = MaterialTheme.colorScheme
-    Text(title, style = MaterialTheme.typography.titleSmall)
+    val type = MaterialTheme.typography
+    val style = if (compact) type.labelMedium else type.labelLarge
+    Text(title, style = if (compact) type.labelLarge else type.titleSmall, color = colors.onSurface)
     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 8.dp)
         .background(colors.onSurface.copy(alpha = 0.06f), RoundedCornerShape(12.dp))
         .padding(4.dp).selectableGroup()) {
@@ -379,14 +376,16 @@ private fun <T> ChoiceRow(
             Box(modifier.clip(RoundedCornerShape(9.dp))
                 .background(if (active) colors.surface else Color.Transparent)
                 .border(1.dp, if (active) colors.primary.copy(alpha = 0.7f) else Color.Transparent, RoundedCornerShape(9.dp))
-                .selectable(active, role = Role.RadioButton) { choose(value) }
+                .selectable(active, enabled = enabled, role = Role.RadioButton) { choose(value) }
                 .heightIn(min = 48.dp).padding(6.dp), contentAlignment = Alignment.Center) {
-                Text(label(value), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center,
+                Text(label(value), style = style, textAlign = TextAlign.Center,
                     fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                    color = if (active) colors.onSurface else colors.onSurfaceVariant)
+                    color = if (active || compact) colors.onSurface else colors.onSurfaceVariant)
             }
         }
-        if (maxWidth < 84.dp * choices.size * LocalDensity.current.fontScale) {
+        // Measure all labels in bold so selecting an option never changes the layout.
+        val slot = maxWidth / choices.size - 12.dp
+        if (!labelsFit(choices.map(label), style.copy(fontWeight = FontWeight.Bold), slot)) {
             Column {
                 choices.forEach { option(it, Modifier.fillMaxWidth()) }
             }

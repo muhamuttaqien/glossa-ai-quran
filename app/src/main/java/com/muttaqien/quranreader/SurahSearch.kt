@@ -9,7 +9,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
@@ -158,9 +157,7 @@ internal fun ColumnScope.SurahSearch(
     }
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { pending = null; focus.clearFocus(); close() }) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, ui(R.string.back))
-        }
+        BackButton(ui(R.string.back)) { pending = null; focus.clearFocus(); close() }
         OutlinedTextField(
             field, onValueChange = ::edit, singleLine = true,
             placeholder = {
@@ -174,8 +171,7 @@ internal fun ColumnScope.SurahSearch(
                     list.requestScrollToItem(0)
                     ai = it
                 }, modifier = Modifier.semantics { contentDescription = ui(R.string.ai_search) }) {
-                    Text("G.", fontWeight = FontWeight.Bold, fontSize = 18.sp, maxLines = 1,
-                        color = if (ai) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    GlossaGlyph(if (ai) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
             trailingIcon = if (input.isEmpty()) null else ({

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -52,6 +53,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -71,7 +73,7 @@ internal fun LunaChat(
     val list = rememberLazyListState()
     val colors = MaterialTheme.colorScheme
     val arrowRotation = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 90f else -90f
-    val verse = "${surah.number}:${ayah.number}"
+    val verse = "\u2066${surah.number}:${ayah.number}\u2069"
     var settings by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf(TextFieldValue()) }
     var turns by remember { mutableStateOf(emptyList<LunaTurn>()) }
@@ -138,10 +140,13 @@ internal fun LunaChat(
             verticalAlignment = Alignment.CenterVertically
         ) {
             GlossaMark()
-            Text(
-                access.provider.label, Modifier.weight(1f).padding(start = 10.dp),
-                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold
-            )
+            BoxWithConstraints(Modifier.weight(1f).padding(start = 10.dp)) {
+                val label = access.provider.label
+                val title = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                val style = if (labelsFit(listOf(label), title, maxWidth)) title
+                    else MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+                Text(label, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
             if (turns.isNotEmpty() || error != null) {
                 TextButton(enabled = !busy, onClick = {
                     turns = emptyList()
@@ -211,7 +216,10 @@ internal fun LunaChat(
                 readOnly = busy,
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp)
                     .semantics { contentDescription = ui(R.string.ask_luna, verse) },
-                placeholder = { Text(ui(R.string.ask_placeholder, verse), style = MaterialTheme.typography.bodyMedium) },
+                placeholder = {
+                    Text(ui(R.string.ask_placeholder, verse), style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                },
                 textStyle = MaterialTheme.typography.bodyMedium,
                 shape = RoundedCornerShape(26.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -311,7 +319,6 @@ internal fun GlossaMark() {
             .background(accent.copy(alpha = 0.10f), RoundedCornerShape(10.dp)),
         contentAlignment = Alignment.Center
     ) {
-        Text("G.", color = accent, fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold,
-            maxLines = 1, softWrap = false)
+        GlossaGlyph(accent)
     }
 }
