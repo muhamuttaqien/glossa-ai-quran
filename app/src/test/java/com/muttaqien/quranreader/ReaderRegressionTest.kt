@@ -225,6 +225,21 @@ class ReaderRegressionTest {
         }
     }
 
+    @Test fun switchingSearchTabsReusesOnlyCompletedResultsForTheCurrentQuery() {
+        val saved = SearchResults()
+        val chapters = listOf(Surah(1, "First", "", 1, ""))
+        val edition = TranslationBook("EN", listOf(SearchText("a human")))
+        val partial = SearchIndex(chapters, english = edition)
+        val complete = SearchIndex(chapters, english = edition, indonesian = TranslationBook("ID", listOf(SearchText("manusia"))))
+        val hits = complete.find(SearchQuery("human"), TranslationLanguage.English)
+        saved.retain(SearchKind.Translation, partial, hits)
+        assertNull(saved[SearchKind.Translation])
+        saved.retain(SearchKind.Translation, complete, hits)
+        assertNull(saved[SearchKind.Concept])
+        assertSame(hits, saved[SearchKind.Translation])
+        assertNull(SearchResults()[SearchKind.Translation])
+    }
+
     @Test fun translationSearchFindsPhrasesAndDeduplicatesBilingualMatches() {
         val chapters = listOf(Surah(1, "First", "", 2, ""), Surah(2, "Second", "", 1, ""))
         val index = SearchIndex(chapters,

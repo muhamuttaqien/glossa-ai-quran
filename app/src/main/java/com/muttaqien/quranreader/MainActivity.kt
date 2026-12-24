@@ -646,6 +646,10 @@ private fun QuranApp(
         }
     }
 
+    val dailyBanner: @Composable () -> Unit = if (surahs.isEmpty()) ({}) else
+        rememberDailyAyahBanner(repository, settings, surahs, downloads, reciter, luna)
+    // Retain complete results only for the current search, including a visit to the reader.
+    val searchResults = remember(searchInput, language) { SearchResults() }
     val reading = selected != null && !showSettings
     val darkSystemBars = reading || night
     val systemBarColor = if (darkSystemBars) Background else MaterialTheme.colorScheme.background
@@ -673,7 +677,7 @@ private fun QuranApp(
                 error = listError,
                 retry = { listRetry++ },
                 repository = repository, settings = settings, searchInput = searchInput,
-                dailyBanner = { DailyAyahBanner(repository, settings, surahs, downloads, reciter, luna) },
+                dailyBanner = dailyBanner, searchResults = searchResults,
                 changeSearch = { searchInput = it }, closeSearch = ::closeSearch,
                 openVerse = { ref, matchedLanguage ->
                     openBookmarked(surahs[ref.surah - 1], ref.ayah)
@@ -836,10 +840,13 @@ private fun QuranApp(
                 }
             }
 
+            // Retain the current small preview when switching to Translation.
+            // The full bitmap and adjacent previews still leave with Read Arabic.
+            val previews = rememberPagePreviews(currentPage, visible = mode == 0)
             Box(Modifier.fillMaxSize().padding(padding)) {
                 if (mode == 0) {
                     MushafPage(
-                        currentPage, night, hitMap,
+                        currentPage, night, hitMap, previews,
                         selectedAyah = focusedAyah?.let { VerseReference(readerSurah.number, it.number) }
                             ?: pendingFocusedAyah
                             ?: playbackRef?.takeIf { player.active }
@@ -1182,7 +1189,7 @@ private fun RangeRepeatSelector(totalPlays: Int?, onSelect: (Int?) -> Unit) {
 @Composable
 private fun IndexScreen(
     repository: QuranRepository, settings: AppPreferences, searchInput: String?,
-    dailyBanner: @Composable () -> Unit,
+    dailyBanner: @Composable () -> Unit, searchResults: SearchResults,
     changeSearch: (String) -> Unit, closeSearch: () -> Unit, openVerse: (VerseReference, TranslationLanguage?) -> Unit,
     surahs: List<Surah>, tab: Int, onTab: (Int) -> Unit,
     bookmarks: Set<String>, lastRead: VerseReference,
@@ -1199,7 +1206,7 @@ private fun IndexScreen(
     Column(modifier.fillMaxSize()) {
         if (searchInput != null && surahs.isNotEmpty()) {
             indexTabState.SaveableStateProvider("search") {
-                SurahSearch(repository, surahs, night, settings.translation, searchInput, changeSearch, closeSearch, open, openVerse)
+                SurahSearch(repository, surahs, night, settings.translation, searchInput, searchResults, changeSearch, closeSearch, open, openVerse)
             }
             return@Column
         }
@@ -1498,10 +1505,10 @@ private fun ReaderHeader(
 private val mushafDecoder = Dispatchers.IO.limitedParallelism(1)
 
 @Composable
-private fun rememberMushafBitmap(context: Context, page: Int, sample: Int): Bitmap? =
+private fun rememberMushafBitmap(context: Context, page: Int, sample: Int, load: Boolean = true): Bitmap? =
     key(context, page, sample) {
         var bitmap by remember { mutableStateOf<Bitmap?>(null) }
-        LaunchedEffect(Unit) {
+        if (load && bitmap == null) LaunchedEffect(Unit) {
             bitmap = withContext(mushafDecoder) {
                 val options = BitmapFactory.Options().apply { inSampleSize = sample }
                 context.assets.open("mushaf/$page.png").use { BitmapFactory.decodeStream(it, null, options) }
@@ -1511,9 +1518,18 @@ private fun rememberMushafBitmap(context: Context, page: Int, sample: Int): Bitm
     }
 
 @Composable
+private fun rememberPagePreviews(page: Int, visible: Boolean): Map<Int, Bitmap?> {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val pages = if (visible) listOf(page, page - 1, page + 1) else listOf(page)
+    return pages.filter { it in 1..604 }.associateWith { number ->
+        key(number) { rememberMushafBitmap(context, number, sample = 4, load = visible) }
+    }
+}
+
+@Composable
 private fun MushafPage(
     page: Int, night: Boolean,
-    hitMap: MushafHitMap, selectedAyah: VerseReference?,
+    hitMap: MushafHitMap, previews: Map<Int, Bitmap?>, selectedAyah: VerseReference?,
     chromeVisible: Boolean, onToggleControls: () -> Unit,
     onPrevious: () -> Unit, onNext: () -> Unit,
     onLongPressAt: (Float, Float, Int, Int) -> Unit,
@@ -1521,11 +1537,6 @@ private fun MushafPage(
 ) {
     val ui = LocalUi.current
     val context = androidx.compose.ui.platform.LocalContext.current
-    // Keep a quarter-size preview for each visible/adjacent page. Only the current
-    // page needs the original bitmap, and its preview stays visible during decode.
-    val previews = listOf(page, page - 1, page + 1).filter { it in 1..604 }.associateWith { number ->
-        key(number) { rememberMushafBitmap(context, number, sample = 4) }
-    }
     val fullPage = rememberMushafBitmap(context, page, sample = 1)
     val bitmap = fullPage ?: previews[page]
     val image = remember(bitmap) { bitmap?.asImageBitmap() }

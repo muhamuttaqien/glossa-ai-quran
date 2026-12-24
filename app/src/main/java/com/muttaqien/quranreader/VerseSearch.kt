@@ -56,6 +56,16 @@ internal data class VerseHit(
     val source: String = ""
 )
 
+// Owned by one query and translation preference. Incomplete downloads stay retryable.
+internal class SearchResults {
+    private val finished = mutableMapOf<SearchKind, List<VerseHit>>()
+
+    operator fun get(kind: SearchKind) = finished[kind]
+    fun retain(kind: SearchKind, index: SearchIndex, hits: List<VerseHit>) {
+        if (index.complete) finished[kind] = hits
+    }
+}
+
 internal class SearchText(val text: String) {
     private val normalized = text.searchKey().replace(WHITESPACE, " ")
 
