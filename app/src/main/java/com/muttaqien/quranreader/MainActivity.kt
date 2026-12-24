@@ -265,7 +265,7 @@ private fun QuranApp(
     val preferences = remember { context.getSharedPreferences("reader", Context.MODE_PRIVATE) }
     val luna = remember { LunaAccess(context.applicationContext) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
-    val hitMap = remember { MushafHitMap(context.applicationContext) }
+    val hitMap = repository.hitMap
     var reciter by remember {
         mutableStateOf(Reciter.fromKey(preferences.getString("reciter", null)))
     }
@@ -275,6 +275,8 @@ private fun QuranApp(
             preferences.getInt("last_surah", 0), preferences.getInt("last_ayah", 1)
         ))
     }
+    var searchInput by rememberSaveable { mutableStateOf("") }
+    var searchLanguage by remember { mutableStateOf<TranslationLanguage?>(null) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var mode by remember { mutableIntStateOf(preferences.getInt("mode", 0).coerceIn(0, 1)) } // 0: Arabic page, 1: translation
     var chromeVisible by rememberSaveable { mutableStateOf(false) }
@@ -331,6 +333,7 @@ private fun QuranApp(
         activeRange = null
         rangeSurah = null
         focusedAyah = null
+        searchLanguage = null
         bookmarkedTarget = null
         pendingFocusedAyah = null
         pendingListen = null
@@ -382,8 +385,8 @@ private fun QuranApp(
         preferences.edit { putStringSet("bookmarks", bookmarks) }
     }
 
-    fun shareAyah(surah: Surah, ayah: Ayah, sourceChapter: Chapter) {
-        val translations = when (language) {
+    fun shareAyah(surah: Surah, ayah: Ayah, sourceChapter: Chapter, choice: TranslationLanguage = language) {
+        val translations = when (choice) {
             TranslationLanguage.English -> "${ayah.translationEn}\n${sourceChapter.translatorEn}"
             TranslationLanguage.Both -> "${ayah.translationEn}\n${sourceChapter.translatorEn}\n\n${ayah.translationId}\n${sourceChapter.translatorId}"
             TranslationLanguage.Indonesian -> "${ayah.translationId}\n${sourceChapter.translatorId}"
@@ -565,6 +568,7 @@ private fun QuranApp(
         if (page !in 1..604) return
         val first = hitMap.firstVerseOn(page) ?: return
         pendingFocusedAyah = null
+        searchLanguage = null
         pendingPlay = null
         pendingListen = null
         bookmarkedTarget = null
@@ -606,6 +610,7 @@ private fun QuranApp(
         rangeSurah = null
         selected = null
         focusedAyah = null
+        searchLanguage = null
         bookmarkedTarget = null
         pendingFocusedAyah = null
         pendingListen = null
@@ -638,9 +643,18 @@ private fun QuranApp(
         val readerSurah = selected
         if (readerSurah == null) {
             IndexScreen(
-                surahs, tab, onTab = { tab = it }, bookmarks, lastRead,
+                surahs = surahs, tab = tab, onTab = { tab = it }, bookmarks = bookmarks, lastRead = lastRead,
                 error = listError,
                 retry = { listRetry++ },
+                repository = repository, language = language, searchInput = searchInput,
+                changeSearch = { searchInput = it },
+                openVerse = { ref, matchedLanguage ->
+                    openBookmarked(surahs[ref.surah - 1], ref.ayah)
+                    if (matchedLanguage != null) {
+                        searchLanguage = matchedLanguage
+                        pendingFocusedAyah = ref
+                    }
+                },
                 open = ::openReadArabic,
                 openBookmarked = ::openBookmarked,
                 openJuz = { number ->
@@ -697,6 +711,7 @@ private fun QuranApp(
                                         selected = active,
                                         onClick = {
                                             pendingFocusedAyah = null
+                                            searchLanguage = null
                                             chromeVisible = false
                                             if (!active) {
                                                 mode = index
@@ -973,7 +988,8 @@ private fun QuranApp(
     val ayah = focusedAyah
     val surah = selected
     if (ayah != null && surah != null) {
-        AyahDialog(onClosed = { focusedAyah = null }) {
+        val panelLanguage = if (language == TranslationLanguage.Both) language else searchLanguage ?: language
+        AyahDialog(onClosed = { focusedAyah = null; searchLanguage = null }) {
             key(surah.number, ayah.number) {
                 var showArabic by remember { mutableStateOf(false) }
                 val reference = VerseReference(surah.number, ayah.number)
@@ -1005,15 +1021,15 @@ private fun QuranApp(
                                 audioReady = audioUrls.containsKey(ayah.number),
                                 isListening = isListeningTo(reference),
                                 bookmark = { toggleBookmark(surah.number, ayah.number) },
-                                share = { chapter?.let { shareAyah(surah, ayah, it) } },
+                                share = { chapter?.let { shareAyah(surah, ayah, it, panelLanguage) } },
                                 listen = { toggleListen(reference) }
                             )
                         }
                     }
                 ) {
-                    TranslationContent(ayah, language)
+                    TranslationContent(ayah, panelLanguage)
                     Text(
-                        ui(R.string.translation_credit, chapter?.let { translationCredits(it, language) }.orEmpty()),
+                        ui(R.string.translation_credit, chapter?.let { translationCredits(it, panelLanguage) }.orEmpty()),
                         Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 12.sp
                     )
@@ -1102,6 +1118,8 @@ private fun RangeRepeatSelector(totalPlays: Int?, onSelect: (Int?) -> Unit) {
 
 @Composable
 private fun IndexScreen(
+    repository: QuranRepository, language: TranslationLanguage, searchInput: String,
+    changeSearch: (String) -> Unit, openVerse: (VerseReference, TranslationLanguage?) -> Unit,
     surahs: List<Surah>, tab: Int, onTab: (Int) -> Unit,
     bookmarks: Set<String>, lastRead: VerseReference,
     error: UiMessage?, retry: () -> Unit,
@@ -1157,7 +1175,7 @@ private fun IndexScreen(
                 }
             }
         }
-        if (lastRead.surah in 1..114 && surahs.isNotEmpty()) {
+        if ((tab != 0 || searchInput.isBlank()) && lastRead.surah in 1..114 && surahs.isNotEmpty()) {
             val lastSurah = surahs.firstOrNull { it.number == lastRead.surah }
             if (lastSurah != null) {
                 Card(
@@ -1182,20 +1200,7 @@ private fun IndexScreen(
         if (surahs.isEmpty()) { Loading(); return@Column }
         indexTabState.SaveableStateProvider(tab) {
             when (tab) {
-                0 -> {
-                    var query by rememberSaveable { mutableStateOf("") }
-                    OutlinedTextField(
-                        query, onValueChange = { query = it },
-                        placeholder = { Text(ui(R.string.search_surahs)) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp)
-                    )
-                    val search = query.searchKey()
-                    val filtered = surahs.filter { it.matchesSearch(search) }
-                    if (filtered.isEmpty()) Text(ui(R.string.no_surahs), Modifier.padding(24.dp))
-                    LazyColumn(Modifier.weight(1f)) { items(filtered, key = { it.number }) { SurahRow(it, night) { open(it, 1) } } }
-                }
+                0 -> SurahSearch(repository, surahs, night, language, searchInput, changeSearch, open, openVerse)
                 1 -> {
                     JuzList(night, openJuz, openSectionPage, Modifier.weight(1f))
                 }
@@ -1305,7 +1310,7 @@ private fun JuzList(
 }
 
 @Composable
-private fun SurahRow(surah: Surah, night: Boolean, open: () -> Unit) {
+internal fun SurahRow(surah: Surah, night: Boolean, open: () -> Unit) {
     val ui = LocalUi.current
     Row(
         Modifier.fillMaxWidth().clickable(onClick = open).padding(horizontal = 22.dp, vertical = 16.dp),
@@ -1549,7 +1554,7 @@ private fun MushafPage(
     }
 }
 
-private fun Surah.displayName(language: AppLanguage) =
+internal fun Surah.displayName(language: AppLanguage) =
     if (language == AppLanguage.Arabic) arabicName else name
 
 private fun translationCredits(chapter: Chapter, language: TranslationLanguage): String = when (language) {

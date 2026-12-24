@@ -1,7 +1,11 @@
 package com.muttaqien.quranreader
 
 import android.content.Context
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -93,8 +97,72 @@ class QuranRepository(private val context: Context) {
         }
     }
 
+    private val arabicIndex by lazy { qpcHafsVerses.map { SearchText(it) } }
+    private val searchLock = Mutex()
+    @Volatile private var translationIndex: SearchIndex? = null
+
+    internal suspend fun searchIndex(kind: SearchKind): SearchIndex = withContext(Dispatchers.IO) {
+        val chapters = surahs()
+        if (kind == SearchKind.Arabic) return@withContext SearchIndex(chapters, arabic = arabicIndex)
+        require(kind == SearchKind.Translation)
+        searchLock.withLock {
+            translationIndex?.let { return@withLock it }
+            val english = searchEdition("en.sahih", chapters)
+            ensureActive()
+            val indonesian = searchEdition("id.indonesian", chapters)
+            val index = SearchIndex(chapters, english = english, indonesian = indonesian)
+            if (index.complete) translationIndex = index
+            index
+        }
+    }
+
+    // Fetch a fixed edition once. Search terms never leave the device.
+    private fun searchEdition(identifier: String, chapters: List<Surah>): TranslationBook {
+        try {
+            return fetch("quran/$identifier", "search-$identifier.json") { root ->
+                val data = root.getJSONObject("data")
+                val edition = data.getJSONObject("edition")
+                require(edition.getString("identifier") == identifier)
+                val source = edition.getString("name").also { require(it.isNotBlank()) }
+                val surahs = data.getJSONArray("surahs")
+                require(surahs.length() == chapters.size)
+                val texts = ArrayList<SearchText>(6236)
+                for ((i, chapter) in chapters.withIndex()) {
+                    val start = texts.size + 1
+                    val rows = surahs.getJSONObject(i).verifiedAyahs(chapter.number, start until start + chapter.ayahCount)
+                    for (j in 0 until rows.length()) texts.add(SearchText(rows.translationAt(j)))
+                }
+                TranslationBook(source, texts)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Before a full edition is available, still search previously read chapters offline.
+            val texts = MutableList<SearchText?>(6236) { null }
+            var source = ""
+            var start = 1
+            for (chapter in chapters) {
+                val file = context.filesDir.resolve("quran-cache/chapter-bilingual-${chapter.number}.json")
+                if (file.isFile) {
+                    try {
+                        val edition = verified(file.readText()).getJSONArray("data").findEdition(identifier)
+                        val rows = edition.verifiedAyahs(chapter.number, start until start + chapter.ayahCount)
+                        val name = edition.getJSONObject("edition").getString("name")
+                        val section = List(rows.length()) { SearchText(rows.translationAt(it)) }
+                        source = name
+                        section.forEachIndexed { i, row -> texts[start - 1 + i] = row }
+                    } catch (_: Exception) {
+                        // Skip unreadable chapters without shifting the next surah.
+                    }
+                }
+                start += chapter.ayahCount
+            }
+            return TranslationBook(source, texts)
+        }
+    }
+
     internal suspend fun prepareOfflineChapter(number: Int) = withContext(Dispatchers.IO) {
-        chapter(number)
+        fetchChapter(number)
         val cache = context.filesDir.resolve("quran-cache")
         if (cache.resolve("chapter-bilingual-$number.json").length() == 0L) throw IOException("Could not save chapter for offline playback")
     }
@@ -119,6 +187,38 @@ class QuranRepository(private val context: Context) {
     }
 
     suspend fun chapter(surah: Int): Chapter = withContext(Dispatchers.IO) {
+        val index = translationIndex ?: return@withContext fetchChapter(surah)
+        // A completed search already has both translations, including for uncached surahs.
+        val numbers = verseNumbers(surah)
+        val en = checkNotNull(index.english)
+        val id = checkNotNull(index.indonesian)
+        val verses = numbers.mapIndexed { i, global ->
+            val ref = VerseReference(surah, i + 1)
+            val page = checkNotNull(hitMap.pageFor(ref))
+            makeAyah(ref, global, numbers, page, studyJuz(ref),
+                checkNotNull(id.texts[global - 1]).text, checkNotNull(en.texts[global - 1]).text)
+        }
+        Chapter(verses, id.source, en.source)
+    }
+
+    internal val hitMap by lazy { MushafHitMap(context) }
+
+    private fun makeAyah(
+        ref: VerseReference, global: Int, numbers: IntRange, page: Int, juz: Int,
+        indonesian: String, english: String
+    ): Ayah {
+        // Restrict context to this surah, independent of page and juz boundaries.
+        val hafs = qpcHafsVerses.subList(numbers.first - 1, numbers.last)
+        val i = ref.ayah - 1
+        return Ayah(
+            ref.ayah, global, page, juz, hafs[i], indonesian, english,
+            morphology.words(studyJuz(ref), ref),
+            precedingArabic = hafs.subList(maxOf(0, i - 2), i),
+            followingArabic = hafs.subList(i + 1, minOf(i + 3, hafs.size))
+        )
+    }
+
+    private suspend fun fetchChapter(surah: Int): Chapter = withContext(Dispatchers.IO) {
         val numbers = verseNumbers(surah)
         fetch("surah/$surah/editions/quran-uthmani,id.indonesian,en.sahih", "chapter-bilingual-$surah.json") { root ->
             val editions = root.getJSONArray("data")
@@ -127,22 +227,13 @@ class QuranRepository(private val context: Context) {
             val arabic = editions.findEdition("quran-uthmani").verifiedAyahs(surah, numbers)
             val id = indonesian.verifiedAyahs(surah, numbers)
             val en = english.verifiedAyahs(surah, numbers)
-            // Restrict context to this surah, independent of page and juz boundaries.
-            val hafs = qpcHafsVerses.subList(numbers.first - 1, numbers.last)
             val verses = List(arabic.length()) { i ->
                 val a = arabic.getJSONObject(i)
                 val juz = a.getInt("juz")
                 val page = a.getInt("page")
                 require(juz in 1..30 && page in 1..604)
-                val global = numbers.first + i
-                val reference = VerseReference(surah, i + 1)
-                Ayah(
-                    i + 1, global, page, juz, hafs[i],
-                    id.translationAt(i), en.translationAt(i),
-                    morphology.words(studyJuz(reference), reference),
-                    precedingArabic = hafs.subList(maxOf(0, i - 2), i),
-                    followingArabic = hafs.subList(i + 1, minOf(i + 3, hafs.size))
-                )
+                makeAyah(VerseReference(surah, i + 1), numbers.first + i, numbers, page, juz,
+                    id.translationAt(i), en.translationAt(i))
             }
             Chapter(
                 verses,

@@ -25,6 +25,13 @@
     <string name="continue_reading">متابعة القراءة</string>
     <string name="verse">الآية %1$d</string>
     <string name="ayah">الآية %1$d</string>
+    <string name="search_quran">ابحث في السور والآيات والترجمات</string>
+    <string name="clear_search">مسح البحث</string>
+    <string name="loading_translations">جارٍ تحميل الترجمتين الإنجليزية والإندونيسية…</string>
+    <string name="searching_verses">جارٍ البحث في الآيات…</string>
+    <string name="search_incomplete">النتائج غير مكتملة. اتصل بالإنترنت لتحميل جميع الآيات.</string>
+    <string name="verse_matches">الآيات المطابقة · %1$d</string>
+    <string name="no_search_results">لم يتم العثور على سور أو آيات مطابقة.</string>
     <string name="search_surahs">البحث عن سورة</string>
     <string name="no_surahs">لم يتم العثور على سور.</string>
     <string name="no_bookmarks">لم تضع علامة على أي آية بعد.</string>
