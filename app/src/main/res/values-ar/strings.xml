@@ -78,6 +78,7 @@
     <string name="bookmarked">تم وضع علامة</string>
     <string name="not_bookmarked">بلا علامة</string>
     <string name="listen">استماع</string>
+    <string name="stop">إيقاف</string>
     <string name="share">مشاركة</string>
     <string name="arabic">النص العربي</string>
     <string name="translation_credit">الترجمة: %1$s</string>

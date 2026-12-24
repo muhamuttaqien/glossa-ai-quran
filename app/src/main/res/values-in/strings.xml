@@ -78,6 +78,7 @@
     <string name="bookmarked">Ditandai</string>
     <string name="not_bookmarked">Belum ditandai</string>
     <string name="listen">Dengarkan</string>
+    <string name="stop">Hentikan</string>
     <string name="share">Bagikan</string>
     <string name="arabic">Teks Arab</string>
     <string name="translation_credit">Terjemahan: %1$s</string>

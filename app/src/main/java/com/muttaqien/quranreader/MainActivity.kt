@@ -532,8 +532,14 @@ private fun QuranApp(
         }
     }
 
-    fun listenReference(reference: VerseReference) {
-        if (selected?.number == reference.surah) {
+    fun isListeningTo(reference: VerseReference): Boolean =
+        listening && player.active && selected?.number == reference.surah && currentVerse == reference.ayah - 1
+
+    fun toggleListen(reference: VerseReference) {
+        if (isListeningTo(reference)) {
+            player.stop()
+            listening = false
+        } else if (selected?.number == reference.surah) {
             listenVerse(reference.ayah - 1)
         } else {
             val surah = surahs.firstOrNull { it.number == reference.surah } ?: return
@@ -846,7 +852,8 @@ private fun QuranApp(
                                     isBookmarked = "${item.surah.number}:${item.ayah.number}" in bookmarks,
                                     audioReady = if (item.surah.number == readerSurah.number)
                                         audioUrls.containsKey(item.ayah.number) else true,
-                                    listen = { listenReference(item.reference) },
+                                    isListening = isListeningTo(item.reference),
+                                    listen = { toggleListen(item.reference) },
                                     bookmark = { toggleBookmark(item.surah.number, item.ayah.number) },
                                     share = { shareAyah(item.surah, item.ayah, item.chapter) },
                                 ) {
@@ -958,6 +965,7 @@ private fun QuranApp(
         AyahDialog(onClosed = { focusedAyah = null }) {
             key(surah.number, ayah.number) {
                 var showArabic by remember { mutableStateOf(false) }
+                val reference = VerseReference(surah.number, ayah.number)
                 val label = "${surah.name} • ${surah.number}:${ayah.number}"
                 Text(
                     label,
@@ -984,9 +992,10 @@ private fun QuranApp(
                             AyahActions(
                                 isBookmarked = "${surah.number}:${ayah.number}" in bookmarks,
                                 audioReady = audioUrls.containsKey(ayah.number),
+                                isListening = isListeningTo(reference),
                                 bookmark = { toggleBookmark(surah.number, ayah.number) },
                                 share = { chapter?.let { shareAyah(surah, ayah, it) } },
-                                listen = { listenVerse(ayah.number - 1) }
+                                listen = { toggleListen(reference) }
                             )
                         }
                     }
@@ -1005,7 +1014,7 @@ private fun QuranApp(
 
 @Composable
 private fun AyahActions(
-    isBookmarked: Boolean, audioReady: Boolean,
+    isBookmarked: Boolean, audioReady: Boolean, isListening: Boolean,
     bookmark: () -> Unit, share: () -> Unit, listen: () -> Unit
 ) {
     val ui = LocalUi.current
@@ -1022,7 +1031,10 @@ private fun AyahActions(
             onClick = bookmark
         )
         AyahActionText(ui(R.string.share), action, onClick = share)
-        AyahActionText(ui(R.string.listen), action, color = Brand, enabled = audioReady, onClick = listen)
+        AyahActionText(
+            ui(if (isListening) R.string.stop else R.string.listen), action,
+            color = Brand, enabled = audioReady || isListening, onClick = listen
+        )
     }
 }
 
@@ -1608,7 +1620,7 @@ internal fun ReaderCard(night: Boolean, content: @Composable () -> Unit) {
 @Composable
 private fun AyahCard(
     ayah: Ayah, night: Boolean, language: TranslationLanguage, chapter: Chapter,
-    label: String, isBookmarked: Boolean, audioReady: Boolean,
+    label: String, isBookmarked: Boolean, audioReady: Boolean, isListening: Boolean,
     listen: () -> Unit, bookmark: () -> Unit, share: () -> Unit, read: () -> Unit
 ) {
     val ui = LocalUi.current
@@ -1643,8 +1655,13 @@ private fun AyahCard(
                             share()
                         })
                         DropdownMenuItem(
-                            text = { Text(ui(R.string.listen), color = if (audioReady) Brand else Color.Unspecified) },
-                            enabled = audioReady,
+                            text = {
+                                Text(
+                                    ui(if (isListening) R.string.stop else R.string.listen),
+                                    color = if (audioReady || isListening) Brand else Color.Unspecified
+                                )
+                            },
+                            enabled = audioReady || isListening,
                             onClick = {
                                 actionsExpanded = false
                                 listen()
