@@ -18,7 +18,15 @@
 
 - **Arabic** shows matching words in the original Arabic text. Enter an English or Indonesian term to search the bundled word glosses across all 30 juz. Curated equivalents such as `manusia` and `human` return the same verses and highlight the corresponding Arabic word. This is a lexical index, so synonyms outside the alias groups may differ. Select **Translation** for literal phrases.
 - Search by surah name, surah number, verse reference (for example `2:255`), Arabic text, or a phrase in either English or Indonesian. Surah matches appear first. Each matching ayah appears once with a highlighted excerpt, preferring the selected translation when both match. Tap a translation result to open the ayah sheet in the matching language without changing your preference. Both translations remain visible in bilingual mode. Arabic matches and references open the highlighted verse in the Mushaf.
-- Surah names, references and Arabic text are searchable offline immediately. The first translation search loads the full `en.sahih` and `id.indonesian` editions from AlQuran Cloud in parallel and caches them on the device. Results appear as each edition becomes available. Matching runs locally. The app sends no search terms to the service. If an edition is unavailable, the app searches available chapters and offers **Retry** for incomplete results. Audio downloads use the same name and number matching as the main search, limited to surahs.
+- Surah names, references and Arabic text are searchable offline immediately. The first translation search loads the full `en.sahih` and `id.indonesian` editions from AlQuran Cloud in parallel and caches them on the device. Results appear as each edition becomes available. Matching runs locally. The app sends no search terms to AlQuran Cloud. If an edition is unavailable, the app searches available chapters and offers **Retry** for incomplete results. Audio downloads use the same name and number matching as the main search, limited to surahs.
+
+### Optional Glossa AI search
+
+Tap **G.** in the search field to turn it red. Enter a remembered phrase or meaning (up to 240 characters) and press **Search**. Typing, switching modes, and returning from the reader never submit AI requests. Tap **G.** again for ordinary search.
+
+Glossa checks verse references, Arabic, indexed terms, nearby words and any complete translation editions already saved on the device. For example, `setiap yang bernyawa pasti mati` matches 3:185, 21:35 and 29:57 offline. If local search finds nothing and Glossa AI is enabled, the app can send the query to OpenAI once per submission. Search excludes chat history, verse notes and follow-up suggestions. The last 32 completed online searches are cached in memory for reuse during the session. There are no automatic retries. Canceling a submitted request may still incur charges.
+
+The app checks suggested references and Arabic excerpts against the bundled Hafs text. A single clear match opens with a highlight. Multiple matches and less certain results stay in a list for you to select. A matching excerpt confirms the wording, but the relevance of an AI suggestion still needs your judgment.
 
 ## Reading and morphology
 

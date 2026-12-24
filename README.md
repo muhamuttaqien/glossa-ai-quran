@@ -32,13 +32,14 @@ The Mushaf, Arabic text, morphology notes and concept search work offline from t
 
 - **Arabic** highlights the Arabic words that match an English or Indonesian search term. For example, `human` and `manusia` return the same verses. Coverage depends on the word glosses and curated synonyms.
 - **Translation** finds phrases in the translated text. The first full search downloads and caches both editions.
+- Tap **G.** to search by meaning. Press **Search** to check local data first. If needed, Glossa AI sends only the search phrase to OpenAI. A clear match opens in the Mushaf. For several matches, choose a verse from the list.
 - **Audio downloads** lets you save individual surahs or all 114 for a chosen reciter.
 
 ## Settings and privacy
 
 Choose English, Indonesian or Arabic for the interface and Light, Sepia or Dark for reading. **Settings → Bookmarks** exports verse references to a text file. Restoring a backup adds only missing bookmarks.
 
-AI features are optional. Manage your personal OpenAI API key in **Settings → Glossa AI**. The gear in each chat offers an on/off switch, reply language and question suggestions. Requests send your question and relevant verse context to OpenAI and may incur charges. Verify explanations against trusted sources.
+AI features are optional. Manage your personal OpenAI API key in **Settings → Glossa AI**. The gear in each chat offers an on/off switch, reply language and question suggestions. Chat sends your question and relevant verse context to OpenAI. Both chat and online search can incur API charges. Verify explanations against trusted sources.
 
 ## Build and test
 

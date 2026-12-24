@@ -677,7 +677,7 @@ private fun QuranApp(
                 error = listError,
                 retry = { listRetry++ },
                 repository = repository, settings = settings, searchInput = searchInput,
-                dailyBanner = dailyBanner, searchResults = searchResults,
+                dailyBanner = dailyBanner, searchResults = searchResults, luna = luna,
                 changeSearch = { searchInput = it }, closeSearch = ::closeSearch,
                 openVerse = { ref, matchedLanguage ->
                     openBookmarked(surahs[ref.surah - 1], ref.ayah)
@@ -1189,7 +1189,7 @@ private fun RangeRepeatSelector(totalPlays: Int?, onSelect: (Int?) -> Unit) {
 @Composable
 private fun IndexScreen(
     repository: QuranRepository, settings: AppPreferences, searchInput: String?,
-    dailyBanner: @Composable () -> Unit, searchResults: SearchResults,
+    dailyBanner: @Composable () -> Unit, searchResults: SearchResults, luna: LunaAccess,
     changeSearch: (String) -> Unit, closeSearch: () -> Unit, openVerse: (VerseReference, TranslationLanguage?) -> Unit,
     surahs: List<Surah>, tab: Int, onTab: (Int) -> Unit,
     bookmarks: Set<String>, lastRead: VerseReference,
@@ -1206,7 +1206,7 @@ private fun IndexScreen(
     Column(modifier.fillMaxSize()) {
         if (searchInput != null && surahs.isNotEmpty()) {
             indexTabState.SaveableStateProvider("search") {
-                SurahSearch(repository, surahs, night, settings.translation, searchInput, searchResults, changeSearch, closeSearch, open, openVerse)
+                SurahSearch(repository, luna, surahs, night, settings.translation, searchInput, searchResults, changeSearch, closeSearch, open, openVerse)
             }
             return@Column
         }

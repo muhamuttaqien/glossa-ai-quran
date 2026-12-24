@@ -105,6 +105,13 @@ class QuranRepository(private val context: Context) {
         // searchIndexes loads the chapter list before accessing this lazy value.
         context.assets.open("concepts.dat").use { ConceptIndex.read(it, requireNotNull(index), qpcHafsVerses) }
     }
+    private val ayahFinder by lazy { AyahFinder(requireNotNull(index), arabicIndex, concepts) }
+
+    internal suspend fun findAyahs(query: String, client: LunaClient?): AyahMatches = withContext(Dispatchers.IO) {
+        surahs()
+        ayahFinder.find(query, ::savedTranslations, client?.let { it::findAyahs })
+    }
+
     private val searchLock = Mutex()
     @Volatile private var translationIndex: SearchIndex? = null
 
@@ -181,7 +188,7 @@ class QuranRepository(private val context: Context) {
         }
     }
 
-    // Fetch a fixed edition once. Search terms never leave the device.
+    // Fetch a fixed edition once. No query goes to the translation provider.
     private fun searchEdition(identifier: String, chapters: List<Surah>): TranslationBook {
         try {
             return fetch("quran/$identifier", "search-$identifier.json") { root ->

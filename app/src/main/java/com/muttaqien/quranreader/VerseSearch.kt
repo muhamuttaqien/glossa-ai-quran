@@ -58,6 +58,7 @@ internal data class VerseHit(
 
 // Owned by one query and translation preference. Incomplete downloads stay retryable.
 internal class SearchResults {
+    var ayahMatches: AyahMatches? = null
     private val finished = mutableMapOf<SearchKind, List<VerseHit>>()
 
     operator fun get(kind: SearchKind) = finished[kind]

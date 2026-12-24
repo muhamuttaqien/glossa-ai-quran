@@ -3,7 +3,9 @@ package com.muttaqien.quranreader
 import java.io.IOException
 import java.nio.file.Files
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -19,15 +21,89 @@ class ReaderRegressionTest {
         }
     }
 
-    @Test fun bundledConceptsAgreeAcrossLanguagesAndHighlightTheArabicWord() {
+    private class SearchAssets {
         val assets = java.io.File("src/main/assets")
         val chapters = Regex("numberOfAyahs\":\\s*(\\d+)").findAll(assets.resolve("surahs.json").readText())
             .mapIndexed { i, match -> Surah(i + 1, "", "", match.groupValues[1].toInt(), "") }.toList()
         val text = java.util.zip.GZIPInputStream(assets.resolve("qpc_hafs_v22.dat").inputStream())
             .bufferedReader().use { it.readText() }
         val verses = Regex("\"([^\"]+)\"").findAll(text).map { it.groupValues[1] }.toList()
-        assertEquals(6236, verses.size)
+        init { assertEquals(6236, verses.size) }
         val concepts = ConceptIndex.read(assets.resolve("concepts.dat").inputStream(), chapters, verses)
+        fun finder() = AyahFinder(chapters, verses.map(::SearchText), concepts)
+    }
+
+    @Test fun aiSearchUsesLocalParallelVersesAndReferencesWithoutApi() = runBlocking {
+        val finder = SearchAssets().finder()
+        suspend fun local(text: String) = finder.find(text, { null }) { error("Unexpected API request") }
+        val death = listOf(VerseReference(3, 185), VerseReference(21, 35), VerseReference(29, 57))
+        for (phrase in listOf("setiap yang bernyawa pasti mati", "every soul shall taste death", "كل نفس ذائقة الموت")) {
+            val results = local(phrase)
+            assertEquals(phrase, death, results.hits.map { it.reference })
+            assertNull(results.destination)
+        }
+        assertEquals(VerseReference(2, 255), local("٢:٢٥٥").destination)
+        assertEquals(VerseReference(114, 6), local("114:6").destination)
+        assertTrue(local("2:287").hits.isEmpty())
+        assertEquals(344, local("manusia").hits.size)
+        val edition = TranslationBook("sample", listOf(SearchText("a cached translation")))
+        val book = SearchIndex(listOf(Surah(1, "", "", 1, "")), english = edition)
+        assertEquals(VerseReference(1, 1), finder.find("cached translation", { book }, null).destination)
+    }
+
+    @Test fun aiSearchChecksEvidenceDeduplicatesAndCachesOnlyCompletedResults() = runBlocking {
+        val data = SearchAssets()
+        val finder = data.finder()
+        val first = AyahCandidate("2:255", "وسع كرسيه السماوات والأرض")
+        var calls = 0
+        suspend fun lookup(query: String) = finder.find(query, { null }) { calls++; listOf(first) }
+        val result = lookup("Where is the verse of the throne?")
+        assertEquals(VerseReference(2, 255), result.destination)
+        assertEquals(data.verses[261], result.hits.single().text)
+        assertEquals(result, lookup(" WHERE   is the verse of the throne? "))
+        assertEquals(1, calls)
+        val shared = finder.find("wording repeated in different chapters", { null }) {
+            listOf(AyahCandidate("3:185", "كل نفس ذائقة الموت"))
+        }
+        assertNull(shared.destination)
+        val bad = listOf(AyahCandidate("115:1", first.cue), first.copy(ref = "1:1"), first.copy(ref = "2:287"))
+        val other = "unverified query"
+        assertThrows(LunaFailure::class.java) { runBlocking { finder.find(other, { null }) { bad } } }
+        val mixed = finder.find(other, { null }) { bad + first + first }
+        assertEquals(1, mixed.hits.size)
+        assertNull(mixed.destination)
+        assertThrows(LunaFailure::class.java) { runBlocking { finder.find("an uncached idea", { null }, null) } }
+        for (unsafe in listOf("", "sk-" + "a".repeat(20), "a".repeat(MAX_AYAH_QUERY + 1))) {
+            assertThrows(IllegalArgumentException::class.java) { runBlocking { lookup(unsafe) } }
+        }
+        assertEquals(1, calls)
+    }
+
+    @Test fun concurrentSearchesShareOneRequestAndCancellationAllowsRetry() = runBlocking {
+        val finder = SearchAssets().finder()
+        var requests = 0
+        suspend fun lookup() = finder.find("a remembered verse with unfamiliar wording", { null }) {
+            requests++
+            yield()
+            if (requests == 1) throw CancellationException()
+            emptyList()
+        }
+        try {
+            lookup()
+            fail("Cancellation must propagate")
+        } catch (_: CancellationException) {
+            assertEquals(1, requests)
+        }
+        val first = async { lookup() }
+        val second = async { lookup() }
+        assertEquals(first.await(), second.await())
+        assertEquals(2, requests)
+    }
+
+    @Test fun bundledConceptsAgreeAcrossLanguagesAndHighlightTheArabicWord() {
+        val data = SearchAssets()
+        val chapters = data.chapters
+        val concepts = data.concepts
         val index = SearchIndex(chapters, concepts = concepts)
         assertTrue(index.complete)
         fun find(query: String) = index.find(SearchQuery(query), TranslationLanguage.Indonesian)
