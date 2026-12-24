@@ -78,6 +78,7 @@
     <string name="bookmarked">Bookmarked</string>
     <string name="not_bookmarked">Not bookmarked</string>
     <string name="listen">Listen</string>
+    <string name="stop">Stop</string>
     <string name="share">Share</string>
     <string name="arabic">Arabic</string>
     <string name="translation_credit">Translation: %1$s</string>
