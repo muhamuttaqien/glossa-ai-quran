@@ -122,7 +122,7 @@ internal fun ColumnScope.SurahSearch(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (pending == text) notice = lunaNotice(e)
+            if (pending == text) notice = ayahSearchNotice(e)
         } finally {
             if (pending == text) pending = null
         }
@@ -191,6 +191,7 @@ internal fun ColumnScope.SurahSearch(
     if (ai) {
         val error = notice
         val results = answer?.hits
+        val localReason = answer?.localReason
         val padding = Modifier.padding(horizontal = 22.dp, vertical = 8.dp)
         when {
             pending != null -> Row(padding, verticalAlignment = Alignment.CenterVertically) {
@@ -216,7 +217,12 @@ internal fun ColumnScope.SurahSearch(
             results.isEmpty() -> Text(ui(R.string.no_search_results), padding)
             else -> LazyColumn(Modifier.weight(1f), state = list) {
                 item {
-                    Text(ui(R.string.verse_matches, results.size), padding,
+                    if (localReason != null) {
+                        Text(ui(localReason), padding, style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    val label = if (localReason == null) R.string.verse_matches else R.string.local_verse_matches
+                    Text(ui(label, results.size), padding,
                         style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 items(results, key = { it.reference.toString() }) { result ->

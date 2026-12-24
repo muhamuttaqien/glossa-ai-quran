@@ -1,5 +1,6 @@
 package com.muttaqien.quranreader
 
+import java.io.IOException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
@@ -7,7 +8,11 @@ import kotlinx.coroutines.sync.withLock
 
 internal const val MAX_AYAH_QUERY = 240
 internal data class AyahCandidate(val ref: String, val cue: String)
-internal data class AyahMatches(val hits: List<VerseHit>, val openSingle: Boolean = false) {
+internal data class AyahMatches(
+    val hits: List<VerseHit>,
+    val openSingle: Boolean = false,
+    val localReason: UiMessage? = null
+) {
     val destination get() = if (openSingle) hits.singleOrNull()?.reference else null
 }
 
@@ -16,7 +21,8 @@ internal data class AyahMatches(val hits: List<VerseHit>, val openSingle: Boolea
 internal class AyahFinder(
     private val chapters: List<Surah>,
     private val arabic: List<SearchText>,
-    private val concepts: ConceptIndex
+    private val concepts: () -> ConceptIndex,
+    private val online: () -> Boolean
 ) {
     private val offsets = chapters.runningFold(0) { n, chapter -> n + chapter.ayahCount }
     private val index = SearchIndex(chapters, arabic = arabic)
@@ -32,30 +38,24 @@ internal class AyahFinder(
         val key = text.lowercase()
         cache[key]?.let { return it }
         val query = SearchQuery(text)
-        when (query.kind) {
-            SearchKind.Names -> return AyahMatches(emptyList())
-            SearchKind.Reference -> {
-                val ref = query.reference(chapters) ?: return AyahMatches(emptyList())
-                return AyahMatches(listOf(VerseHit(ref, verse(ref).text, IntRange.EMPTY)), true)
-            }
-            SearchKind.Arabic -> {
-                val hits = index.find(query, TranslationLanguage.Both)
-                if (hits.isNotEmpty()) return AyahMatches(hits, true)
-            }
-            else -> {
-                val hits = concepts.find(query.key)
-                if (hits.isNotEmpty()) return AyahMatches(hits.map { it.copy(source = "") })
-                if (' ' in query.key) {
-                    val literal = translations()?.find(query, TranslationLanguage.Both).orEmpty()
-                    if (literal.isNotEmpty()) return AyahMatches(literal, true)
-                    val nearby = nearbyWords(query.key)
-                    if (nearby.isNotEmpty()) return AyahMatches(nearby)
-                }
-            }
+        if (query.kind == SearchKind.Names) return AyahMatches(emptyList())
+        if (query.kind == SearchKind.Reference) {
+            val ref = query.reference(chapters) ?: return AyahMatches(emptyList())
+            return AyahMatches(listOf(VerseHit(ref, verse(ref).text, IntRange.EMPTY)), true)
         }
-        if (ask == null) throw LunaFailure(UiMessage(R.string.setup_prompt))
+
+        // A submitted description goes to AI first. Only completed, verified searches
+        // enter the cache so an offline result never shadows a later online search.
+        if (ask == null) return local(query, translations, UiMessage(R.string.setup_prompt))
+        if (!online()) return local(query, translations, UiMessage(R.string.ai_search_offline))
         currentCoroutineContext().ensureActive()
-        val candidates = ask(text)
+        val candidates = try {
+            ask(text)
+        } catch (failure: IOException) {
+            currentCoroutineContext().ensureActive()
+            if (failure is LunaFailure && failure.notice.id !in recoverable) throw failure
+            return local(query, translations, ayahSearchNotice(failure))
+        }
         currentCoroutineContext().ensureActive()
         val hits = candidates.take(5).mapNotNull { candidate ->
             val ref = SearchQuery(candidate.ref).reference(chapters) ?: return@mapNotNull null
@@ -75,16 +75,34 @@ internal class AyahFinder(
         result
     }
 
+    private suspend fun local(
+        query: SearchQuery, translations: suspend () -> SearchIndex?, reason: UiMessage
+    ): AyahMatches {
+        val exact = if (query.kind == SearchKind.Arabic) {
+            index.find(query, TranslationLanguage.Both)
+        } else {
+            val terms = concepts().find(query.key)
+            if (terms.isNotEmpty()) return AyahMatches(terms.map { it.copy(source = "") }, localReason = reason)
+            if (' ' in query.key) translations()?.find(query, TranslationLanguage.Both).orEmpty() else emptyList()
+        }
+        if (exact.isNotEmpty()) return AyahMatches(exact, openSingle = true, localReason = reason)
+        val nearby = nearbyWords(query.key)
+        if (nearby.isEmpty()) throw LunaFailure(reason)
+        return AyahMatches(nearby, localReason = reason)
+    }
+
     private fun verse(ref: VerseReference) = arabic[offsets[ref.surah - 1] + ref.ayah - 1]
 
     // Require all significant words in order and close together. Never jump
     // automatically on a concept match alone.
     private fun nearbyWords(key: String): List<VerseHit> {
-        val words = key.split(nonWord).filter { it.isNotBlank() && it !in fillers }
-            .map { aliases[it] ?: it }
-        if (words.size !in 3..8 || words.distinct().size != words.size) return emptyList()
+        val tokens = key.split(nonWord).filter(String::isNotBlank)
+        val words = tokens.filterIndexed { i, word ->
+            word !in fillers && !(i > 0 && i < tokens.lastIndex && word in connectors)
+        }.map { aliases[it] ?: it }
+        if (words.size !in 2..8 || words.distinct().size != words.size) return emptyList()
         val groups = words.map { word ->
-            val hits = concepts.find(word)
+            val hits = concepts().find(word)
             if (hits.isEmpty()) return emptyList()
             hits.associateBy { it.reference }
         }
@@ -92,7 +110,10 @@ internal class AyahFinder(
             var end = first.match.last
             for (group in groups.drop(1)) {
                 val next = group[first.reference] ?: return@mapNotNull null
-                if (next.match.first <= end || next.match.first - end > 22) return@mapNotNull null
+                if (next.match.first <= end) return@mapNotNull null
+                // Arabic vowel marks vary in length. Allow up to two intervening words.
+                val gap = first.text.substring(end + 1, next.match.first)
+                if (gap.count(Char::isWhitespace) > 3) return@mapNotNull null
                 end = next.match.last
             }
             first.copy(match = first.match.first..end, source = "")
@@ -104,10 +125,10 @@ internal class AyahFinder(
         val expected = cue.trim().split(spaces).map(::normalized)
         if (expected.size !in 1..5 || expected.any { it.isEmpty() }) return null
         val words = token.findAll(original).filter { normalized(it.value).isNotEmpty() }.toList()
-        // Match an explicit alif at positions marked with a superscript alif in Hafs.
-        // Both forms are for comparison only. Keep the original word boundaries.
+        // Compare common alif spellings, including الصلوٰة / الصلاة. Keep the
+        // original Hafs word and its exact bounds for display and highlighting.
         fun matches(word: String, wanted: String) = normalized(word) == wanted ||
-            ('ٰ' in word && normalized(word.replace('ٰ', 'ا')) == wanted)
+            ('ٰ' in word && normalized(word.replace("وٰة", "اة").replace('ٰ', 'ا')) == wanted)
         if (expected.size == 1 && words.size > 1) return null
         val start = (0..words.size - expected.size).firstOrNull { i ->
             expected.indices.all { j -> matches(words[i + j].value, expected[j]) }
@@ -118,8 +139,13 @@ internal class AyahFinder(
     private companion object {
         val spaces = Regex("\\s+")
         val token = Regex("\\S+")
-        val nonWord = Regex("[^a-z0-9]+")
+        val recoverable = setOf(R.string.ai_search_limit, R.string.ai_search_incomplete, R.string.api_unavailable)
+        val nonWord = Regex("[^a-z0-9ء-ي]+")
+        val connectors = setOf("during", "saat", "ketika", "menghadapi", "عند")
         val fillers = setOf("yang", "pasti", "akan", "shall", "will", "the", "of")
-        val aliases = mapOf("setiap" to "every", "bernyawa" to "soul", "merasakan" to "taste")
+        val aliases = mapOf(
+            "setiap" to "every", "bernyawa" to "soul", "merasakan" to "taste",
+            "الصبر" to "patience", "الشدائد" to "hardship"
+        )
     }
 }

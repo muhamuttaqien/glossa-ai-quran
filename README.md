@@ -12,7 +12,7 @@ Start with a phrase you remember, a word you want to understand, or a question a
 
 ### Discover · AI Search
 
-Tap **G.** in Search and describe an ayah in your own words. Try **patience during hardship**. Tap the underlined example to edit it, then press **Search**. Glossa checks local data first. A clear match opens in the Mushaf. If several ayahs match, choose one from the list.
+Tap **G.** in Search and describe an ayah in your own words. Try **patience during hardship**. Tap the underlined example to edit it, then press **Search**. Glossa AI interprets your description and the app checks suggested passages against the Arabic text on your device. A clear match opens in the Mushaf. If several ayahs match, choose one from the list.
 
 <p align="center">
   <a href="preview/glossa-quran-v1.5.2-search.png"><img src="preview/glossa-quran-v1.5.2-search.png" width="620" alt="AI Search with patience during hardship in the search field"></a>
@@ -48,7 +48,7 @@ Choose English, Indonesian, or Arabic and a Light, Sepia, or Dark theme. Back up
 
 AI is optional. Open **Settings → Smart Assistant** to manage your personal OpenAI API key, reply language, and suggested questions under **Glossa AI**, or view **Cost Estimation** in USD and IDR.
 
-When local results are insufficient, AI Search sends your search phrase to OpenAI. Chat sends your question, relevant verse context, and up to four previous exchanges. Both can incur API charges. Verify AI explanations against trusted sources.
+With AI Search enabled, pressing **Search** sends a new description to OpenAI when online. Verse references, cached results and offline searches stay on your device. Chat sends your question, relevant verse context, and up to four previous exchanges. Both can incur API charges. Verify AI explanations against trusted sources.
 
 ## Build and test
 

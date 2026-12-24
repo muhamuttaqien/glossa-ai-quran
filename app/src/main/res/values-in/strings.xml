@@ -50,6 +50,11 @@
     <string name="ai_search_example">sabar saat menghadapi kesulitan</string>
     <string name="ai_search_off">Pencarian lokal tersedia. Aktifkan Glossa AI di Pengaturan untuk mencari berdasarkan makna.</string>
     <string name="ayah_query_limit">Batasi pencarian hingga %1$d karakter.</string>
+    <string name="ai_search_limit">Hasil pencarian melebihi batas respons. Coba frasa yang lebih spesifik.</string>
+    <string name="ai_search_incomplete">Pencarian belum selesai. Silakan coba lagi.</string>
+    <string name="ai_search_failed">Hasil pencarian gagal dimuat. Silakan coba lagi.</string>
+    <string name="ai_search_offline">Anda sedang offline. Hubungkan perangkat ke internet untuk mencari dengan Glossa AI.</string>
+    <string name="local_verse_matches">Hasil lokal · %1$d</string>
     <string name="unverified_ayah">Ayat yang disarankan belum dapat diverifikasi. Coba gunakan kata lain.</string>
     <string name="search_quran">Cari dalam Al-Qur\'an</string>
     <string name="clear_search">Hapus pencarian</string>

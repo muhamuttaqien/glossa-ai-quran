@@ -54,11 +54,11 @@ class ReaderRegressionTest {
         val verses = Regex("\"([^\"]+)\"").findAll(text).map { it.groupValues[1] }.toList()
         init { assertEquals(6236, verses.size) }
         val concepts = ConceptIndex.read(assets.resolve("concepts.dat").inputStream(), chapters, verses)
-        fun finder() = AyahFinder(chapters, verses.map(::SearchText), concepts)
+        fun finder(online: () -> Boolean = { true }) = AyahFinder(chapters, verses.map(::SearchText), { concepts }, online)
     }
 
     @Test fun aiSearchUsesLocalParallelVersesAndReferencesWithoutApi() = runBlocking {
-        val finder = SearchAssets().finder()
+        val finder = SearchAssets().finder { false }
         suspend fun local(text: String) = finder.find(text, { null }) { error("Unexpected API request") }
         val death = listOf(VerseReference(3, 185), VerseReference(21, 35), VerseReference(29, 57))
         for (phrase in listOf("setiap yang bernyawa pasti mati", "every soul shall taste death", "كل نفس ذائقة الموت")) {
@@ -73,6 +73,75 @@ class ReaderRegressionTest {
         val edition = TranslationBook("sample", listOf(SearchText("a cached translation")))
         val book = SearchIndex(listOf(Surah(1, "", "", 1, "")), english = edition)
         assertEquals(VerseReference(1, 1), finder.find("cached translation", { book }, null).destination)
+    }
+
+    @Test fun submittedDescriptionsUseAiBeforeLocalMatchesExceptForReferencesAndCache() = runBlocking {
+        var online = true
+        val finder = SearchAssets().finder { online }
+        var requests = 0
+        suspend fun search(text: String) = finder.find(text, { error("Unexpected translation scan") }) {
+            requests++
+            listOf(AyahCandidate("2:153", "استعينوا بالصبر والصلاة"))
+        }
+        assertEquals(VerseReference(2, 255), search("٢:٢٥٥").destination)
+        assertTrue(search("2:287").hits.isEmpty())
+        assertEquals(0, requests)
+        val first = search("patience during hardship")
+        assertEquals(VerseReference(2, 153), first.hits.single().reference)
+        assertTrue(first.hits.single().let { "وٰة" in it.text.substring(it.match) })
+        assertNull(first.localReason)
+        assertEquals(first, search("  Patience   during hardship "))
+        online = false
+        assertEquals(first, search("patience during hardship"))
+        assertEquals(1, requests)
+        online = true
+        search("manusia")
+        search("كل نفس ذائقة الموت")
+        assertEquals(3, requests)
+    }
+
+    @Test fun offlineExamplesInAllLanguagesAndInterruptedSearchesDoNotShadowAi() = runBlocking {
+        var online = false
+        val finder = SearchAssets().finder { online }
+        val example = "patience during hardship"
+        for (text in listOf(example, "sabar saat menghadapi kesulitan", "الصبر عند الشدائد")) {
+            val local = finder.find(text, { null }) { error("Unexpected request") }
+            assertEquals(text, listOf(VerseReference(2, 177)), local.hits.map { it.reference })
+            assertNull(local.destination)
+            assertEquals(R.string.ai_search_offline, local.localReason?.id)
+        }
+        val miss = assertThrows(LunaFailure::class.java) {
+            runBlocking { finder.find("patience without hardship", { null }) { error("Unexpected request") } }
+        }
+        assertEquals(R.string.ai_search_offline, miss.notice.id)
+        online = true
+        var calls = 0
+        val fallback = finder.find(example, { null }) {
+            calls++
+            throw LunaFailure(UiMessage(R.string.ai_search_limit))
+        }
+        assertEquals(R.string.ai_search_limit, fallback.localReason?.id)
+        assertEquals(VerseReference(2, 177), fallback.hits.single().reference)
+        assertEquals(1, calls)
+        val interrupted = finder.find(example, { null }) { calls++; throw IOException() }
+        assertEquals(R.string.api_interrupted, interrupted.localReason?.id)
+        val fresh = finder.find(example, { null }) { calls++; emptyList() }
+        assertTrue(fresh.hits.isEmpty())
+        assertNull(fresh.localReason)
+        assertEquals(3, calls)
+    }
+
+    @Test fun searchErrorsUseSearchCopyAndPreserveApiFailures() {
+        checkAyahSearchStatus("completed", null)
+        fun notice(status: String, reason: String?) = ayahSearchNotice(assertThrows(LunaFailure::class.java) {
+            checkAyahSearchStatus(status, reason)
+        }).id
+        assertEquals(R.string.ai_search_limit, notice("incomplete", "max_output_tokens"))
+        assertEquals(R.string.ai_search_incomplete, notice("incomplete", null))
+        assertEquals(R.string.ai_search_failed, notice("failed", null))
+        assertEquals(R.string.ai_search_failed, ayahSearchNotice(IllegalArgumentException()).id)
+        assertEquals(R.string.api_key_rejected, ayahSearchNotice(LunaFailure(UiMessage(R.string.api_key_rejected))).id)
+        assertEquals(R.string.api_reply_failure, lunaNotice(IllegalArgumentException()).id)
     }
 
     @Test fun aiSearchChecksEvidenceDeduplicatesAndCachesOnlyCompletedResults() = runBlocking {

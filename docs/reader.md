@@ -24,7 +24,9 @@
 
 Tap **G.** in the search field to turn it red. Enter a remembered phrase or meaning (up to 240 characters), or tap the underlined example to insert it. Edit the phrase if needed and press **Search**. Typing, switching modes, and returning from the reader never submit AI requests. Tap **G.** again for ordinary search.
 
-Glossa checks verse references, Arabic, indexed terms, nearby words and any complete translation editions already saved on the device. For example, `setiap yang bernyawa pasti mati` matches 3:185, 21:35 and 29:57 offline. If local search finds nothing and Glossa AI is enabled, the app can send the query to OpenAI once per submission. Search excludes chat history, verse notes and follow-up suggestions. The last 32 completed online searches are cached in memory for reuse during the session. There are no automatic retries. Canceling a submitted request may still incur charges.
+With Glossa AI enabled and a connection available, pressing **Search** sends a new description directly to OpenAI. Even a phrase that matches the local index goes to AI in this mode. The request excludes chat history, verse notes and follow-up suggestions. References such as `2:255` and the last 32 completed AI searches in memory work without a new request. The app never retries automatically. Canceling a submitted request may still incur charges.
+
+When offline, or if the connection drops or the AI response is incomplete, Glossa looks for matches in the bundled Arabic text, word index and any complete translation editions saved on the device. Local results are labeled and do not replace a future online search. For example, the word index finds 2:177 for `patience during hardship` and 3:185, 21:35 and 29:57 for `setiap yang bernyawa pasti mati`.
 
 The app checks suggested references and Arabic excerpts against the bundled Hafs text. A single clear match opens with a highlight. Multiple matches and less certain results stay in a list for you to select. A matching excerpt confirms the wording, but the relevance of an AI suggestion still needs your judgment.
 
