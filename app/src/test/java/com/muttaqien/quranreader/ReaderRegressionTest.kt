@@ -14,6 +14,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ReaderRegressionTest {
+    @Test fun costExamplesShowSmallUsdAmountsAndRoundedRupiah() {
+        assertEquals("USD\u00a00.00013  ·  IDR\u00a02.40", CostExample.Search.amounts(AppLanguage.English))
+        assertEquals("USD\u00a00,00050  ·  IDR\u00a09,22", CostExample.Question.amounts(AppLanguage.Indonesian))
+        assertEquals("USD\u00a00.00050  ·  IDR\u00a09.22", CostExample.Question.amounts(AppLanguage.Arabic))
+    }
+
     @Test fun searchExampleFillsOnlyThePhraseAndLeavesCursorAtEnd() {
         for (example in listOf("patience during hardship", "sabar saat menghadapi kesulitan", "الصبر عند الشدائد")) {
             var field: TextFieldValue? = null
