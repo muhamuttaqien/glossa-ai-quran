@@ -55,7 +55,7 @@ class MushafHitMap(private val context: Context) {
     }
 
     fun verseAt(page: Int, x: Float, y: Float, width: Int, height: Int): VerseReference? {
-        if (width != 1300 || height != 2103 ||
+        if (width != MushafWidth || height != MushafHeight ||
             x !in 0f..width.toFloat() || y !in 0f..height.toFloat()
         ) return null
         val bounds = pages.optJSONArray(page.toString()) ?: return null
@@ -73,8 +73,8 @@ class MushafHitMap(private val context: Context) {
 
         // Allow a small miss beside a printed segment, but choose the nearest
         // ayah only when another one is clearly farther away.
-        val horizontalSlop = 21f
-        val verticalSlop = 15f
+        val horizontalSlop = 42f
+        val verticalSlop = 30f
         val distances = mutableMapOf<VerseReference, Float>()
         for ((reference, area) in areas) {
             val dx = maxOf(area.left - x, 0f, x - area.right)
@@ -93,7 +93,7 @@ class MushafHitMap(private val context: Context) {
 
     /** Image-pixel rectangles for a selected ayah; no artwork is modified. */
     fun areasFor(page: Int, reference: VerseReference, width: Int, height: Int): List<RectF> {
-        if (width != 1300 || height != 2103) return emptyList()
+        if (width != MushafWidth || height != MushafHeight) return emptyList()
         val bounds = pages.optJSONArray(page.toString()) ?: return emptyList()
         return buildList {
             for (index in 0 until bounds.length()) {
