@@ -651,7 +651,7 @@ private fun QuranApp(
     val dailyBanner: @Composable () -> Unit = if (surahs.isEmpty()) ({}) else
         rememberDailyAyahBanner(repository, settings, surahs, downloads, reciter, luna)
     // Retain complete results only for the current search, including a visit to the reader.
-    val searchResults = remember(searchInput, language) { SearchResults() }
+    val searchResults = remember(searchInput, language, luna.keyVersion, luna.enabled) { SearchResults() }
     val reading = selected != null && !showSettings
     val darkSystemBars = reading || night
     val systemBarColor = if (darkSystemBars) Background else MaterialTheme.colorScheme.background

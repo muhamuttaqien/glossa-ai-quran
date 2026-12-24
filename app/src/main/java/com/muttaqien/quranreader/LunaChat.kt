@@ -139,7 +139,7 @@ internal fun LunaChat(
         ) {
             GlossaMark()
             Text(
-                "GPT-6 Luna", Modifier.weight(1f).padding(start = 10.dp),
+                access.provider.label, Modifier.weight(1f).padding(start = 10.dp),
                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold
             )
             if (turns.isNotEmpty() || error != null) {

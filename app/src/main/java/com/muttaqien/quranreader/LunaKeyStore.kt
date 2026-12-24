@@ -12,9 +12,9 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 // Only the wrapping key lives in Android Keystore. Ciphertext is excluded from backup.
-internal class LunaKeyStore(context: Context) {
-    private val file = AtomicFile(File(context.noBackupFilesDir, "luna.key"))
-    private val alias = "glossa.luna.v1"
+internal class LunaKeyStore(context: Context, private val provider: AiProvider) {
+    private val file = AtomicFile(File(context.noBackupFilesDir, "${provider.id}.key"))
+    private val alias = "glossa.${provider.id}.v1"
     private val store by lazy { KeyStore.getInstance("AndroidKeyStore").apply { load(null) } }
 
     fun exists() = file.baseFile.exists()
@@ -23,7 +23,7 @@ internal class LunaKeyStore(context: Context) {
 
     @Synchronized
     fun save(token: String) {
-        require(token.isNotEmpty() && token.all { it.code in 33..126 })
+        require(provider.acceptsKey(token))
         val key = wrappingKey() ?: KeyGenerator.getInstance("AES", "AndroidKeyStore").run {
             init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
