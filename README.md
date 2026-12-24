@@ -48,16 +48,22 @@ Choose English, Indonesian, or Arabic for the interface and a Light, Sepia, or D
 
 Open **Settings → Smart Assistant → Glossa AI**, select a provider, enter its API key, and tap **Test key**. Turn on Glossa AI and tap **Save**. The same selection applies to AI Search, Ayah Chat, and Ayah of the Day.
 
-| Provider | Model | API key |
-| --- | --- | --- |
-| OpenAI (default) | GPT-6 Luna | [OpenAI Platform](https://platform.openai.com/api-keys) |
-| Anthropic | Claude Haiku 5.5 | [Claude Console](https://platform.claude.com/settings/keys) |
-| Google | Gemini 3.5 Flash-Lite | [Google AI Studio](https://aistudio.google.com/apikey) |
+| Provider | Model | Context window (tokens) | API key |
+| --- | --- | ---: | --- |
+| OpenAI (default) | [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) | 1,050,000 | [OpenAI Platform](https://platform.openai.com/api-keys) |
+| Anthropic | [Claude Haiku 5.5](https://platform.claude.com/docs/en/models/haiku-5-5/overview) | 1,000,000 | [Claude Console](https://platform.claude.com/settings/keys) |
+| Google | [Gemini 3.5 Flash-Lite](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite) | 1,048,576 (input) | [Google AI Studio](https://aistudio.google.com/apikey) |
 
-Each key is encrypted separately on the device. Only the selected provider receives new AI requests. **Cost Estimation** shows sample charges in USD and IDR for that model.
+These figures show each model’s capacity. Google lists its input limit separately from its output limit. Glossa sends only the context needed for each request. **Cost Estimation** shows sample charges in USD and IDR.
 
-- **Search** sends a new description when you press Search. Verse references and up to 32 recent searches per provider can be reused locally during the session.
-- **Chat** sends your question, verse context, and up to four previous exchanges. You can set a reply language and turn suggested questions on or off.
+### What context does Glossa AI use?
+
+- **Ayah Chat** focuses on the selected ayah. It includes your question, the ayah’s Arabic text and reference, available translations and word notes, and up to four recent exchanges that match the reply language. It also includes the Arabic text and references of up to two ayahs before and two after, within the same surah. For example, a question about **2:22** uses **2:20–24**.
+- **Explain the Arabic wording** keeps the Arabic verses and grammar notes while omitting translations, word meanings, and chat history.
+- **Ayah of the Day** uses the same context as Ayah Chat and starts with a question about the daily topic.
+- **AI Search** sends a description of up to 240 characters without chat history or verse notes. The app resolves verse references locally and reuses up to 32 cached results per provider during the session.
+
+Each API key is encrypted separately on the device. Only the selected provider receives new AI requests.
 
 Review the [privacy and usage notes](docs/reader.md#glossa-ai-for-personal-use) before connecting a provider. Check AI explanations against trusted sources.
 
