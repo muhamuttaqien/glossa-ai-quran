@@ -135,23 +135,49 @@ class QuranRepository(private val context: Context) {
         }
     }.flowOn(Dispatchers.IO)
 
+    private fun decodeEdition(root: JSONObject, identifier: String, chapters: List<Surah>): TranslationBook {
+        val data = root.getJSONObject("data")
+        val edition = data.getJSONObject("edition")
+        require(edition.getString("identifier") == identifier)
+        val source = edition.getString("name").also { require(it.isNotBlank()) }
+        val surahs = data.getJSONArray("surahs")
+        require(surahs.length() == chapters.size)
+        val texts = ArrayList<SearchText>(6236)
+        for ((i, chapter) in chapters.withIndex()) {
+            val start = texts.size + 1
+            val rows = surahs.getJSONObject(i).verifiedAyahs(chapter.number, start until start + chapter.ayahCount)
+            for (j in 0 until rows.length()) texts.add(SearchText(rows.translationAt(j)))
+        }
+        return TranslationBook(source, texts)
+    }
+
+    // Search persists complete editions separately from individual surahs. Restore the
+    // pair once after restart, without initiating a search or requiring connectivity.
+    private val restoreLock = Mutex()
+    private var checkedEditions = false
+    private suspend fun savedTranslations(): SearchIndex? = restoreLock.withLock {
+        translationIndex?.let { return@withLock it }
+        if (checkedEditions) return@withLock null
+        val chapters = surahs()
+        val cache = context.filesDir.resolve("quran-cache")
+        fun file(id: String) = cache.resolve("search-$id.json")
+        checkedEditions = true
+        if (!file("en.sahih").isFile || !file("id.indonesian").isFile) return@withLock null
+        fun read(id: String) = decodeEdition(verified(file(id).readText()), id, chapters)
+        try {
+            SearchIndex(chapters, english = read("en.sahih"), indonesian = read("id.indonesian"))
+                .also { translationIndex = it }
+        } catch (_: Exception) {
+            // A damaged edition must not block a valid cached chapter or a later search retry.
+            null
+        }
+    }
+
     // Fetch a fixed edition once. Search terms never leave the device.
     private fun searchEdition(identifier: String, chapters: List<Surah>): TranslationBook {
         try {
             return fetch("quran/$identifier", "search-$identifier.json") { root ->
-                val data = root.getJSONObject("data")
-                val edition = data.getJSONObject("edition")
-                require(edition.getString("identifier") == identifier)
-                val source = edition.getString("name").also { require(it.isNotBlank()) }
-                val surahs = data.getJSONArray("surahs")
-                require(surahs.length() == chapters.size)
-                val texts = ArrayList<SearchText>(6236)
-                for ((i, chapter) in chapters.withIndex()) {
-                    val start = texts.size + 1
-                    val rows = surahs.getJSONObject(i).verifiedAyahs(chapter.number, start until start + chapter.ayahCount)
-                    for (j in 0 until rows.length()) texts.add(SearchText(rows.translationAt(j)))
-                }
-                TranslationBook(source, texts)
+                decodeEdition(root, identifier, chapters)
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -181,9 +207,12 @@ class QuranRepository(private val context: Context) {
     }
 
     internal suspend fun prepareOfflineChapter(number: Int) = withContext(Dispatchers.IO) {
-        fetchChapter(number)
         val cache = context.filesDir.resolve("quran-cache")
-        if (cache.resolve("chapter-bilingual-$number.json").length() == 0L) throw IOException("Could not save chapter for offline playback")
+        if (cache.resolve("search-en.sahih.json").isFile &&
+            cache.resolve("search-id.indonesian.json").isFile && savedTranslations() != null
+        ) return@withContext
+        fetchChapter(number, requireSaved = true)
+        Unit
     }
 
     // Tie every edition and recording to the same local QPC row before exposing it to the reader.
@@ -225,7 +254,7 @@ class QuranRepository(private val context: Context) {
     }
 
     suspend fun chapter(surah: Int): Chapter = withContext(Dispatchers.IO) {
-        val index = translationIndex ?: return@withContext fetchChapter(surah)
+        val index = savedTranslations() ?: return@withContext fetchChapter(surah)
         // A completed search already has both translations, including for uncached surahs.
         val numbers = verseNumbers(surah)
         val en = checkNotNull(index.english)
@@ -256,9 +285,9 @@ class QuranRepository(private val context: Context) {
         )
     }
 
-    private suspend fun fetchChapter(surah: Int): Chapter = withContext(Dispatchers.IO) {
+    private suspend fun fetchChapter(surah: Int, requireSaved: Boolean = false): Chapter = withContext(Dispatchers.IO) {
         val numbers = verseNumbers(surah)
-        fetch("surah/$surah/editions/quran-uthmani,id.indonesian,en.sahih", "chapter-bilingual-$surah.json") { root ->
+        fetch("surah/$surah/editions/quran-uthmani,id.indonesian,en.sahih", "chapter-bilingual-$surah.json", requireSaved) { root ->
             val editions = root.getJSONArray("data")
             val indonesian = editions.findEdition("id.indonesian")
             val english = editions.findEdition("en.sahih")
@@ -295,7 +324,7 @@ class QuranRepository(private val context: Context) {
         error("Edition $identifier is unavailable")
     }
 
-    private fun <T> fetch(path: String, cacheName: String, decode: (JSONObject) -> T): T {
+    private fun <T> fetch(path: String, cacheName: String, requireSaved: Boolean = false, decode: (JSONObject) -> T): T {
         val directory = context.filesDir.resolve("quran-cache").apply { mkdirs() }
         val cache = directory.resolve(cacheName)
         if (cache.isFile) {
@@ -318,9 +347,10 @@ class QuranRepository(private val context: Context) {
                 val temp = File.createTempFile("response-", ".tmp", directory)
                 try {
                     temp.writeText(raw)
-                    temp.renameTo(cache)
+                    if (!temp.renameTo(cache)) throw IOException("Could not save chapter")
                 } finally { temp.delete() }
-            } catch (_: IOException) {
+            } catch (failure: IOException) {
+                if (requireSaved) throw failure
                 // A full cache should not prevent reading a successfully decoded response.
             }
             return result
