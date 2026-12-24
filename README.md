@@ -1,47 +1,47 @@
-# Glossa AI - Qur'an Version (v1.5.2)
+# Glossa AI — Qur'an Version
 
-Glossa AI is an Android app for reading, listening to and studying the Qur'an. Read the 604 pages of the Madinah Mushaf in Uthmani script (Hafs from Asim), then long-press an ayah to explore its translation, Arabic grammar or recitation.
+**v1.5.2 · Android 8.0+ · Kotlin and Jetpack Compose**
 
-The interface supports English, Indonesian and Arabic. Choose Light, Sepia or Dark in **Settings**.
+Read, listen to and study the Qur'an one ayah at a time. Glossa AI preserves the 604-page Madinah Mushaf layout and its Uthmani script (Hafs from Asim).
 
-## Reading and study
+[Reader guide](docs/reader.md) · [Sources and permissions](docs/sources.md) · [Light and dark settings preview](preview/glossa-quran-v1.5.2-preview.png)
 
-- **Continue reading** returns to your place. Browse by surah, juz or bookmark. **Ayah of the Day** offers a daily verse from one of nine topics or all topics and keeps your reading position intact.
-- **Translation** shows English, Indonesian or both. **Morphology** covers all 30 juz with 77,429 word entries. Tap a word to explore its grammatical terms and examples from a glossary of 169 entries.
-- **Listen** plays one ayah with repeat, speed and three-second skip controls. **Play** continues through the surah. Choose a range for focused practice. Six reciters are available, with Mishary Al-Afasy selected by default.
-- **Settings → Bookmarks** lets you save verse references to a text file. Restore it on another device to merge bookmarks without duplicates.
+## Start with an ayah
 
-![Glossa AI - Qur'an Version (v1.5.2) — Bookmark backup and restore](preview/glossa-quran-v1.5.2-preview.png)
+Browse by surah or juz, or search for `2:255`. Long-press an ayah to open three tabs.
 
-*Settings preview in Light and Dark. This is an interface mockup.*
-
-## Search and offline use
-
-Tap Search to find a surah, an Arabic phrase or a reference such as `2:255`. For English and Indonesian, choose a search mode.
-
-| Mode | How it works |
+| Tab | What you can do |
 | --- | --- |
-| **Concepts** | Searches bundled word meanings offline. Linked terms such as `human` and `manusia` highlight the same Arabic words in the same verses. Synonyms outside the curated groups can return different results. |
-| **Translation** | Finds words and phrases in the English and Indonesian translations. The first full search downloads and caches both editions. |
+| **Translation** | Read English, Indonesian or both. Bookmark, share or listen to the selected ayah. |
+| **Morphology** | Explore 77,429 word entries across all 30 juz. Tap a word for grammar notes and examples from a glossary of 169 terms. |
+| **Glossa AI** | Ask about the selected ayah. The assistant can use up to two preceding and two following ayahs for context. |
 
-The Mushaf, Arabic text, grammar notes and concept index are available on first launch without internet. For offline listening, open **Settings → Audio downloads** and download individual surahs or all 114 for your chosen reciter.
+**Listen** plays a single ayah with speed and repeat controls. **Play** continues through the surah. For memorization, choose **⋮ → Play ayah range** and repeat a passage with one of six reciters.
 
-## Optional Glossa AI
+**Ayah of the Day** offers a verse from one of nine topics or all topics. Opening it keeps your place in **Continue reading**.
 
-For personal use, enter your own OpenAI API key in **Settings → Glossa AI**. Choose the reply language and turn **Suggest questions** on or off. Questions and relevant verse context go to OpenAI. API usage may incur charges. Check explanations against trusted sources.
+## Search and offline access
 
-See the [reader guide](docs/reader.md) for playback, bookmark transfer, AI setup and privacy details.
+The Mushaf, Arabic text, morphology notes and concept search work offline from the first launch.
 
-## Run locally
+- **Concepts** links English and Indonesian terms to Arabic words. For example, `human` and `manusia` return the same verses. Coverage depends on the word glosses and curated synonyms.
+- **Translation** finds phrases in the translated text. The first full search downloads and caches both editions.
+- **Audio downloads** lets you save individual surahs or all 114 for a chosen reciter.
 
-Open the repository in Android Studio with JDK 17 and Android SDK 35. Sync Gradle, then run `app` on Android 8.0 or newer. From the command line, run the tests and build a debug APK with
+## Settings and privacy
+
+Choose English, Indonesian or Arabic for the interface and Light, Sepia or Dark for reading. **Settings → Bookmarks** exports verse references to a text file. Restoring a backup adds only missing bookmarks.
+
+AI features are optional. In **Settings → Glossa AI**, enter your personal OpenAI API key, select a reply language and toggle question suggestions. Requests send your question and relevant verse context to OpenAI and may incur charges. Verify explanations against trusted sources.
+
+## Build and test
+
+Use Android Studio with JDK 17 and Android SDK 35. Run `app` in Android Studio or build from the repository root.
 
 ```sh
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
-The APK is written to `app/build/outputs/apk/debug/`.
+Find the debug APK in `app/build/outputs/apk/debug/`.
 
-## Sources and permissions
-
-See [content sources, credits and build instructions](docs/sources.md) for the Mushaf artwork, Arabic text, translations, recitations and study data. Some materials carry noncommercial restrictions. Review their terms before distribution.
+Before distributing the app, review the [content credits and licensing terms](docs/sources.md). Some study materials carry noncommercial restrictions.
