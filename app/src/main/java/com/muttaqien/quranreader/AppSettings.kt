@@ -199,6 +199,8 @@ internal fun AppSettingsPage(
                     }
                 }
                 SettingsGroup(ui(R.string.reading)) {
+                    DailyTopicSetting(settings)
+                    HorizontalDivider(color = colors.outlineVariant)
                     Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { audio = true }
                         .heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(ui(R.string.download_audio), Modifier.weight(1f), style = type.titleSmall)
@@ -221,6 +223,50 @@ internal fun AppSettingsPage(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DailyTopicSetting(settings: AppPreferences) {
+    val ui = LocalUi.current
+    val topic = settings.dailyTopic
+    val colors = MaterialTheme.colorScheme
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().clickable(role = Role.Button) { choosing = true }
+            .heightIn(min = 56.dp).padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(ui(R.string.daily_ayah), style = MaterialTheme.typography.titleSmall)
+            Text(ui(topic.label), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        }
+        Text(if (ui.language == AppLanguage.Arabic) "‹" else "›",
+            color = colors.onSurfaceVariant, fontSize = 24.sp)
+    }
+    if (choosing) {
+        AlertDialog(
+            onDismissRequest = { choosing = false },
+            title = { Text(ui(R.string.daily_choose)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
+                    DailyTopic.entries.forEach { option ->
+                        val selected = option == topic
+                        Row(
+                            Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton) {
+                                settings.chooseDailyTopic(option)
+                                choosing = false
+                            }.heightIn(min = 48.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected, onClick = null)
+                            Text(ui(option.label), Modifier.padding(start = 14.dp), style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { choosing = false }) { Text(ui(R.string.cancel)) } }
+        )
     }
 }
 
