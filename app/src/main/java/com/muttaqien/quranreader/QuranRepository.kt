@@ -101,6 +101,10 @@ class QuranRepository(private val context: Context) {
     }
 
     private val arabicIndex by lazy { qpcHafsVerses.map { SearchText(it) } }
+    private val concepts by lazy {
+        // searchIndexes loads the chapter list before accessing this lazy value.
+        context.assets.open("concepts.dat").use { ConceptIndex.read(it, requireNotNull(index), qpcHafsVerses) }
+    }
     private val searchLock = Mutex()
     @Volatile private var translationIndex: SearchIndex? = null
 
@@ -108,6 +112,10 @@ class QuranRepository(private val context: Context) {
         val chapters = surahs()
         if (kind == SearchKind.Arabic) {
             emit(SearchIndex(chapters, arabic = arabicIndex))
+            return@flow
+        }
+        if (kind == SearchKind.Concept) {
+            emit(SearchIndex(chapters, concepts = concepts))
             return@flow
         }
         require(kind == SearchKind.Translation)

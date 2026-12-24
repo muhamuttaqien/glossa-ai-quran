@@ -8,6 +8,41 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ReaderRegressionTest {
+    @Test fun bundledConceptsAgreeAcrossLanguagesAndHighlightTheArabicWord() {
+        val assets = java.io.File("src/main/assets")
+        val chapters = Regex("numberOfAyahs\":\\s*(\\d+)").findAll(assets.resolve("surahs.json").readText())
+            .mapIndexed { i, match -> Surah(i + 1, "", "", match.groupValues[1].toInt(), "") }.toList()
+        val text = java.util.zip.GZIPInputStream(assets.resolve("qpc_hafs_v22.dat").inputStream())
+            .bufferedReader().use { it.readText() }
+        val verses = Regex("\"([^\"]+)\"").findAll(text).map { it.groupValues[1] }.toList()
+        assertEquals(6236, verses.size)
+        val concepts = ConceptIndex.read(assets.resolve("concepts.dat").inputStream(), chapters, verses)
+        val index = SearchIndex(chapters, concepts = concepts)
+        assertTrue(index.complete)
+        fun find(query: String) = index.find(SearchQuery(query), TranslationLanguage.Indonesian)
+        for ((id, en) in listOf("manusia" to "human", "ilmu" to "knowledge", "kesabaran" to "patience",
+            "bumi" to "earth", "langit" to "sky", "air" to "water", "surga" to "paradise",
+            "bulan" to "moon", "cahaya" to "light", "salat" to "prayer", "Al-Qur’an" to "quran")) {
+            val hits = find(id)
+            assertTrue(id, hits.isNotEmpty())
+            assertTrue(id, hits == index.find(SearchQuery(en), TranslationLanguage.English))
+            val refs = hits.map { it.reference }
+            assertEquals(refs.distinct().sortedWith(compareBy({ it.surah }, { it.ayah })), refs)
+            assertTrue(hits.all { it.language == null && it.text.substring(it.match).isNotBlank() })
+        }
+        val humans = find(" HUMAN   beings ")
+        assertEquals(344, humans.size)
+        assertTrue(humans == find("mankind") && humans == find("manusia"))
+        val hit = humans.single { it.reference == VerseReference(2, 21) }
+        assertEquals("الناس", hit.text.substring(hit.match).searchKey())
+        assertEquals(VerseReference(114, 6), humans.last().reference)
+        assertFalse(humans.any { it.reference == VerseReference(4, 138) })
+        assertFalse(find("paradise").any { it.reference == VerseReference(2, 265) })
+        assertFalse(find("month") == find("moon"))
+        assertTrue(find("hum").isEmpty())
+        assertTrue(find("nonexistentconcept").isEmpty())
+    }
+
     @Test fun bookmarkBackupsRoundTripAndMergeWithoutDuplicates() {
         val chapters = listOf(Surah(1, "", "", 7, ""), Surah(2, "", "", 286, ""))
         val original = setOf("2:255", "1:1", "1:7")
