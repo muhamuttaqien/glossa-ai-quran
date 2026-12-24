@@ -54,6 +54,46 @@ class ReaderRegressionTest {
         assertFalse(surah.matchesSearch("٢١".searchKey()))
     }
 
+    @Test fun searchSurahSpellingsAndDirectReferences() {
+        val first = Surah(1, "Al-Faatiha", "الفاتحة", 7, "Meccan")
+        val second = Surah(2, "Al-Baqara", "البقرة", 286, "Medinan")
+        val surahs = listOf(first, second)
+        listOf("Al Fātiḥah", "fatihah", "al-fatiha", "الفَاتِحَة").forEach {
+            assertTrue(it, SearchQuery(it).matches(first))
+        }
+        assertTrue(SearchQuery("Baqarah").matches(second))
+        assertTrue(SearchQuery("۲").matches(second))
+        assertEquals(VerseReference(2, 255), SearchQuery(" ٢ : ٢٥٥ ").reference(surahs))
+        listOf("0:1", "1:8", "2:0", "2:287", "115:1", "2:9999999999").forEach {
+            assertNull(it, SearchQuery(it).reference(surahs))
+        }
+    }
+
+    @Test fun translationSearchFindsPhrasesAndDeduplicatesBilingualMatches() {
+        val chapters = listOf(Surah(1, "First", "", 2, ""), Surah(2, "Second", "", 1, ""))
+        val index = SearchIndex(chapters,
+            english = TranslationBook("EN", listOf(SearchText("A kind word"), null, SearchText("name"))),
+            indonesian = TranslationBook("ID", listOf(SearchText("Kata baik"), SearchText("sabar"), SearchText("name")))
+        )
+        assertFalse(index.complete)
+        val phrase = index.find(SearchQuery("KIND  word"), TranslationLanguage.Indonesian).single()
+        assertEquals("kind word", phrase.text.substring(phrase.match))
+        assertEquals("EN", phrase.source)
+        assertEquals(VerseReference(1, 2), index.find(SearchQuery("Sabar"), TranslationLanguage.English).single().reference)
+        val both = index.find(SearchQuery("name"), TranslationLanguage.Indonesian).single()
+        assertEquals(VerseReference(2, 1), both.reference)
+        assertEquals("ID", both.source)
+        assertTrue(index.find(SearchQuery(" "), TranslationLanguage.Both).isEmpty())
+        assertTrue(index.find(SearchQuery("missing"), TranslationLanguage.Both).isEmpty())
+    }
+
+    @Test fun searchHighlightPreservesMarksAndWhitespace() {
+        val text = SearchText("مِثَالٌ   ثَانٍ")
+        assertEquals("مِثَالٌ", text.text.substring(text.match("مثال")!!))
+        assertEquals("ثَانٍ", text.text.substring(text.match("ثان")!!))
+        assertEquals(text.text, text.text.substring(text.match("مثال ثان")!!))
+    }
+
     @Test fun shortAndMixedResponses() {
         val en = "Patience brings peace."
         val id = "Kesabaran membawa ketenangan."

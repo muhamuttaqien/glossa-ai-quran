@@ -25,6 +25,13 @@
     <string name="continue_reading">Continue reading</string>
     <string name="verse">Verse %1$d</string>
     <string name="ayah">Ayah %1$d</string>
+    <string name="search_quran">Search surahs or translations</string>
+    <string name="clear_search">Clear search</string>
+    <string name="loading_translations">Loading English and Indonesian translations…</string>
+    <string name="searching_verses">Searching verses…</string>
+    <string name="search_incomplete">Some verses are unavailable. Connect to load the full text.</string>
+    <string name="verse_matches">Matching verses · %1$d</string>
+    <string name="no_search_results">No matching surahs or verses.</string>
     <string name="search_surahs">Search surahs</string>
     <string name="no_surahs">No surahs found.</string>
     <string name="no_bookmarks">No bookmarked verses yet.</string>

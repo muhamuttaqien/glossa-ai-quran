@@ -25,6 +25,13 @@
     <string name="continue_reading">Lanjutkan membaca</string>
     <string name="verse">Ayat %1$d</string>
     <string name="ayah">Ayat %1$d</string>
+    <string name="search_quran">Cari surah, ayat, atau terjemahan</string>
+    <string name="clear_search">Hapus pencarian</string>
+    <string name="loading_translations">Memuat terjemahan Inggris dan Indonesia…</string>
+    <string name="searching_verses">Mencari ayat…</string>
+    <string name="search_incomplete">Hasil belum lengkap. Hubungkan ke internet untuk memuat semua ayat.</string>
+    <string name="verse_matches">Ayat yang cocok · %1$d</string>
+    <string name="no_search_results">Tidak ada surah atau ayat yang cocok.</string>
     <string name="search_surahs">Cari surah</string>
     <string name="no_surahs">Surah tidak ditemukan.</string>
     <string name="no_bookmarks">Belum ada ayat yang ditandai.</string>
