@@ -1,21 +1,28 @@
-"""Convert reviewed Juz 1–10 notes (UTF-8 plain text exports) to ordered word rows."""
+"""Convert reviewed Juz 1–30 notes (UTF-8 plain text exports) to ordered word rows."""
 import argparse
+import json
 import re
 from pathlib import Path
 
 OUTPUT = Path(__file__).resolve().parents[1] / "app/src/main/assets/morphology"
-REFERENCES = {
-    1: [f"1:{i}" for i in range(1, 8)] + [f"2:{i}" for i in range(1, 142)],
-    2: [f"2:{i}" for i in range(142, 253)],
-    3: [f"2:{i}" for i in range(253, 287)] + [f"3:{i}" for i in range(1, 93)],
-    4: [f"3:{i}" for i in range(93, 201)] + [f"4:{i}" for i in range(1, 24)],
-    5: [f"4:{i}" for i in range(24, 148)],
-    6: [f"4:{i}" for i in range(148, 177)] + [f"5:{i}" for i in range(1, 82)],
-    7: [f"5:{i}" for i in range(82, 121)] + [f"6:{i}" for i in range(1, 111)],
-    8: [f"6:{i}" for i in range(111, 166)] + [f"7:{i}" for i in range(1, 88)],
-    9: [f"7:{i}" for i in range(88, 207)] + [f"8:{i}" for i in range(1, 41)],
-    10: [f"8:{i}" for i in range(41, 76)] + [f"9:{i}" for i in range(1, 93)],
-}
+# Canonical verse boundaries from JuzIndex.kt, separate from the page-based reading plan.
+JUZ_STARTS = (
+    "1:1", "2:142", "2:253", "3:93", "4:24", "4:148",
+    "5:82", "6:111", "7:88", "8:41", "9:93", "11:6",
+    "12:53", "15:1", "17:1", "18:75", "21:1", "23:1",
+    "25:21", "27:56", "29:46", "33:31", "36:28", "39:32",
+    "41:47", "46:1", "51:31", "58:1", "67:1", "78:1",
+)
+
+
+def juz_references():
+    surahs = json.loads((OUTPUT.parent / "surahs.json").read_text(encoding="utf-8"))
+    verses = [f"{s['number']}:{ayah}" for s in surahs for ayah in range(1, s["numberOfAyahs"] + 1)]
+    offsets = [verses.index(first) for first in JUZ_STARTS] + [len(verses)]
+    return {j: verses[start:end] for j, (start, end) in enumerate(zip(offsets, offsets[1:]), 1)}
+
+
+REFERENCES = juz_references()
 
 
 def convert(source: Path, juz: int) -> str:
@@ -44,10 +51,13 @@ def convert(source: Path, juz: int) -> str:
             if ref == "2:24" and line == "/":
                 cursor += 1
                 continue
-            match = re.fullmatch(r"(\d+)\. (\S+) = (.+)", line)
+            # The third entry of 37:130 is written with an internal space.
+            match = re.fullmatch(r"(\d+)\. (\S+(?: \S+)?) = (.+)", line)
             if not match:
                 break
             position, arabic, meaning = match.groups()
+            if " " in arabic and (ref, position, arabic) != ("37:130", "3", "إِلْ يَاسِينَ"):
+                raise ValueError(f"Unexpected multi-part entry at {ref}, word {position}")
             gloss, _, grammar = meaning.partition(" — ")
             if int(position) != len(words) + 1 or "\t" in line or not gloss:
                 raise ValueError(f"Invalid word at {ref}: {line!r}")
@@ -81,12 +91,13 @@ def convert(source: Path, juz: int) -> str:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("exports", type=Path, nargs="+", help="Plain-text files in Juz order starting with Juz 1")
+    parser.add_argument("--start-juz", type=int, default=1, choices=REFERENCES, metavar="JUZ")
+    parser.add_argument("exports", type=Path, nargs="+", help="Consecutive plain-text files in Juz order")
     args = parser.parse_args()
-    if len(args.exports) > len(REFERENCES):
-        parser.error(f"Expected at most {len(REFERENCES)} files")
-    exports = [convert(path, juz) for juz, path in enumerate(args.exports, 1)]
+    if args.start_juz + len(args.exports) - 1 > len(REFERENCES):
+        parser.error("The supplied files extend past Juz 30")
+    exports = [convert(path, juz) for juz, path in enumerate(args.exports, args.start_juz)]
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    for number, data in enumerate(exports, 1):
+    for number, data in enumerate(exports, args.start_juz):
         (OUTPUT / f"juz{number}.tsv").write_text(data, encoding="utf-8")
         print(f"Juz {number}: {len(REFERENCES[number])} ayahs, {sum(not s.startswith('#') for s in data.splitlines())} words")

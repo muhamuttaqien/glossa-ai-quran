@@ -19,6 +19,33 @@ class ReaderRegressionTest {
         assertEquals((1..604).toList(), juzSections.flatten().flatMap { it.pages })
     }
 
+    @Test fun studyDataCoversAllJuzAndReloadsOlderEntries() {
+        val opened = mutableListOf<String>()
+        val data = Morphology { path ->
+            opened += path
+            val juz = path.substringAfterLast("juz").substringBefore('.').toIntOrNull()
+            if (juz == null) {
+                "".byteInputStream()
+            } else {
+                val first = juzStarts[juz - 1]
+                "${first.surah}:${first.ayah}\tكلمة\tword $juz".byteInputStream()
+            }
+        }
+        juzStarts.forEachIndexed { index, ref ->
+            val number = index + 1
+            assertEquals(number, studyJuz(ref))
+            if (ref.ayah > 1) assertEquals(index, studyJuz(ref.copy(ayah = ref.ayah - 1)))
+            repeat(2) {
+                assertEquals("word $number", data.words(number, ref).single().gloss)
+            }
+        }
+        assertEquals(30, studyJuz(VerseReference(114, 6)))
+        assertEquals(1, opened.count { it == "morphology/juz30.tsv" })
+        assertEquals("word 1", data.words(1, juzStarts.first()).single().gloss)
+        assertEquals(2, opened.count { it == "morphology/juz1.tsv" })
+        assertTrue(data.words(31, VerseReference(114, 6)).isEmpty())
+    }
+
     @Test fun arabicAndLatinSearch() {
         val surah = Surah(2, "Al-Baqara", "سُورَةُ ٱلْبَقَرَةِ", 286, "Medinan")
         for (query in listOf("2", "٢", "۲", "البقرة", "BaQara")) {

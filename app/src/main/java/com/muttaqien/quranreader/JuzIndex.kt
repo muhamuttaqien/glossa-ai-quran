@@ -26,3 +26,10 @@ internal val juzStarts = listOf(
     25 to 21, 27 to 56, 29 to 46, 33 to 31, 36 to 28, 39 to 32,
     41 to 47, 46 to 1, 51 to 31, 58 to 1, 67 to 1, 78 to 1
 ).map { (s, a) -> VerseReference(s, a) }
+
+// Bundled word files use verse boundaries, independent of the translation provider.
+internal fun studyJuz(reference: VerseReference): Int =
+    juzStarts.indexOfLast { start ->
+        start.surah < reference.surah ||
+            (start.surah == reference.surah && start.ayah <= reference.ayah)
+    } + 1
