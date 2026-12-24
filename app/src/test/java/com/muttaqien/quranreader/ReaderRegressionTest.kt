@@ -8,6 +8,30 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ReaderRegressionTest {
+    @Test fun listenSkipsThreeSecondsOnlyWithinTheSelectedRecording() {
+        assertEquals(2000, ListenOptions.seekTarget(5000, 12000, false))
+        assertEquals(8000, ListenOptions.seekTarget(5000, 12000, true))
+        assertEquals(0, ListenOptions.seekTarget(100, 250, false))
+        assertEquals(249, ListenOptions.seekTarget(100, 250, true))
+        assertNull(ListenOptions.seekTarget(0, -1, true))
+        assertNull(ListenOptions.seekTarget(0, 0, false))
+        assertNull(ListenOptions.seekTarget(-1, 100, true))
+    }
+
+    @Test fun listenRepeatIncludesCurrentPassAndRetainsSpeed() {
+        assertEquals(1f, ListenOptions().speed)
+        assertNull(ListenOptions().nextPass())
+        assertEquals(listOf(1, 2, 3, 5, 10, null), ListenOptions.counts)
+        assertEquals(listOf(1f, 1.25f, 1.5f, 0.5f, 0.75f), ListenOptions.speeds)
+        for (count in ListenOptions.counts) {
+            val passes = generateSequence(ListenOptions(totalPlays = count, speed = 0.75f)) {
+                it.nextPass()
+            }.take(20).toList()
+            assertEquals(count ?: 20, passes.size)
+            assertTrue(passes.all { it.speed == 0.75f })
+        }
+    }
+
     @Test fun sharedPageRespectsSelectedSurah() {
         val verses = listOf(112, 113, 114).flatMap { s -> (1..3).map { VerseReference(s, it) } }
         assertEquals(listOf(114, 112, 113), verses.rangeOptions(114).map { it.surah })

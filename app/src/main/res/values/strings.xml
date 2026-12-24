@@ -98,6 +98,10 @@
     <string name="bookmarked">Bookmarked</string>
     <string name="not_bookmarked">Not bookmarked</string>
     <string name="listen">Listen</string>
+    <string name="listen_back">Back %1$d seconds</string>
+    <string name="listen_forward">Forward %1$d seconds</string>
+    <string name="listen_repeat">Repeat</string>
+    <string name="listen_speed">Playback speed</string>
     <string name="stop">Stop</string>
     <string name="share">Share</string>
     <string name="arabic">Arabic</string>
