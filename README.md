@@ -6,6 +6,12 @@ Read, listen to and study the Qur'an one ayah at a time. Glossa AI preserves the
 
 [Reader guide](docs/reader.md) · [Sources and permissions](docs/sources.md) · [Light and dark settings preview](preview/glossa-quran-v1.5.2-preview.png)
 
+## Preview
+
+![Glossa AI - Qur'an Version (v1.5.2) — Al-Baqara 2:8 selected in the Mushaf with suggested questions in Light and Dark](preview/glossa-quran-v1.5.2-ayah.png)
+
+*Interface mockup of the Glossa AI tab for Al-Baqara 2:8 in Light and Dark.*
+
 ## Start with an ayah
 
 Browse by surah or juz, or search for `2:255`. Long-press an ayah to open three tabs.
