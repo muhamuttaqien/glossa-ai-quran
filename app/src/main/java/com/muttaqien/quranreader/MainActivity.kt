@@ -531,7 +531,7 @@ private fun QuranApp(
         val url = prepareVerse(index) ?: return
         listening = true
         activeRange = null
-        player.play(url) { listening = false }
+        player.play(url, singleAyah = true) { listening = false }
     }
 
     fun playReference(reference: VerseReference, range: PlaybackRange? = null) {
@@ -549,10 +549,15 @@ private fun QuranApp(
     fun isListeningTo(reference: VerseReference): Boolean =
         listening && player.active && selected?.number == reference.surah && currentVerse == reference.ayah - 1
 
+    fun stopListen(reference: VerseReference) {
+        if (!isListeningTo(reference)) return
+        player.stop()
+        listening = false
+    }
+
     fun toggleListen(reference: VerseReference) {
         if (isListeningTo(reference)) {
-            player.stop()
-            listening = false
+            stopListen(reference)
         } else if (selected?.number == reference.surah) {
             listenVerse(reference.ayah - 1)
         } else {
@@ -1009,10 +1014,16 @@ private fun QuranApp(
     val surah = selected
     if (ayah != null && surah != null) {
         val panelLanguage = if (language == TranslationLanguage.Both) language else searchLanguage ?: language
-        AyahDialog(onClosed = { focusedAyah = null; searchLanguage = null }) {
+        val reference = VerseReference(surah.number, ayah.number)
+        AyahDialog(onClosed = {
+            // Do not leave a paused or looping recording behind when its controls disappear.
+            val paused = !player.playing && !player.loading
+            if (paused || player.listenOptions?.totalPlays != 1) stopListen(reference)
+            focusedAyah = null
+            searchLanguage = null
+        }) {
             key(surah.number, ayah.number) {
                 var showArabic by remember { mutableStateOf(false) }
-                val reference = VerseReference(surah.number, ayah.number)
                 val label = "${surah.displayName(ui.language)} • ${surah.number}:${ayah.number}"
                 Text(
                     label,
@@ -1040,14 +1051,17 @@ private fun QuranApp(
                         }
                         // Keep Listen within reach of the right thumb in either layout direction.
                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                            AyahActions(
-                                isBookmarked = "${surah.number}:${ayah.number}" in bookmarks,
-                                audioReady = audioUrls.containsKey(ayah.number),
-                                isListening = isListeningTo(reference),
-                                bookmark = { toggleBookmark(surah.number, ayah.number) },
-                                share = { shareAyah(surah, ayah, chapter, panelLanguage) },
-                                listen = { toggleListen(reference) }
-                            )
+                            if (isListeningTo(reference)) {
+                                ListenControls(player) { stopListen(reference) }
+                            } else {
+                                AyahActions(
+                                    isBookmarked = "${surah.number}:${ayah.number}" in bookmarks,
+                                    audioReady = audioUrls.containsKey(ayah.number),
+                                    bookmark = { toggleBookmark(surah.number, ayah.number) },
+                                    share = { shareAyah(surah, ayah, chapter, panelLanguage) },
+                                    listen = { toggleListen(reference) }
+                                )
+                            }
                         }
                     }
                 ) {
@@ -1075,7 +1089,7 @@ private fun QuranApp(
 
 @Composable
 private fun AyahActions(
-    isBookmarked: Boolean, audioReady: Boolean, isListening: Boolean,
+    isBookmarked: Boolean, audioReady: Boolean,
     bookmark: () -> Unit, share: () -> Unit, listen: () -> Unit
 ) {
     val ui = LocalUi.current
@@ -1093,8 +1107,8 @@ private fun AyahActions(
         )
         AyahActionText(ui(R.string.share), action, onClick = share)
         AyahActionText(
-            ui(if (isListening) R.string.stop else R.string.listen), action,
-            color = MaterialTheme.colorScheme.primary, enabled = audioReady || isListening, onClick = listen
+            ui(R.string.listen), action,
+            color = MaterialTheme.colorScheme.primary, enabled = audioReady, onClick = listen
         )
     }
 }

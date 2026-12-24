@@ -2,6 +2,7 @@ package com.muttaqien.quranreader
 
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import android.media.PlaybackParams
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -20,12 +21,18 @@ class VersePlayer(
     var error by mutableStateOf<Int?>(null)
         private set
 
+    internal var listenOptions by mutableStateOf<ListenOptions?>(null)
+        private set
+
     private class Track(val url: String, val onAdvance: () -> Unit = {}) {
         var media: MediaPlayer? = null
         var ready = false
         var linked = false
         var local = false
         var triedLocal = false
+        var appliedSpeed = 1f
+        var seekingTo: Int? = null
+        var pendingSeek: Int? = null
 
         fun release() {
             val old = media
@@ -44,8 +51,9 @@ class VersePlayer(
     private var queued: Track? = null
     private var finished: (() -> Unit)? = null
 
-    fun play(url: String, onFinished: () -> Unit) {
+    fun play(url: String, singleAyah: Boolean = false, onFinished: () -> Unit) {
         stop()
+        if (singleAyah) listenOptions = ListenOptions()
         finished = onFinished
         active = true
         loading = true
@@ -56,7 +64,7 @@ class VersePlayer(
 
     /** Only continuous playback queues a successor. Listen always plays one track. */
     fun enqueue(url: String, onAdvance: () -> Unit) {
-        if (current == null) return
+        if (current == null || listenOptions != null) return
         check(queued == null)
         val next = Track(url, onAdvance)
         queued = next
@@ -77,6 +85,14 @@ class VersePlayer(
             media.setOnCompletionListener {
                 if (current === track && track.media === it) advance(track)
             }
+            media.setOnSeekCompleteListener {
+                if (current === track && track.media === it) {
+                    track.seekingTo = null
+                    val pending = track.pendingSeek
+                    track.pendingSeek = null
+                    if (pending != null) seek(track, it, pending)
+                }
+            }
             media.setOnErrorListener { failed, _, _ ->
                 if (track.media === failed) handleFailure(track, unreadable = true)
                 true
@@ -94,11 +110,19 @@ class VersePlayer(
     private fun start(track: Track) {
         try {
             // Android starts a linked successor automatically at the stream boundary.
-            if (!track.linked) checkNotNull(track.media).start()
+            if (!track.linked) {
+                val media = checkNotNull(track.media)
+                media.start()
+                val speed = listenOptions?.speed
+                if (speed != null && speed != track.appliedSpeed) {
+                    media.playbackParams = PlaybackParams().allowDefaults().setPitch(1f).setSpeed(speed)
+                    track.appliedSpeed = speed
+                }
+            }
             loading = false
             playing = true
             linkIfReady()
-        } catch (_: IllegalStateException) {
+        } catch (_: RuntimeException) {
             handleFailure(track)
         }
     }
@@ -118,6 +142,15 @@ class VersePlayer(
     }
 
     private fun advance(previous: Track) {
+        val replay = listenOptions?.nextPass()
+        if (replay != null) {
+            listenOptions = replay
+            previous.pendingSeek = null
+            previous.seekingTo = null
+            // Starting a completed MediaPlayer replays the same prepared recording.
+            start(previous)
+            return
+        }
         val next = queued
         queued = null
         current = next
@@ -156,15 +189,56 @@ class VersePlayer(
         }
     }
 
+    internal fun setListenRepeat(count: Int?) {
+        val options = listenOptions ?: return
+        if (count in ListenOptions.counts && count != options.totalPlays) {
+            listenOptions = options.copy(totalPlays = count, pass = 1)
+        }
+    }
+
+    // The options menu pauses playback first. Nonzero PlaybackParams can start paused
+    // media on Android, so apply the new speed only on the next explicit resume.
+    internal fun setListenSpeed(speed: Float) {
+        val options = listenOptions ?: return
+        if (!playing && speed in ListenOptions.speeds) listenOptions = options.copy(speed = speed)
+    }
+
+    internal fun seekListen(forward: Boolean) {
+        val track = current ?: return
+        val media = track.media ?: return
+        if (listenOptions == null || !track.ready) return
+        try {
+            // Android seeks asynchronously. Accumulate fast taps from the last requested time.
+            val position = track.pendingSeek ?: track.seekingTo ?: media.currentPosition
+            val target = ListenOptions.seekTarget(position, media.duration, forward) ?: return
+            if (track.seekingTo == null) seek(track, media, target) else track.pendingSeek = target
+        } catch (_: RuntimeException) {
+            handleFailure(track)
+        }
+    }
+
+    private fun seek(track: Track, media: MediaPlayer, target: Int) {
+        try {
+            track.seekingTo = target
+            media.seekTo(target.toLong(), MediaPlayer.SEEK_CLOSEST)
+        } catch (_: RuntimeException) {
+            handleFailure(track)
+        }
+    }
+
     fun toggle() {
         val track = current ?: return
         val media = track.media ?: return
         if (loading) return
+        if (!playing && listenOptions != null) {
+            start(track)
+            return
+        }
         try {
             if (playing) media.pause() else media.start()
             playing = !playing
             linkIfReady()
-        } catch (_: IllegalStateException) {
+        } catch (_: RuntimeException) {
             handleFailure(track)
         }
     }
@@ -175,6 +249,7 @@ class VersePlayer(
         current = null
         queued = null
         finished = null
+        listenOptions = null
         playing = false
         loading = false
         active = false

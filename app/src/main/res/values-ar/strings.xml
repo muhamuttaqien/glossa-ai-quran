@@ -98,6 +98,10 @@
     <string name="bookmarked">تم وضع علامة</string>
     <string name="not_bookmarked">بلا علامة</string>
     <string name="listen">استماع</string>
+    <string name="listen_back">رجوع %1$d ثوانٍ</string>
+    <string name="listen_forward">تقديم %1$d ثوانٍ</string>
+    <string name="listen_repeat">التكرار</string>
+    <string name="listen_speed">سرعة التشغيل</string>
     <string name="stop">إيقاف</string>
     <string name="share">مشاركة</string>
     <string name="arabic">النص العربي</string>
