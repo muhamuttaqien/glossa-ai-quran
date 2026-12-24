@@ -193,8 +193,7 @@
     <string name="bookmark_saved">Penanda yang dicadangkan: %1$d</string>
     <string name="bookmark_added">Penanda baru yang ditambahkan: %1$d</string>
     <string name="bookmark_file_error">Periksa berkas cadangan Glossa dan izin akses berkas, lalu coba lagi.</string>
-    <string name="search_concepts">Konsep</string>
-    <string name="no_concept">Konsep tidak ditemukan. Coba tab Terjemahan untuk mencari frasa.</string>
-    <string name="concept_error">Indeks konsep luring tidak dapat dibuka.</string>
+    <string name="no_arabic_match">Tidak ada kata Arab yang cocok. Coba tab Terjemahan untuk mencari frasa.</string>
+    <string name="arabic_search_error">Teks Arab tidak dapat dimuat untuk pencarian.</string>
     <string name="suggest_questions">Tampilkan saran pertanyaan</string>
 </resources>
