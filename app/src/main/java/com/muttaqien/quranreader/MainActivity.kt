@@ -57,6 +57,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Button
@@ -275,7 +276,7 @@ private fun QuranApp(
             preferences.getInt("last_surah", 0), preferences.getInt("last_ayah", 1)
         ))
     }
-    var searchInput by rememberSaveable { mutableStateOf("") }
+    var searchInput by rememberSaveable { mutableStateOf<String?>(null) }
     var searchLanguage by remember { mutableStateOf<TranslationLanguage?>(null) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var mode by remember { mutableIntStateOf(preferences.getInt("mode", 0).coerceIn(0, 1)) } // 0: Arabic page, 1: translation
@@ -616,8 +617,16 @@ private fun QuranApp(
         pendingListen = null
         pendingPlay = null
     }
-    BackHandler(showSettings || selected != null) {
-        if (showSettings) showSettings = false else backToIndex()
+    fun closeSearch() {
+        searchInput = null
+        indexTabState.removeState("search")
+    }
+    BackHandler(showSettings || selected != null || searchInput != null) {
+        when {
+            showSettings -> showSettings = false
+            selected != null -> backToIndex()
+            else -> closeSearch()
+        }
     }
 
     val reading = selected != null && !showSettings
@@ -647,7 +656,7 @@ private fun QuranApp(
                 error = listError,
                 retry = { listRetry++ },
                 repository = repository, language = language, searchInput = searchInput,
-                changeSearch = { searchInput = it },
+                changeSearch = { searchInput = it }, closeSearch = ::closeSearch,
                 openVerse = { ref, matchedLanguage ->
                     openBookmarked(surahs[ref.surah - 1], ref.ayah)
                     if (matchedLanguage != null) {
@@ -1118,8 +1127,8 @@ private fun RangeRepeatSelector(totalPlays: Int?, onSelect: (Int?) -> Unit) {
 
 @Composable
 private fun IndexScreen(
-    repository: QuranRepository, language: TranslationLanguage, searchInput: String,
-    changeSearch: (String) -> Unit, openVerse: (VerseReference, TranslationLanguage?) -> Unit,
+    repository: QuranRepository, language: TranslationLanguage, searchInput: String?,
+    changeSearch: (String) -> Unit, closeSearch: () -> Unit, openVerse: (VerseReference, TranslationLanguage?) -> Unit,
     surahs: List<Surah>, tab: Int, onTab: (Int) -> Unit,
     bookmarks: Set<String>, lastRead: VerseReference,
     error: UiMessage?, retry: () -> Unit,
@@ -1133,6 +1142,12 @@ private fun IndexScreen(
     val tabs = listOf(R.string.surah_tab, R.string.juz_tab, R.string.bookmarks_tab)
     val focus = LocalFocusManager.current
     Column(modifier.fillMaxSize()) {
+        if (searchInput != null && surahs.isNotEmpty()) {
+            indexTabState.SaveableStateProvider("search") {
+                SurahSearch(repository, surahs, night, language, searchInput, changeSearch, closeSearch, open, openVerse)
+            }
+            return@Column
+        }
         Surface(color = SurfaceBlack) {
             Column {
                 Row(Modifier.fillMaxWidth().padding(start = 22.dp, top = 19.dp, end = 4.dp, bottom = 10.dp),
@@ -1140,6 +1155,9 @@ private fun IndexScreen(
                     Column(Modifier.weight(1f)) {
                         Text("Glossa AI", color = TextWhite, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                         Text(ui(R.string.index_caption), color = TextWhite.copy(alpha = 0.62f), fontSize = 11.sp)
+                    }
+                    IconButton(onClick = { changeSearch("") }, enabled = surahs.isNotEmpty()) {
+                        Icon(Icons.Filled.Search, ui(R.string.search_quran), tint = TextWhite, modifier = Modifier.size(23.dp))
                     }
                     IconButton(onClick = openSettings) {
                         Icon(Icons.Filled.Settings, ui(R.string.settings), tint = TextWhite, modifier = Modifier.size(21.dp))
@@ -1175,7 +1193,7 @@ private fun IndexScreen(
                 }
             }
         }
-        if ((tab != 0 || searchInput.isBlank()) && lastRead.surah in 1..114 && surahs.isNotEmpty()) {
+        if (lastRead.surah in 1..114 && surahs.isNotEmpty()) {
             val lastSurah = surahs.firstOrNull { it.number == lastRead.surah }
             if (lastSurah != null) {
                 Card(
@@ -1200,7 +1218,9 @@ private fun IndexScreen(
         if (surahs.isEmpty()) { Loading(); return@Column }
         indexTabState.SaveableStateProvider(tab) {
             when (tab) {
-                0 -> SurahSearch(repository, surahs, night, language, searchInput, changeSearch, open, openVerse)
+                0 -> LazyColumn(Modifier.weight(1f)) {
+                    items(surahs, key = { it.number }) { surah -> SurahRow(surah, night) { open(surah, 1) } }
+                }
                 1 -> {
                     JuzList(night, openJuz, openSectionPage, Modifier.weight(1f))
                 }

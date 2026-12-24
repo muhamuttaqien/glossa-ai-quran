@@ -9,9 +9,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
@@ -25,19 +29,27 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 @Composable
 internal fun ColumnScope.SurahSearch(
     repository: QuranRepository, surahs: List<Surah>, night: Boolean, language: TranslationLanguage,
-    input: String, change: (String) -> Unit, open: (Surah, Int) -> Unit,
+    input: String, change: (String) -> Unit, close: () -> Unit, open: (Surah, Int) -> Unit,
     openVerse: (VerseReference, TranslationLanguage?) -> Unit
 ) {
     val ui = LocalUi.current
     val focus = LocalFocusManager.current
+    val requester = remember { FocusRequester() }
+    var focusOnOpen by rememberSaveable { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        if (focusOnOpen) {
+            requester.requestFocus()
+            focusOnOpen = false
+        }
+    }
     val query = remember(input) { SearchQuery(input) }
-    val names = remember(query, surahs) { surahs.filter(query::matches) }
+    val searchNames = remember(surahs) { surahs.map(::SurahSearchName) }
+    val names = remember(query, searchNames) { searchNames.filter(query::matches).map { it.surah } }
     val direct = query.reference(surahs)
     val lookup = query.kind == SearchKind.Translation || query.kind == SearchKind.Arabic
     val list = rememberLazyListState()
@@ -49,26 +61,27 @@ internal fun ColumnScope.SurahSearch(
     var retry by remember { mutableIntStateOf(0) }
     var book by remember(query.kind, retry) { mutableStateOf<SearchIndex?>(null) }
     var failed by remember(query.kind, retry) { mutableStateOf(false) }
-    var hits by remember(query, book, language) { mutableStateOf<List<VerseHit>?>(null) }
+    var fetching by remember(query.kind, retry) { mutableStateOf(lookup) }
+    var hits by remember(query, language) { mutableStateOf<List<VerseHit>?>(null) }
 
     // Reuse the edition load while typing, and cancel the previous scan on each edit.
     LaunchedEffect(query.kind, retry) {
         if (!lookup) return@LaunchedEffect
-        if (query.kind == SearchKind.Translation) delay(350)
         try {
-            book = repository.searchIndex(query.kind)
+            repository.searchIndexes(query.kind).collect { book = it }
+            fetching = false
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             failed = true
+            fetching = false
         }
     }
     LaunchedEffect(query, book, language) {
         val current = book ?: return@LaunchedEffect
-        delay(100)
         val matches = withContext(Dispatchers.Default) { current.find(query, language) }
         hits = matches
-        restore?.let { (index, offset) ->
+        if (current.complete || !fetching) restore?.let { (index, offset) ->
             if (matches.isNotEmpty()) list.requestScrollToItem(index, offset)
             restore = null
         }
@@ -78,22 +91,28 @@ internal fun ColumnScope.SurahSearch(
         list.requestScrollToItem(0)
         change(value)
     }
-    OutlinedTextField(
-        input, onValueChange = ::edit, singleLine = true,
-        placeholder = { Text(ui(R.string.search_quran), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        trailingIcon = if (input.isEmpty()) null else ({
-            IconButton(onClick = { edit("") }) {
-                Icon(Icons.Filled.Close, ui(R.string.clear_search), Modifier.size(19.dp))
-            }
-        }),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-        shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp)
-    )
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = { focus.clearFocus(); close() }) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, ui(R.string.back))
+        }
+        OutlinedTextField(
+            input, onValueChange = ::edit, singleLine = true,
+            placeholder = { Text(ui(R.string.search_quran), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            trailingIcon = if (input.isEmpty()) null else ({
+                IconButton(onClick = { edit("") }) {
+                    Icon(Icons.Filled.Close, ui(R.string.clear_search), Modifier.size(19.dp))
+                }
+            }),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.weight(1f).focusRequester(requester)
+        )
+    }
     val results = hits.orEmpty()
-    val loading = lookup && !failed && hits == null
-    val partial = failed || book?.complete == false
+    val loading = lookup && !failed && (fetching || hits == null)
+    val partial = failed || (!fetching && book?.complete == false)
     LazyColumn(Modifier.weight(1f), state = list) {
         items(names, key = { it.number }) { surah ->
             SurahRow(surah, night) { focus.clearFocus(); open(surah, 1) }
@@ -101,7 +120,7 @@ internal fun ColumnScope.SurahSearch(
         if (direct != null) item {
             SearchResult(surahs[direct.surah - 1], direct, null) { focus.clearFocus(); openVerse(direct, null) }
         }
-        if (loading) item {
+        if (loading && results.isEmpty()) item {
             Row(Modifier.padding(horizontal = 22.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                 Text(ui(if (query.kind == SearchKind.Translation && book == null) R.string.loading_translations else R.string.searching_verses), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodySmall)
@@ -115,8 +134,11 @@ internal fun ColumnScope.SurahSearch(
         }
         if (results.isNotEmpty()) {
             item {
-                Text(ui(R.string.verse_matches, results.size), Modifier.padding(horizontal = 22.dp, vertical = 10.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                Row(Modifier.padding(horizontal = 22.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(ui(R.string.verse_matches, results.size), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium)
+                    if (loading) CircularProgressIndicator(Modifier.padding(start = 10.dp).size(14.dp), strokeWidth = 2.dp)
+                }
             }
             items(results, key = { "${it.reference.surah}:${it.reference.ayah}" }) { result ->
                 val ref = result.reference

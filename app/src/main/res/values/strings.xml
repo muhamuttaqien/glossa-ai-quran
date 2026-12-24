@@ -25,7 +25,7 @@
     <string name="continue_reading">Continue reading</string>
     <string name="verse">Verse %1$d</string>
     <string name="ayah">Ayah %1$d</string>
-    <string name="search_quran">Search surahs or translations</string>
+    <string name="search_quran">Search in the Qur\'an</string>
     <string name="clear_search">Clear search</string>
     <string name="loading_translations">Loading English and Indonesian translations…</string>
     <string name="searching_verses">Searching verses…</string>

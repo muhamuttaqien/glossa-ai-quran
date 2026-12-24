@@ -25,7 +25,7 @@
     <string name="continue_reading">Lanjutkan membaca</string>
     <string name="verse">Ayat %1$d</string>
     <string name="ayah">Ayat %1$d</string>
-    <string name="search_quran">Cari surah, ayat, atau terjemahan</string>
+    <string name="search_quran">Cari dalam Al-Qur\'an</string>
     <string name="clear_search">Hapus pencarian</string>
     <string name="loading_translations">Memuat terjemahan Inggris dan Indonesia…</string>
     <string name="searching_verses">Mencari ayat…</string>
