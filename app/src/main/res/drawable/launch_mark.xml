@@ -1,0 +1,5 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Keep the mark centered within the system splash icon's 288dp canvas. -->
+    <item android:width="288dp" android:height="288dp" android:drawable="@android:color/transparent" />
+    <item android:width="88dp" android:height="88dp" android:gravity="center" android:drawable="@mipmap/ic_launcher" />
+</layer-list>
