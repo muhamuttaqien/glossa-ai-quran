@@ -55,6 +55,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -1796,10 +1797,14 @@ private fun ArabicDisclosure(
                 modifier = Modifier.padding(start = 8.dp).clearAndSetSemantics {}
                     .graphicsLayer { rotationZ = 180f * progress.value })
         }
-        IconButton(onClick = listen, enabled = audioReady || listening) {
-            Icon(painterResource(R.drawable.ic_ayah_listen),
-                ui(if (listening) R.string.stop else R.string.listen), Modifier.size(22.dp),
-                tint = if (listening) MaterialTheme.colorScheme.primary else LocalContentColor.current)
+        val canListen = audioReady || listening
+        IconButton(onClick = listen, enabled = canListen) {
+            Icon(
+                painterResource(R.drawable.ic_ayah_listen),
+                ui(if (listening) R.string.stop else R.string.listen),
+                Modifier.size(34.dp).background(DarkLine, CircleShape).padding(7.dp),
+                tint = if (canListen) TextWhite else TextWhite.copy(alpha = 0.55f)
+            )
         }
     }
     if (expanded || visible) {

@@ -59,22 +59,22 @@ internal fun AyahQuickActions(
         Surface(
             modifier = Modifier.semantics { paneTitle = ui(R.string.ayah_actions) },
             shape = CircleShape, color = colors.surfaceContainerHigh, contentColor = colors.onSurface,
-            border = BorderStroke(1.dp, colors.outlineVariant), shadowElevation = 6.dp
+            border = BorderStroke(0.5.dp, colors.outlineVariant), shadowElevation = 3.dp
         ) {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Row(Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) {
+                Row(Modifier.padding(horizontal = 2.dp)) {
                     IconToggleButton(checked = bookmarked, onCheckedChange = { bookmark() }) {
                         Icon(
                             painterResource(if (bookmarked) R.drawable.ic_ayah_saved else R.drawable.ic_ayah_bookmark),
                             ui(if (bookmarked) R.string.remove_bookmark else R.string.bookmark),
-                            Modifier.size(22.dp), tint = colors.onSurface
+                            Modifier.size(20.dp), tint = colors.onSurface
                         )
                     }
                     IconButton(onClick = share) {
-                        Icon(Icons.Outlined.Share, ui(R.string.share), Modifier.size(21.dp))
+                        Icon(Icons.Outlined.Share, ui(R.string.share), Modifier.size(19.dp))
                     }
                     IconButton(onClick = showPanel) {
-                        Icon(painterResource(R.drawable.ic_ayah_panel), ui(R.string.show_panel), Modifier.size(22.dp))
+                        Icon(painterResource(R.drawable.ic_ayah_panel), ui(R.string.show_panel), Modifier.size(20.dp))
                     }
                 }
             }
