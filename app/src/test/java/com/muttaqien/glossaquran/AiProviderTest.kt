@@ -86,6 +86,103 @@ class AiProviderTest {
             CostExample.Search.amounts(AppLanguage.English, AiProvider.Claude))
     }
 
+    @Test fun hostedRoutesUseOnlyFirebaseAndKeepDailyFollowUpsSeparate() = runBlocking {
+        val calls = mutableListOf<FakeConnection>()
+        val client = GlossaClient("https://example.invalid", { "test-token" }, { true }) { url ->
+            val reply = when (url.path) {
+                "/v1/usage" -> """{"limits":{"search":10,"chat":10,"daily":10},"remaining":{"search":3,"chat":4,"daily":5},"serviceLimitReached":false}"""
+                "/v1/search" -> """{"result":{"matches":[{"ref":"2:153","cue":"استعينوا بالصبر والصلاة"}]}}"""
+                else -> """{"result":{"answer":"Patience brings peace.","follow_ups":["How?"]}}"""
+            }
+            FakeConnection(url, reply).also { calls.add(it) }
+        }
+        assertEquals(listOf(3, 4, 5), client.usage().remaining.values.toList())
+        assertEquals("GET", calls.single().requestMethod)
+        assertNull(calls.single().getRequestProperty("Idempotency-Key"))
+        assertEquals("2:153", client.findAyahs("patience").single().ref)
+        assertEquals(1, JSONObject(calls.last().sent.toString("UTF-8")).length())
+        val chapter = Surah(2, "Al-Baqara", "", 286, "")
+        val ayah = Ayah(255, 262, 42, 3, "local-only", "id-text", "en-text")
+        val history = (1..6).map { LunaTurn("prior-$it", "The main message is patience.") }
+        val reply = client.answer(chapter, ayah, LunaLanguage.English, history,
+            "What is the message?", true, DailyTopic.Theology).toList().single()
+        assertEquals(listOf("How?"), reply.followUps)
+        val payload = JSONObject(calls.last().sent.toString("UTF-8"))
+        assertEquals("2:255", payload.getString("ref"))
+        assertEquals("theology", payload.getString("topic"))
+        assertEquals("en", payload.getString("language"))
+        assertEquals(4, payload.getJSONArray("history").length())
+        assertEquals("prior-3", payload.getJSONArray("history").getJSONObject(0).getString("question"))
+        assertFalse(payload.toString().contains("local-only"))
+        val wording = client.answer(chapter, ayah, LunaLanguage.Auto, history,
+            "Explain the Arabic wording.", false).toList().single()
+        assertTrue(wording.followUps.isEmpty())
+        val chat = JSONObject(calls.last().sent.toString("UTF-8"))
+        assertFalse(chat.has("topic"))
+        assertTrue(chat.getBoolean("wording"))
+        assertEquals(0, chat.getJSONArray("history").length())
+        assertEquals(listOf("/v1/usage", "/v1/search", "/v1/daily", "/v1/chat"), calls.map { it.url.path })
+        for (call in calls) {
+            assertTrue(call.closed)
+            assertFalse(call.instanceFollowRedirects)
+            assertEquals("Bearer test-token", call.getRequestProperty("Authorization"))
+        }
+        assertEquals(3, calls.drop(1).map {
+            assertEquals("POST", it.requestMethod)
+            java.util.UUID.fromString(it.getRequestProperty("Idempotency-Key"))
+        }.distinct().size)
+    }
+
+    @Test fun hostedErrorsNeverRetryOrExposeProviderErrors() = runBlocking {
+        for ((status, expected) in mapOf(401 to R.string.glossa_login, 403 to R.string.glossa_invited,
+            409 to R.string.glossa_duplicate, 429 to R.string.glossa_quota, 503 to R.string.api_unavailable,
+            302 to R.string.api_unavailable)) {
+            var count = 0
+            val client = GlossaClient("https://example.invalid", { "test" }, { true }) { url ->
+                count++
+                FakeConnection(url, "private", status)
+            }
+            val failure = runCatching { client.findAyahs("patience") }.exceptionOrNull() as LunaFailure
+            assertEquals(expected, failure.notice.id)
+            assertEquals(1, count)
+        }
+    }
+
+    @Test fun hostedRejectsStaleSessionsAndWrongLanguage() = runBlocking {
+        var active = false
+        var count = 0
+        val client = GlossaClient("https://example.invalid", { "test" }, { active }) { url ->
+            count++
+            FakeConnection(url, """{"result":{"answer":"This is the main message."}}""")
+        }
+        assertTrue(runCatching { client.usage() }.exceptionOrNull() is kotlinx.coroutines.CancellationException)
+        active = true
+        assertTrue(runCatching { client.findAyahs("sk-" + "x".repeat(25)) }.isFailure)
+        assertEquals(0, count)
+        val failure = runCatching {
+            client.answer(Surah(2, "", "", 286, ""), Ayah(1, 8, 2, 1, "", "", ""),
+                LunaLanguage.Indonesian, emptyList(), "Jelaskan.", true).toList()
+        }.exceptionOrNull() as LunaFailure
+        assertEquals(R.string.reply_mismatch, failure.notice.id)
+        assertEquals(1, count)
+    }
+
+    @Test fun hostedHistoryFitsTheUtf8LimitAndKeepsNewestTurns() = runBlocking {
+        val calls = mutableListOf<FakeConnection>()
+        val client = GlossaClient("https://example.invalid", { "test" }, { true }) { url ->
+            FakeConnection(url, """{"result":{"answer":"OK"}}""").also { calls.add(it) }
+        }
+        val history = (1..4).map { LunaTurn("q$it" + "あ".repeat(2900), "あ".repeat(3900)) }
+        client.answer(Surah(2, "", "", 286, ""), Ayah(1, 8, 2, 1, "", "", ""),
+            LunaLanguage.Auto, history, "Follow up", false).toList()
+        val body = calls.single().sent
+        assertTrue(body.size() <= 48 * 1024)
+        val turns = JSONObject(body.toString("UTF-8")).getJSONArray("history")
+        assertEquals(2, turns.length())
+        assertTrue(turns.getJSONObject(0).getString("question").startsWith("q3"))
+        assertTrue(turns.getJSONObject(1).getString("question").startsWith("q4"))
+    }
+
     private fun response(provider: AiProvider, text: String, chat: Boolean): String {
         val block = JSONObject().put("text", text)
         return when (provider) {

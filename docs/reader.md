@@ -62,11 +62,13 @@ Choose **Settings → Bookmarks → Back up bookmarks** and select a destination
 
 ## Glossa AI for personal use
 
-**Glossa AI API** is a preview in **Settings → Smart Assistant → Glossa AI**. It is selected by default on new installations. You can save it without a personal key. Search uses local data, and both chat panels explain how to select another provider. The app never uses a saved personal key as a fallback.
+In the default build, **Glossa AI API** is a preview in **Settings → Smart Assistant → Glossa AI**. It is selected by default on new installations. You can save it without a personal key. Search uses local data, and both chat panels explain how to select another provider. The app never uses a saved personal key as a fallback.
 
 In Firebase test builds, select **Glossa AI API → Sign in with Google** to choose a Google account for Firebase Authentication. The settings panel displays the signed-in email. Sign-in and sign-out take effect immediately, independently of **Save** and **Cancel**. Switching providers keeps the session, so use **Sign out** before handing over a shared device. Sign-in does not upload bookmarks, chats, searches or personal API keys. Service access will require an invitation when the backend is available.
 
-The planned service will use invited Google accounts. The three daily limits of 10 apply independently to AI Search, Ayah Chat and Ayah of the Day. These figures show planned limits only. Sign-in, live balances and enforcement await the service connection. Local lookups do not use an AI request.
+In a build connected to a verified backend, the settings panel fetches the remaining quota for your signed-in account when opened. Each invited account gets 10 daily requests each for AI Search, Ayah Chat and Ayah of the Day. Follow-ups use the same quota as their original conversation. Quotas reset at midnight in Tokyo. Local matches, repeat searches served from the session cache and balance checks do not spend a request. A request can count even if the model fails or you cancel after it reaches the service.
+
+To use the connected option, sign in, turn on Glossa AI and tap **Save**. The app sends a Firebase ID token and your search phrase or ayah reference, question, language and suggestion preferences to the service. Daily conversations include the selected topic. Chat can include up to four recent exchanges, except for grammar-only requests. The service supplies the Arabic ayah and neighboring context from its own copy and forwards the study request to OpenAI. The token stays with the service. The quota database stores counters and request IDs without the text of your conversations. Signing out clears access to cached AI results from that session.
 
 To use a personal key now, follow these steps.
 

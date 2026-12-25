@@ -1,3 +1,5 @@
 package com.muttaqien.glossaquran
 
-internal fun googleAccount(): GlossaAccount? = null
+import android.content.Context
+
+internal fun googleAccount(context: Context): GlossaAccount? = null

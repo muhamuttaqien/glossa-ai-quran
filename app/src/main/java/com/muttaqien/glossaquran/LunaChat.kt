@@ -64,7 +64,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun LunaChat(
     access: LunaAccess, surah: Surah, ayah: Ayah, active: Boolean, modifier: Modifier,
-    initialQuestion: String? = null, onQuestionStarted: () -> Unit = {}
+    dailyTopic: DailyTopic? = null, initialQuestion: String? = null, onQuestionStarted: () -> Unit = {}
 ) {
     val ui = LocalUi.current
     // State is scoped to this ayah sheet, never to the activity's saved state or disk.
@@ -107,7 +107,7 @@ internal fun LunaChat(
         val language = access.language
         job = scope.launch {
             try {
-                client.answer(surah, ayah, language, turns, question, access.suggestQuestions).collect { reply ->
+                client.answer(surah, ayah, language, turns, question, access.suggestQuestions, dailyTopic).collect { reply ->
                     if (language != access.language) throw CancellationException()
                     pending = LunaTurn(question, reply.answer)
                     followUps = reply.followUps
@@ -205,7 +205,7 @@ internal fun LunaChat(
                 item {
                     Text(
                         ui(when {
-                            access.selection == AiSelection.Glossa -> R.string.glossa_pending
+                            access.selection == AiSelection.Glossa -> access.glossaStatus
                             access.configured -> R.string.disabled_prompt
                             else -> R.string.setup_prompt
                         }),

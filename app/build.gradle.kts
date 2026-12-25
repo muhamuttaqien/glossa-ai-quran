@@ -16,10 +16,18 @@ plugins {
 
 val firebaseConfig = file("google-services.json")
 val withFirebase = firebaseConfig.isFile
+// Explicit opt-in for a verified deployment. A Firebase config alone enables only sign-in.
+val apiUrl = providers.gradleProperty("glossaApiUrl").orNull.orEmpty()
+require(withFirebase || apiUrl.isEmpty()) { "Glossa API requires app/google-services.json" }
 if (withFirebase) {
     val config = JsonSlurper().parse(firebaseConfig) as Map<*, *>
     require((config["project_info"] as? Map<*, *>)?.get("project_id") == "glossa-ai-quran") {
         "Use the Glossa Firebase Android configuration in app/google-services.json."
+    }
+    val number = (config["project_info"] as Map<*, *>)["project_number"].toString()
+    require(apiUrl.isEmpty() || (number.all(Char::isDigit) &&
+        apiUrl == "https://glossa-api-$number.asia-northeast1.run.app")) {
+        "Use the verified Glossa Cloud Run URL for this Firebase project"
     }
     apply(plugin = "com.google.gms.google-services")
 }
@@ -30,6 +38,7 @@ android {
 
     defaultConfig {
         applicationId = "com.muttaqien.glossaquran"
+        if (withFirebase) resValue("string", "glossa_api_url", apiUrl.ifEmpty { "disabled" })
         minSdk = 26
         targetSdk = 35
         versionCode = 5

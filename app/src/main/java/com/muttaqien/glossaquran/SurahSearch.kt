@@ -64,9 +64,9 @@ internal fun ColumnScope.SurahSearch(
     var literal by rememberSaveable { mutableStateOf(false) }
     var ai by rememberSaveable { mutableStateOf(false) }
     // Only an explicit submission starts work. Restoring results cannot bill or navigate again.
-    var pending by remember { mutableStateOf<String?>(null) }
+    var pending by remember(luna.keyVersion) { mutableStateOf<String?>(null) }
     var answer by remember(saved) { mutableStateOf(saved.ayahMatches) }
-    var notice by remember(input, ai) { mutableStateOf<UiMessage?>(null) }
+    var notice by remember(input, ai, luna.keyVersion) { mutableStateOf<UiMessage?>(null) }
     val kind = when {
         ai -> SearchKind.Names // No live scans or translation downloads in AI mode.
         query.kind == SearchKind.Translation && !literal -> SearchKind.Concept
@@ -191,7 +191,9 @@ internal fun ColumnScope.SurahSearch(
         )
     }
     if (ai) {
-        val localOnly = if (luna.selection == AiSelection.Glossa) R.string.glossa_local else R.string.ai_search_off
+        val localOnly = if (luna.selection == AiSelection.Glossa && !luna.configured) {
+            if (luna.hasEndpoint) R.string.glossa_login else R.string.glossa_local
+        } else R.string.ai_search_off
         val error = notice
         val results = answer?.hits
         val localReason = answer?.localReason

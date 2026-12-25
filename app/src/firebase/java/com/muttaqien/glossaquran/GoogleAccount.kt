@@ -13,13 +13,27 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
 import kotlinx.coroutines.tasks.await
 
-internal fun googleAccount(): GlossaAccount? = FirebaseAccount(FirebaseAuth.getInstance())
+internal fun googleAccount(context: Context): GlossaAccount? = FirebaseAccount(
+    FirebaseAuth.getInstance(), context.getString(R.string.glossa_api_url).takeUnless { it == "disabled" }
+)
 
-private class FirebaseAccount(private val auth: FirebaseAuth) : GlossaAccount {
-    override val email get() = auth.currentUser?.email
+private class FirebaseAccount(
+    private val auth: FirebaseAuth, override val endpoint: String?
+) : GlossaAccount {
+    override val user get() = auth.currentUser?.let { GlossaUser(it.uid, it.email.orEmpty()) }
 
-    override fun observe(onChange: (String?) -> Unit): () -> Unit {
-        val listener = FirebaseAuth.AuthStateListener { onChange(it.currentUser?.email) }
+    override suspend fun idToken(uid: String): String {
+        val session = auth.currentUser?.takeIf { it.uid == uid }
+            ?: throw LunaFailure(UiMessage(R.string.glossa_login))
+        val token = session.getIdToken(false).await().token
+        if (token.isNullOrBlank() || auth.currentUser?.uid != uid) {
+            throw LunaFailure(UiMessage(R.string.glossa_login))
+        }
+        return token
+    }
+
+    override fun observe(onChange: (GlossaUser?) -> Unit): () -> Unit {
+        val listener = FirebaseAuth.AuthStateListener { onChange(user) }
         auth.addAuthStateListener(listener)
         return { auth.removeAuthStateListener(listener) }
     }

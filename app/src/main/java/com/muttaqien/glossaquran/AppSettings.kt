@@ -195,7 +195,7 @@ internal fun AppSettingsPage(
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                             Text(ui(R.string.ai_name), style = type.titleSmall)
                             val status = when {
-                                luna.selection == AiSelection.Glossa -> R.string.glossa_soon
+                                luna.selection == AiSelection.Glossa && !luna.hasEndpoint -> R.string.glossa_soon
                                 !luna.configured -> R.string.ai_setup
                                 luna.enabled -> R.string.ai_on
                                 else -> R.string.ai_off
