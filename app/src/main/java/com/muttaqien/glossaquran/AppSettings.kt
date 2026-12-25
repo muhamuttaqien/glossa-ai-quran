@@ -68,8 +68,33 @@ internal enum class AppLanguage(val tag: String, val label: String, val defaultT
     Indonesian("id", "Indonesia", TranslationLanguage.Indonesian)
 }
 
+internal enum class LibrarySort(val key: String, @StringRes val label: Int) {
+    DateAdded("date", R.string.library_date_added),
+    Location("location", R.string.library_location)
+}
+
 internal class AppPreferences(context: Context) {
     private val prefs = context.getSharedPreferences("reader", Context.MODE_PRIVATE)
+    var librarySort by mutableStateOf(LibrarySort.entries.find { it.key == prefs.getString("library_sort", null) }
+        ?: LibrarySort.Location)
+        private set
+    var bookmarkOrder by mutableStateOf(prefs.getString("bookmark_order", null)
+        ?.split(',')?.filter(String::isNotEmpty).orEmpty())
+        private set
+
+    fun chooseLibrarySort(value: LibrarySort) {
+        librarySort = value
+        prefs.edit { putString("library_sort", value.key) }
+    }
+
+    fun saveBookmarks(previous: Set<String>, updated: Set<String>) {
+        bookmarkOrder = updatedBookmarkOrder(bookmarkOrder, previous, updated)
+        prefs.edit {
+            putStringSet("bookmarks", updated)
+            putString("bookmark_order", bookmarkOrder.joinToString(","))
+        }
+    }
+
     private val storedTheme = prefs.getString("theme", null)
     private val storedLanguage = prefs.getString("app_language", null)?.let { if (it == "ja") "ar" else it }
     var theme by mutableStateOf(ReadingTheme.entries.find { it.key == storedTheme }

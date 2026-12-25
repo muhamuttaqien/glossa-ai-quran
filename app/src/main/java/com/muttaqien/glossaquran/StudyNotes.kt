@@ -31,7 +31,12 @@ internal fun StudyNote.edited(heading: String, newTitle: String, newBody: String
         body = if (originalBody) body else newBody.trim())
 }
 
-internal data class NoteGroup(val ref: VerseReference, val count: Int)
+internal data class NoteGroup(val ref: VerseReference, val count: Int, val lastAdded: Long)
+
+internal fun List<NoteGroup>.orderedBy(sort: LibrarySort): List<NoteGroup> = when (sort) {
+    LibrarySort.DateAdded -> sortedByDescending { it.lastAdded }
+    LibrarySort.Location -> this // groups() already uses numeric surah and ayah order.
+}
 
 // Match only the selected ayah at a title boundary. Keep original wording and
 // diacritics in the topic, even when an older provider included a citation.
@@ -216,9 +221,12 @@ internal class StudyNotes(context: Context) {
     }
 
     suspend fun groups() = db { db ->
-        db.rawQuery("SELECT s,a,count(*) FROM notes GROUP BY s,a ORDER BY s,a", null).use {
+        // Insertion order also works for existing notes. Editing a card leaves its rowid unchanged.
+        db.rawQuery("SELECT s,a,count(*),max(rowid) FROM notes GROUP BY s,a ORDER BY s,a", null).use {
             buildList {
-                while (it.moveToNext()) add(NoteGroup(VerseReference(it.getInt(0), it.getInt(1)), it.getInt(2)))
+                while (it.moveToNext()) {
+                    add(NoteGroup(VerseReference(it.getInt(0), it.getInt(1)), it.getInt(2), it.getLong(3)))
+                }
             }
         }
     }

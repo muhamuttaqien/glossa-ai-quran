@@ -79,6 +79,9 @@
     <string name="daily_economics">الاقتصاد</string>
     <string name="daily_politics">السياسة</string>
     <string name="daily_arts">الفنون</string>
+    <string name="library_sort">ترتيب حسب</string>
+    <string name="library_date_added">تاريخ الإضافة</string>
+    <string name="library_location">الترتيب في المصحف</string>
     <string name="library_verse">الآية %1$d • الجزء %2$d</string>
     <string name="verse">الآية %1$d</string>
     <string name="ayah">الآية %1$d</string>

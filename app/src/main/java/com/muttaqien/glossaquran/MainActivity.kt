@@ -525,9 +525,10 @@ private fun QuranApp(
 
     fun toggleBookmark(surah: Int, ayah: Int) {
         val key = "$surah:$ayah"
-        bookmarks = if (key in bookmarks) bookmarks - key else bookmarks + key
+        val updated = if (key in bookmarks) bookmarks - key else bookmarks + key
+        settings.saveBookmarks(bookmarks, updated)
+        bookmarks = updated
         if (bookmarkedTarget == VerseReference(surah, ayah) && key !in bookmarks) bookmarkedTarget = null
-        preferences.edit { putStringSet("bookmarks", bookmarks) }
     }
 
     fun shareAyah(surah: Surah, ayah: Ayah, sourceChapter: Chapter?, choice: TranslationLanguage = language) {
@@ -1145,11 +1146,11 @@ private fun QuranApp(
         },
         openTour = { showTour = true },
         bookmarkActions = {
-            BookmarkActions(repository, bookmarks) { imported ->
+            BookmarkActions(repository, bookmarks, settings.bookmarkOrder) { imported ->
                 val merged = bookmarks + imported
                 val added = merged.size - bookmarks.size
                 if (added > 0) {
-                    preferences.edit { putStringSet("bookmarks", merged) }
+                    settings.saveBookmarks(bookmarks, merged)
                     bookmarks = merged
                 }
                 added
@@ -1433,7 +1434,7 @@ private fun IndexScreen(
                 1 -> {
                     JuzList(openJuz, openSectionPage, Modifier.weight(1f), readingHeader)
                 }
-                else -> LibraryPage(luna.notes, bookmarks, surahs, Modifier.weight(1f), readingHeader, openBookmarked)
+                else -> LibraryPage(luna.notes, bookmarks, surahs, settings, Modifier.weight(1f), readingHeader, openBookmarked)
             }
         }
     }
