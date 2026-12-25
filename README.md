@@ -46,7 +46,7 @@ Choose English, Indonesian, or Arabic for the interface and a Light, Sepia, or D
 
 ## Choose an AI provider
 
-Open **Settings → Smart Assistant → Glossa AI**. New installations start with **Glossa AI API** marked **Coming soon**. It previews a daily limit of 10 requests per account for each of AI Search, Ayah Chat, and Ayah of the Day. This option keeps search local and sends no AI requests. Existing users keep their provider selection.
+Open **Settings → Smart Assistant → Glossa AI**. New installations start with **Glossa AI API** marked **Coming soon**. It previews a daily limit of 10 requests per account for each of AI Search, Ayah Chat, and Ayah of the Day. This option keeps search local and sends no AI requests. Existing users keep their provider selection. See the [test service and quota policy](server/README.md) for backend preparation.
 
 To use AI now, select a provider below, enter your own key, and tap **Test key**. Turn on Glossa AI and tap **Save**. The same selection applies to all three features.
 
