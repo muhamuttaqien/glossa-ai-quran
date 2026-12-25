@@ -24,7 +24,7 @@ Tap **G.** in Search and describe an ayah in your own words. Try **patience duri
 
 ### Understand · Ayah Chat
 
-Long-press an ayah and open **Glossa AI**. Ask “What is the main message of this ayah?” or choose **Explain the Arabic wording** to explore its grammar. The selected ayah stays in focus, with up to two verses on either side for context.
+Long-press an ayah in the Mushaf to bookmark it, share it, or open the panel. Tap the panel icon, then choose **Glossa AI**. Ask “What is the main message of this ayah?” or choose **Explain the Arabic wording** to explore its grammar. The selected ayah stays in focus, with up to two verses on either side for context.
 
 <p align="center">
   <a href="preview/glossa-quran-v1.5.2-ayah.png"><img src="preview/glossa-quran-v1.5.2-ayah.png" width="620" alt="Al-Baqara 2:8 highlighted in the Mushaf with two starter questions"></a>
@@ -47,7 +47,7 @@ Turn on **Daily reminder** in **Settings → Reading** and choose a local time (
 - **Library → Notes.** Revisit, edit or delete relevant AI answers grouped by ayah. The model suggests a title and decides relevance in the same response. The app saves the answer locally without your question. Turn off **Automatically save notes** in Glossa AI settings at any time. The hosted option needs a [compatible server](server/README.md).
 - **Translation** offers English, Indonesian, or both. The first full translation search downloads and caches both editions.
 - **Morphology** covers 77,429 word entries across all 30 juz. Tap a word to explore grammar notes and examples from a glossary of 169 terms.
-- **Listen** plays one ayah. **Play** continues through the surah. Select one of six reciters, repeat an ayah range, adjust listening speed, or download recitations over Wi-Fi for offline use. If Wi-Fi drops, reconnect and resume to skip saved ayahs. Streaming can still use mobile data.
+- Tap the speaker beside **Show Arabic** or **Hide Arabic** to play one ayah and reveal the audio controls. **Play** continues through the surah. Select one of six reciters, repeat an ayah range, adjust listening speed, or download recitations over Wi-Fi for offline use. If Wi-Fi drops, reconnect and resume to skip saved ayahs. Streaming can still use mobile data.
 
 Choose English, Indonesian, or Arabic for the interface. Home and search stay dark. Choose Light, Sepia, or Dark for reading and settings. Back up or restore bookmarks and notes separately under **Settings → Library**.
 

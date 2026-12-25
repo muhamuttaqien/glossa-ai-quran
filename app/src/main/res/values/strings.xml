@@ -55,7 +55,7 @@
     <string name="tour_intro">Glossa AI helps you read and understand the Qur’an. Explore translations, listen to recitations, and bookmark ayahs to revisit.</string>
     <string name="tour_daily">Tap the daily banner to hear the ayah and read its translation. Choose Glossa AI to explore how it relates to the topic.</string>
     <string name="tour_search">Open Search and tap G. to search by meaning. Try “%1$s” and press Search.</string>
-    <string name="tour_chat">Press and hold an ayah in the Mushaf, then open Glossa AI. Ask “What is the main message of this ayah?”</string>
+    <string name="tour_chat">Press and hold an ayah, tap the panel icon, then choose Glossa AI. Ask “What is the main message of this ayah?”</string>
     <string name="index_caption">QUR\'AN VERSION</string>
     <string name="surah_tab">SURAH</string>
     <string name="juz_tab">JUZ</string>
@@ -131,7 +131,7 @@
     <string name="show_controls">Show reading controls</string>
     <string name="next_page">Next page</string>
     <string name="previous_page">Previous page</string>
-    <string name="page_description">Mushaf Madinah Hafs page %1$d. Tap to show or hide reading controls. Long press an ayah to select it. Swipe right for the next page or left for the previous page.</string>
+    <string name="page_description">Mushaf Madinah Hafs page %1$d. Tap to show or hide reading controls. Long press an ayah to open its actions. Swipe right for the next page or left for the previous page.</string>
     <string name="range_title">Play a range</string>
     <string name="range_hint">%1$s • Choose ayahs from 1 to %2$d</string>
     <string name="from_ayah">From ayah</string>
@@ -150,6 +150,8 @@
     <string name="next_verse">Next verse</string>
     <string name="pause">Pause</string>
     <string name="play">Play</string>
+    <string name="show_panel">Show panel</string>
+    <string name="remove_bookmark">Remove bookmark</string>
     <string name="ayah_actions">Ayah actions</string>
     <string name="bookmark">Bookmark</string>
     <string name="bookmarked">Bookmarked</string>
