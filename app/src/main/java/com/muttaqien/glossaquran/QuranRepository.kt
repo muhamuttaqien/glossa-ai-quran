@@ -1,0 +1,408 @@
+package com.muttaqien.glossaquran
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.zip.GZIPInputStream
+
+data class Surah(
+    val number: Int,
+    val name: String,
+    val arabicName: String,
+    val ayahCount: Int,
+    val revelationType: String
+) : java.io.Serializable
+
+data class Ayah(
+    val number: Int,
+    val globalNumber: Int,
+    val page: Int,
+    val juz: Int,
+    val arabic: String,
+    val translationId: String,
+    val translationEn: String,
+    val morphology: List<MorphologyWord> = emptyList(),
+    val precedingArabic: List<String> = emptyList(),
+    val followingArabic: List<String> = emptyList()
+)
+
+data class Chapter(val verses: List<Ayah>, val translatorId: String, val translatorEn: String)
+data class VerseReference(val surah: Int, val ayah: Int)
+
+enum class Reciter(val label: String, val key: String, private val directory: String) {
+    Sudais("Abdurrahman As-Sudais", "ar.sudais", "Abdurrahmaan_As-Sudais_192kbps"),
+    Shatri("Abu Bakr Ash-Shatri", "ar.shaatree", "Abu_Bakr_Ash-Shaatree_128kbps"),
+    Rifai("Hani Ar-Rifai", "ar.hanirifai", "Hani_Rifai_192kbps"),
+    Muaiqly("Maher Al Muaiqly", "ar.mahermuaiqly", "MaherAlMuaiqly128kbps"),
+    Afasy("Mishary Al-Afasy", "ar.alafasy", "Alafasy_128kbps"),
+    Ghamdi("Saad Al-Ghamdi", "ar.ghamdi", "Ghamadi_40kbps");
+
+    // EveryAyah uses a three-digit surah and a three-digit local ayah, always ASCII.
+    fun urls(surah: Surah): Map<Int, String> {
+        val prefix = "https://everyayah.com/data/$directory/" + surah.number.toString().padStart(3, '0')
+        return (1..surah.ayahCount).associateWith { ayah -> prefix + ayah.toString().padStart(3, '0') + ".mp3" }
+    }
+
+    companion object {
+        // Keys are stable local preferences, independent of the recording folder or display name.
+        fun fromKey(key: String?): Reciter = entries.firstOrNull { it.key == key } ?: Afasy
+    }
+}
+
+/** API responses are cached verbatim; the bundled QPC Hafs text is never transformed. */
+class QuranRepository(private val context: Context) {
+    @Volatile private var index: List<Surah>? = null
+    private val morphology = Morphology { context.assets.open(it) }
+    private val qpcHafsVerses: List<String> by lazy {
+        val records = GZIPInputStream(context.assets.open("qpc_hafs_v22.dat")).bufferedReader().use {
+            JSONArray(it.readText())
+        }
+        require(records.length() == 6236) { "Incomplete QPC Hafs text" }
+        (0 until records.length()).map { index ->
+            val entry = records.getJSONArray(index)
+            require(entry.length() == 2 && entry.getInt(1) == index + 1)
+            entry.getString(0).also { require(it.isNotBlank()) }
+        }
+    }
+
+    fun juzStart(juz: Int): VerseReference {
+        require(juz in 1..30)
+        return juzStarts[juz - 1]
+    }
+
+    suspend fun surahs(): List<Surah> = index ?: withContext(Dispatchers.IO) {
+        val data = context.assets.open("surahs.json").bufferedReader().use { JSONArray(it.readText()) }
+        require(data.length() == 114)
+        List(data.length()) { i ->
+            val item = data.getJSONObject(i)
+            require(item.getInt("number") == i + 1 && item.getInt("numberOfAyahs") > 0)
+            Surah(
+                i + 1, item.getString("englishName"),
+                item.getString("name"), item.getInt("numberOfAyahs"),
+                item.getString("revelationType")
+            )
+        }.also {
+            require(it.sumOf(Surah::ayahCount) == 6236)
+            index = it
+        }
+    }
+
+    private val arabicIndex by lazy { qpcHafsVerses.map { SearchText(it) } }
+    private val concepts by lazy {
+        // searchIndexes loads the chapter list before accessing this lazy value.
+        context.assets.open("concepts.dat").use { ConceptIndex.read(it, requireNotNull(index), qpcHafsVerses) }
+    }
+    // Each client is scoped to one provider or signed-in session. Never reuse a
+    // previous account's results or keep the old session alive via its cache.
+    private val finders = java.util.WeakHashMap<StudyClient?, AyahFinder>()
+
+    private fun hasSearchConnection(): Boolean {
+        // If Android cannot report network state, let the request handle connectivity.
+        return try {
+            val manager = context.getSystemService(ConnectivityManager::class.java) ?: return true
+            val network = manager.activeNetwork ?: return false
+            manager.getNetworkCapabilities(network)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) != false
+        } catch (_: SecurityException) {
+            true
+        }
+    }
+
+    internal suspend fun findAyahs(query: String, client: StudyClient?): AyahMatches = withContext(Dispatchers.IO) {
+        val chapters = surahs()
+        val finder = synchronized(finders) {
+            finders.getOrPut(client) { AyahFinder(chapters, arabicIndex, { concepts }, ::hasSearchConnection) }
+        }
+        finder.find(query, ::savedTranslations, client?.let { it::findAyahs })
+    }
+
+    private val searchLock = Mutex()
+    @Volatile private var translationIndex: SearchIndex? = null
+
+    internal fun searchIndexes(kind: SearchKind): Flow<SearchIndex> = flow {
+        val chapters = surahs()
+        if (kind == SearchKind.Arabic) {
+            emit(SearchIndex(chapters, arabic = arabicIndex))
+            return@flow
+        }
+        if (kind == SearchKind.Concept) {
+            emit(SearchIndex(chapters, concepts = concepts))
+            return@flow
+        }
+        require(kind == SearchKind.Translation)
+        searchLock.withLock {
+            translationIndex?.let {
+                emit(it)
+                return@withLock
+            }
+            // Both editions start independently. Let the first one serve results while
+            // the other loads, but never retain a partial index as a complete download.
+            fun edition(id: String) = flow<TranslationBook?> {
+                emit(null)
+                emit(searchEdition(id, chapters))
+            }.flowOn(Dispatchers.IO)
+
+            combine(edition("en.sahih"), edition("id.indonesian")) { en, id ->
+                if (en == null && id == null) null
+                else SearchIndex(chapters, english = en, indonesian = id)
+            }.collect { ready ->
+                if (ready != null) {
+                    if (ready.complete) translationIndex = ready
+                    emit(ready)
+                }
+            }
+        }
+    }.flowOn(Dispatchers.IO)
+
+    private fun decodeEdition(root: JSONObject, identifier: String, chapters: List<Surah>): TranslationBook {
+        val data = root.getJSONObject("data")
+        val edition = data.getJSONObject("edition")
+        require(edition.getString("identifier") == identifier)
+        val source = edition.getString("name").also { require(it.isNotBlank()) }
+        val surahs = data.getJSONArray("surahs")
+        require(surahs.length() == chapters.size)
+        val texts = ArrayList<SearchText>(6236)
+        for ((i, chapter) in chapters.withIndex()) {
+            val start = texts.size + 1
+            val rows = surahs.getJSONObject(i).verifiedAyahs(chapter.number, start until start + chapter.ayahCount)
+            for (j in 0 until rows.length()) texts.add(SearchText(rows.translationAt(j)))
+        }
+        return TranslationBook(source, texts)
+    }
+
+    // Search persists complete editions separately from individual surahs. Restore the
+    // pair once after restart, without initiating a search or requiring connectivity.
+    private val restoreLock = Mutex()
+    private var checkedEditions = false
+    private suspend fun savedTranslations(): SearchIndex? = restoreLock.withLock {
+        translationIndex?.let { return@withLock it }
+        if (checkedEditions) return@withLock null
+        val chapters = surahs()
+        val cache = context.filesDir.resolve("quran-cache")
+        fun file(id: String) = cache.resolve("search-$id.json")
+        checkedEditions = true
+        if (!file("en.sahih").isFile || !file("id.indonesian").isFile) return@withLock null
+        fun read(id: String) = decodeEdition(verified(file(id).readText()), id, chapters)
+        try {
+            SearchIndex(chapters, english = read("en.sahih"), indonesian = read("id.indonesian"))
+                .also { translationIndex = it }
+        } catch (_: Exception) {
+            // A damaged edition must not block a valid cached chapter or a later search retry.
+            null
+        }
+    }
+
+    // Fetch a fixed edition once. No query goes to the translation provider.
+    private fun searchEdition(identifier: String, chapters: List<Surah>): TranslationBook {
+        try {
+            return fetch("quran/$identifier", "search-$identifier.json") { root ->
+                decodeEdition(root, identifier, chapters)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Before a full edition is available, still search previously read chapters offline.
+            val texts = MutableList<SearchText?>(6236) { null }
+            var source = ""
+            var start = 1
+            for (chapter in chapters) {
+                val file = context.filesDir.resolve("quran-cache/chapter-bilingual-${chapter.number}.json")
+                if (file.isFile) {
+                    try {
+                        val edition = verified(file.readText()).getJSONArray("data").findEdition(identifier)
+                        val rows = edition.verifiedAyahs(chapter.number, start until start + chapter.ayahCount)
+                        val name = edition.getJSONObject("edition").getString("name")
+                        val section = List(rows.length()) { SearchText(rows.translationAt(it)) }
+                        source = name
+                        section.forEachIndexed { i, row -> texts[start - 1 + i] = row }
+                    } catch (_: Exception) {
+                        // Skip unreadable chapters without shifting the next surah.
+                    }
+                }
+                start += chapter.ayahCount
+            }
+            return TranslationBook(source, texts)
+        }
+    }
+
+    internal suspend fun prepareOfflineChapter(number: Int, connect: (String) -> HttpURLConnection) = withContext(Dispatchers.IO) {
+        val cache = context.filesDir.resolve("quran-cache")
+        if (cache.resolve("search-en.sahih.json").isFile &&
+            cache.resolve("search-id.indonesian.json").isFile && savedTranslations() != null
+        ) return@withContext
+        fetchChapter(number, download = connect)
+        Unit
+    }
+
+    // Tie every edition and recording to the same local QPC row before exposing it to the reader.
+    private suspend fun verseNumbers(surah: Int): IntRange {
+        require(surah in 1..114)
+        val chapters = surahs()
+        val offset = chapters.take(surah - 1).sumOf(Surah::ayahCount)
+        return (offset + 1)..(offset + chapters[surah - 1].ayahCount)
+    }
+
+    // Resolve the daily verse locally, even when translations have not been cached.
+    internal suspend fun dailyPick(topic: DailyTopic, seed: Long, day: Long) = withContext(Dispatchers.IO) {
+        context.assets.open("daily_ayah.csv").bufferedReader().useLines { rows ->
+            pickDailyAyah(rows, topic, seed, day)
+        }
+    }
+
+    internal suspend fun dailyAyah(topic: DailyTopic, seed: Long, day: Long) = withContext(Dispatchers.IO) {
+        val pick = dailyPick(topic, seed, day)
+        val ref = pick.ref
+        val numbers = verseNumbers(ref.surah)
+        require(ref.ayah in 1..numbers.count())
+        pick to qpcHafsVerses[numbers.first + ref.ayah - 2]
+    }
+
+    // The daily chat can start before the bilingual chapter is available.
+    internal suspend fun localStudyAyah(ref: VerseReference): Ayah = withContext(Dispatchers.IO) {
+        val numbers = verseNumbers(ref.surah)
+        require(ref.ayah in 1..numbers.count())
+        makeAyah(ref, numbers.first + ref.ayah - 1, numbers, checkNotNull(hitMap.pageFor(ref)),
+            studyJuz(ref), indonesian = "", english = "")
+    }
+
+    private fun JSONObject.verifiedAyahs(surah: Int, numbers: IntRange): JSONArray {
+        require(getInt("number") == surah)
+        val rows = getJSONArray("ayahs")
+        require(rows.length() == numbers.count())
+        for (i in 0 until rows.length()) {
+            val row = rows.getJSONObject(i)
+            require(row.getInt("numberInSurah") == i + 1 && row.getInt("number") == numbers.first + i)
+        }
+        return rows
+    }
+
+    suspend fun chapter(surah: Int): Chapter = withContext(Dispatchers.IO) {
+        val index = savedTranslations() ?: return@withContext fetchChapter(surah)
+        // A completed search already has both translations, including for uncached surahs.
+        val numbers = verseNumbers(surah)
+        val en = checkNotNull(index.english)
+        val id = checkNotNull(index.indonesian)
+        val verses = numbers.mapIndexed { i, global ->
+            val ref = VerseReference(surah, i + 1)
+            val page = checkNotNull(hitMap.pageFor(ref))
+            makeAyah(ref, global, numbers, page, studyJuz(ref),
+                checkNotNull(id.texts[global - 1]).text, checkNotNull(en.texts[global - 1]).text)
+        }
+        Chapter(verses, id.source, en.source)
+    }
+
+    internal val hitMap by lazy { MushafHitMap(context) }
+
+    private fun makeAyah(
+        ref: VerseReference, global: Int, numbers: IntRange, page: Int, juz: Int,
+        indonesian: String, english: String
+    ): Ayah {
+        // Restrict context to this surah, independent of page and juz boundaries.
+        val hafs = qpcHafsVerses.subList(numbers.first - 1, numbers.last)
+        val i = ref.ayah - 1
+        return Ayah(
+            ref.ayah, global, page, juz, hafs[i], indonesian, english,
+            morphology.words(studyJuz(ref), ref),
+            precedingArabic = hafs.subList(maxOf(0, i - 2), i),
+            followingArabic = hafs.subList(i + 1, minOf(i + 3, hafs.size))
+        )
+    }
+
+    private suspend fun fetchChapter(
+        surah: Int, download: ((String) -> HttpURLConnection)? = null
+    ): Chapter = withContext(Dispatchers.IO) {
+        val numbers = verseNumbers(surah)
+        fetch("surah/$surah/editions/quran-uthmani,id.indonesian,en.sahih", "chapter-bilingual-$surah.json", download) { root ->
+            val editions = root.getJSONArray("data")
+            val indonesian = editions.findEdition("id.indonesian")
+            val english = editions.findEdition("en.sahih")
+            val arabic = editions.findEdition("quran-uthmani").verifiedAyahs(surah, numbers)
+            val id = indonesian.verifiedAyahs(surah, numbers)
+            val en = english.verifiedAyahs(surah, numbers)
+            val verses = List(arabic.length()) { i ->
+                val a = arabic.getJSONObject(i)
+                val juz = a.getInt("juz")
+                val page = a.getInt("page")
+                require(juz in 1..30 && page in 1..604)
+                makeAyah(VerseReference(surah, i + 1), numbers.first + i, numbers, page, juz,
+                    id.translationAt(i), en.translationAt(i))
+            }
+            Chapter(
+                verses,
+                indonesian.getJSONObject("edition").getString("name"),
+                english.getJSONObject("edition").getString("name")
+            )
+        }
+    }
+
+    private fun JSONArray.translationAt(index: Int): String {
+        val row = getJSONObject(index)
+        require(!row.isNull("text"))
+        return row.getString("text").also { require(it.isNotBlank()) }
+    }
+
+    private fun JSONArray.findEdition(identifier: String): JSONObject {
+        for (i in 0 until length()) {
+            val item = getJSONObject(i)
+            if (item.getJSONObject("edition").getString("identifier") == identifier) return item
+        }
+        error("Edition $identifier is unavailable")
+    }
+
+    private fun <T> fetch(
+        path: String, cacheName: String, download: ((String) -> HttpURLConnection)? = null,
+        decode: (JSONObject) -> T
+    ): T {
+        val directory = context.filesDir.resolve("quran-cache").apply { mkdirs() }
+        val cache = directory.resolve(cacheName)
+        if (cache.isFile) {
+            try {
+                return decode(verified(cache.readText()))
+            } catch (_: Exception) {
+                // An incomplete response may still carry code 200. Retry from the network.
+            }
+        }
+        val url = "https://api.alquran.cloud/v1/$path"
+        val connection = download?.invoke(url) ?: (URL(url).openConnection() as HttpURLConnection)
+        try {
+            connection.connectTimeout = 10_000
+            connection.readTimeout = 20_000
+            connection.setRequestProperty("Accept", "application/json")
+            if (connection.responseCode != 200) error("HTTP ${connection.responseCode}")
+            val raw = connection.inputStream.bufferedReader().use { it.readText() }
+            val result = decode(verified(raw))
+            // Concurrent loads must see either complete response, never a partial write.
+            try {
+                val temp = File.createTempFile("response-", ".tmp", directory)
+                try {
+                    temp.writeText(raw)
+                    if (!temp.renameTo(cache)) throw IOException("Could not save chapter")
+                } finally { temp.delete() }
+            } catch (failure: IOException) {
+                if (download != null) throw failure
+                // A full cache should not prevent reading a successfully decoded response.
+            }
+            return result
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun verified(raw: String): JSONObject = JSONObject(raw).also {
+        require(it.getInt("code") == 200) { "AlQuran Cloud returned an unsuccessful response" }
+    }
+}

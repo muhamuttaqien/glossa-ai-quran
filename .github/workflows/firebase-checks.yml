@@ -1,0 +1,103 @@
+name: Firebase integration checks
+on:
+  pull_request:
+    branches: [development]
+    paths:
+      - app/build.gradle.kts
+      - app/src/firebase/**
+      - app/src/standalone/**
+      - app/src/main/java/**/GlossaAccount.kt
+      - app/src/main/java/**/GlossaClient.kt
+      - app/src/test/java/**/AiProviderTest.kt
+      - app/src/main/java/**/LunaSettings.kt
+      - server/**
+      - app/src/main/assets/daily_ayah.csv
+      - app/src/main/assets/qpc_hafs_v22.dat
+      - app/src/main/assets/surahs.json
+      - .github/workflows/firebase-checks.yml
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check standalone Android build
+        run: ./gradlew :app:testDebugUnitTest :app:compileDebugKotlin
+      - name: Build with synthetic Firebase resources
+        run: |
+          test ! -e app/google-services.json
+          cat > app/google-services.json <<'JSON'
+          {
+            "project_info": {"project_number":"123456789000","project_id":"glossa-ai-quran"},
+            "client": [{
+              "client_info": {
+                "mobilesdk_app_id":"1:123456789000:android:0000000000000000",
+                "android_client_info":{"package_name":"com.muttaqien.glossaquran"}
+              },
+              "oauth_client":[{"client_id":"123456789000-demo.apps.googleusercontent.com","client_type":3}],
+              "api_key":[{"current_key":"demo-only"}]
+            }],
+            "configuration_version":"1"
+          }
+          JSON
+          ./gradlew :app:compileDebugKotlin
+          endpoint=https://glossa-api-123456789000.asia-southeast2.run.app
+          echo "$endpoint" > glossa-api-url.local
+          git check-ignore -q glossa-api-url.local
+          ./gradlew :app:testDebugUnitTest :app:assembleDebug
+          grep -RFq "$endpoint" app/build/generated/res/resValues/debug
+          if ./gradlew -PglossaApiUrl=https://example.invalid :app:help > "$RUNNER_TEMP/endpoint.log" 2>&1; then
+            exit 1
+          fi
+          grep -Fq 'Use the verified Glossa Cloud Run URL' "$RUNNER_TEMP/endpoint.log"
+      - name: Verify Auth and Firestore on localhost
+        working-directory: server
+        run: |
+          node test.mjs
+          node prepare.mjs
+          node prepare.test.mjs
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --yes firebase-tools@14.22.0 emulators:exec --project demo-glossa --only auth,firestore "node emulator.test.mjs"
+
+      - name: Build and smoke test the private server bundle without cloud credentials
+        run: |
+          set -euo pipefail
+          source_dir=$(sh server/stage.sh)
+          docker build --tag glossa-test "$source_dir"
+          container=$(docker run --detach --network none --env GOOGLE_CLOUD_PROJECT=demo-glossa \
+            --env OPENAI_API_KEY=fixture --env INVITED_EMAILS=fixture@example.invalid \
+            --env SERVICE_WEEKLY_LIMIT=350 glossa-test)
+          trap 'docker rm -f "$container" >/dev/null' EXIT
+          docker exec "$container" node --input-type=module -e '
+            import {setTimeout as wait} from "node:timers/promises";
+            for (let i = 0; i < 30; i++) {
+              const res = await fetch("http://127.0.0.1:8080/v1/usage").catch(() => null);
+              if (!res) { await wait(500); continue; }
+              if (res.status === 401 && (await res.json()).error === "sign_in_required") process.exit(0);
+              throw Error("Unexpected unauthenticated response");
+            }
+            throw Error("Server failed to start");'
+          tar -czf glossa-server.tar.gz -C "$source_dir" .
+          sha256sum glossa-server.tar.gz | tee glossa-server.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: glossa-server-${{ github.event.pull_request.head.sha }}
+          path: |
+            glossa-server.tar.gz
+            glossa-server.sha256
+          if-no-files-found: error
+          retention-days: 30

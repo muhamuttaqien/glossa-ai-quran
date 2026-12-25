@@ -1,0 +1,78 @@
+# Glossa AI API · test service
+
+This is the server for the Android **Glossa AI API** option. Configured Android builds support Google sign-in. The Jakarta pilot requires an invited Google account. Standalone and sign-in-only builds keep the preview. No cloud resources are created by running the tests or preparing the source directory.
+
+## Local checks
+
+Use Node.js 22 or newer. From the repository root, run the following commands.
+
+```sh
+node server/test.mjs
+node server/prepare.test.mjs
+node server/prepare.mjs
+```
+
+The tests use the Android edition and daily topics with simulated identity, transaction and model calls. They require no API key. The default preparation command checks the files and prints a private deployment plan. It never calls Google Cloud or OpenAI. Never upload the full checkout. Retain the [source credits](../docs/sources.md).
+
+## Firebase test setup
+
+The Cloud Run test service targets Jakarta (`asia-southeast2`). The existing default Standard Firestore database stays in Tokyo (`asia-northeast1`). Allow for cross-region latency and data transfer costs when testing. The shared service limit resets on Monday at 00:00 Tokyo time. Firebase sign-in testing works on Spark. Cloud Run requires a linked billing account and Blaze.
+
+The Android app uses Credential Manager and Firebase Auth. The Admin SDK in `main.mjs` owns all database access. Keep the default database rules consistent with [firestore.rules](firestore.rules), including for signed-in users. No client may write a quota or grant an invitation.
+
+For an Android test, register the signing SHA-1 for `com.muttaqien.glossaquran`, download the updated configuration to `app/google-services.json`, sync Gradle and rebuild. Check cancellation, sign-in, session restoration after restart, and sign-out under **Settings → Smart Assistant → Glossa AI → Glossa AI API**. Use a fresh configuration after changing OAuth clients. Only the debug certificate covers a local debug build. Register the release certificate separately before distributing a signed build.
+
+To check the database rules and a concurrent last-slot reservation, run a fresh local emulator suite with JDK 21 and Node.js 22 from this directory. The test uses a demo project and rejects non-local emulator hosts. It exercises the Admin SDK and checks denied reads and writes with and without an emulator identity.
+
+```sh
+npm install --ignore-scripts --no-package-lock
+npx --yes firebase-tools@14.22.0 emulators:exec --project demo-glossa --only auth,firestore "node emulator.test.mjs"
+```
+
+## Android connection
+
+Keep `glossaApiUrl` unset while billing is disabled. The standard Firebase build supports account testing without any service traffic. After an approved deployment, verify the exact HTTPS URL of the `glossa-api` service in `asia-southeast2` against Cloud Run. For Android Studio, put the verified HTTPS URL alone in `glossa-api-url.local` at the repository root, sync Gradle and rebuild. The Gradle property `-PglossaApiUrl="$VERIFIED_URL"` takes precedence. An explicit empty property disables the connection. The build accepts only the canonical hostname for the Firebase project number and rejects other destinations. Never put provider secrets or ID tokens into Gradle properties.
+
+Open the main Glossa AI settings and choose Glossa AI API. A signed-in user can check the balance before enabling AI. Each settings visit reads usage without reserving a slot. Reopen the panel after a quota or duplicate error to refresh the balance. Verify access using both an invited and a non-invited test account before distribution. The Android client does not retry failed POSTs or redirect Firebase credentials.
+
+## Access and weekly usage
+
+Send a Firebase ID token in the HTTPS `Authorization: Bearer` header. Only verified Google accounts on the invitation list can use this service. Every POST also needs a lowercase UUID in `Idempotency-Key` and a JSON body of at most 48 KiB. The app should resolve references and cached searches before calling the server.
+
+| Route | Request | Result |
+| --- | --- | --- |
+| GET /v1/usage | No body | Week start (Monday), zone, feature limits, remaining counts and service cap status |
+| POST /v1/search | `{"query":"patience during hardship"}` | Up to five candidate references and Arabic cues |
+| POST /v1/chat | `{"ref":"2:22","question":"What is the main message?","language":"en"}` | Answer and optional follow-up questions |
+| POST /v1/daily | `{"ref":"2:255","topic":"theology","question":"How does this ayah relate to theology?"}` | Answer about an ayah in the selected topic |
+
+Chat and daily accept optional `language` (auto, en, id), `suggest` (default true), `wording` (default false), and up to four `history` entries with question and answer strings. Use the daily route throughout a daily conversation. The server reads the selected verse and up to two neighbors on either side from the same surah. The current server omits translation and morphology notes. Search results still need the reader’s Arabic cue verification before navigation.
+
+A successful POST returns `result` and `usage`. Each account gets 250 chat, 50 daily reflection and 50 search requests per local calendar week. Android sends the device time zone in `X-Time-Zone` on usage checks and requests. The server uses its own clock. The first reservation fixes the account zone until Monday at 00:00 there, across devices. Missing or unsupported zones default to Asia/Tokyo. The weekly rollout starts with fresh counters and leaves earlier daily records untouched.
+
+Firestore stores the active week, zone, counts and request IDs in `glossaAccounts/{hashedUid}`. A separate counter in `glossaWeeks/{week}` enforces the service-wide cap on the Tokyo calendar, with no daily cap. It stores no chat text or search phrases. Plan retention for these documents before wider testing.
+
+The transaction reserves one slot before dispatch. Invalid input, rejected accounts, usage checks and duplicate IDs spend nothing. An upstream failure or interruption after reservation still counts because the provider may already have received the request. Never automatically retry or switch to a personal key. On 409 (duplicate) or 429 (feature or service limit), refresh usage. Handle 401 by signing in and 403 by checking the invitation. A 502 indicates a failed generation. A 503 means the service could not safely handle the request.
+
+## Prepare a locked source bundle
+
+The Firebase checks workflow builds an image locally on a GitHub runner and checks that an unsigned usage request returns HTTP 401 with networking disabled. It retains the tested source archive and SHA-256 checksum for 30 days. It has no deployment step or Google credentials. Download the archive from the reviewed PR run, verify it with `sha256sum -c glossa-server.sha256` and extract into an empty directory. Use only that directory as the build context. The archive pins npm dependencies for that build. Rebuilding from a new lock can change transitive versions.
+
+To produce a fresh bundle locally, use Node.js 22 or newer with public npm registry access. Review the dependency lock before using it. From the repository root, run these commands.
+
+```sh
+(cd server && npm install --package-lock-only --ignore-scripts --no-audit --no-fund)
+sh server/stage.sh
+```
+
+The last command prints a temporary directory. The staging script accepts only the listed service files, a matching lock and three reader assets. The Dockerfile uses `npm ci`. Build and smoke test any new bundle before use.
+
+## Initial deployment checklist
+
+Keep billing off during preparation. Deployment is separate and requires approval for billing and service exposure.
+
+1. Verify [Google sign-in for Android](https://firebase.google.com/docs/auth/android/google-signin) and a dedicated default Firestore database with all mobile and web client reads and writes denied. Quota documents are server-only. The service uses [Firebase ID token verification](https://firebase.google.com/docs/auth/admin/verify-id-tokens) with revocation checks and [Firestore transactions](https://firebase.google.com/docs/firestore/manage-data/transactions).
+2. Use separate accounts in the Glossa project. Grant `glossa-api-build` Cloud Run Builder for source builds and no secret access. Give `glossa-api-runtime` database access for quota transactions, Firebase Auth user lookup for revocation checks and Secret Manager Secret Accessor on the two specific secrets only. Use application default credentials. Never create or package a service account key file.
+3. Create version 1 of `glossa-openai-key` and `glossa-invited-emails` directly in Secret Manager. Start with only the approved tester. Bind versioned [Secret Manager secrets](https://cloud.google.com/run/docs/configuring/services/secrets) as `OPENAI_API_KEY` and `INVITED_EMAILS` (comma-separated). The test plan sets `SERVICE_WEEKLY_LIMIT=350` across all accounts, with a maximum of one instance and zero idle minimum. Configure billing alerts separately. The service refuses to start without these settings. The limit controls request counts, not spending in currency.
+4. After billing approval and infrastructure setup, run `node server/prepare.mjs --check-cloud` with a signed-in gcloud CLI. It reads billing, enabled services, database, service identities, secret version metadata and existing services. It stops on missing prerequisites or denied metadata access. It does not test effective runtime permissions or inspect secret contents. Review IAM and the generated command manually. Run the command only with separate deployment approval, from the verified bundle directory. Test a private revision first. Confirm Google account denial, allowed usage, concurrency and Monday rollover against an isolated database. Review ingress and abuse controls before allowing Android traffic.
+5. The first revision requires Cloud Run IAM authentication. A Firebase token alone cannot pass that gate. Before enabling direct Android access, separately approve the internet-facing endpoint, retain the Firebase token and invitation checks, and verify an unsigned request still gets HTTP 401. Enable the Android integration only after testing sign-in, sign-out, quota display, local cache scope per account and error handling. Review the data notice before sending any real prompts. The service sends study inputs to OpenAI with `store: false`.

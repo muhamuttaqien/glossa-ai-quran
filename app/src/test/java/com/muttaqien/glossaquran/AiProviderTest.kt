@@ -1,0 +1,302 @@
+package com.muttaqien.glossaquran
+
+import java.io.ByteArrayOutputStream
+import java.net.URL
+import java.security.cert.Certificate
+import javax.net.ssl.HttpsURLConnection
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+
+class AiProviderTest {
+    private val keys = mapOf(
+        AiProvider.OpenAI to "sk-proj-", AiProvider.Claude to "sk-ant-api03-", AiProvider.Gemini to "AQ."
+    ).mapValues { it.value + "x".repeat(28) }
+
+    private class FakeConnection(url: URL, val reply: String, val code: Int = 200) : HttpsURLConnection(url) {
+        val sent = ByteArrayOutputStream()
+        var closed = false
+        override fun getOutputStream() = sent
+        override fun getInputStream() = reply.byteInputStream()
+        override fun getResponseCode() = code
+        override fun connect() = Unit
+        override fun disconnect() { closed = true }
+        override fun usingProxy() = false
+        override fun getCipherSuite() = "test"
+        override fun getLocalCertificates(): Array<Certificate>? = null
+        override fun getServerCertificates() = emptyArray<Certificate>()
+    }
+
+    @Test fun glossaIsTheKeylessDefaultAndCannotBorrowAPersonalKey() {
+        val selection = AiSelection.restore(null, emptySet())
+        assertEquals(AiSelection.Glossa, selection)
+        assertEquals(selection, AiSelection.choices.first())
+        assertEquals(4, AiSelection.choices.distinctBy { it.id }.size)
+        assertEquals(selection, AiSelection.restore(selection.id, keys.keys))
+        assertEquals(selection, AiSelection.restore("unknown", keys.keys))
+        assertNull(selection.personal)
+        assertFalse(selection.configured(keys.keys))
+        assertTrue(selection.canSave("", false))
+        for (key in keys.values) assertFalse(selection.canSave(key, true))
+    }
+
+    @Test fun providerPickerUsesApiNames() {
+        assertEquals(listOf("Glossa AI API", "OpenAI API", "Anthropic API", "Google API"),
+            AiSelection.choices.map { it.name })
+    }
+
+    @Test fun personalOptionsStillRequireTheirOwnCredential() {
+        for ((provider, key) in keys) {
+            val selection = AiSelection.restore(provider.id, emptySet())
+            assertSame(provider, selection.personal)
+            assertFalse(selection.configured(keys.keys - provider))
+            assertTrue(selection.configured(keys.keys))
+            assertFalse(selection.canSave("", false))
+            assertTrue(selection.canSave("", true))
+            assertTrue(selection.canSave(key, false))
+            assertFalse(selection.canSave("invalid", true))
+        }
+    }
+
+    @Test fun weeklyLimitsFollowPanelOrder() {
+        assertEquals(listOf(R.string.glossa_chat to 250, R.string.daily_ayah to 50, R.string.glossa_search to 50),
+            GlossaFeature.entries.map { it.title to it.limit })
+    }
+
+    @Test fun providerSelectionKeepsExistingOpenAiKeysAndRejectsOtherCredentials() {
+        assertEquals(AiProvider.OpenAI, AiSelection.restore(null, setOf(AiProvider.OpenAI)).personal)
+        assertEquals("luna", AiProvider.OpenAI.id)
+        assertEquals(3, AiProvider.entries.map { it.id }.distinct().size)
+        for ((provider, key) in keys) {
+            assertSame(provider, AiSelection.restore(provider.id, keys.keys).personal)
+            assertTrue(looksLikeApiKey("text $key"))
+            assertFalse(provider.acceptsKey("$key\n"))
+            for (other in AiProvider.entries - provider) {
+                val headers = mutableMapOf<String, String>()
+                assertThrows(LunaFailure::class.java) {
+                    other.authenticate(key) { name, value -> headers[name] = value }
+                }
+                assertTrue(headers.isEmpty())
+            }
+        }
+        assertTrue(AiProvider.Gemini.acceptsKey("AIza" + "x".repeat(34)))
+        assertEquals("USD\u00a00.00059  ·  IDR\u00a010.88",
+            CostExample.Search.amounts(AppLanguage.English, AiProvider.Gemini))
+        assertEquals("USD\u00a00,00190  ·  IDR\u00a035,04",
+            CostExample.Question.amounts(AppLanguage.Indonesian, AiProvider.Gemini))
+        assertEquals(CostExample.Search.amounts(AppLanguage.English),
+            CostExample.Search.amounts(AppLanguage.English, AiProvider.Claude))
+    }
+
+    @Test fun hostedRoutesUseOnlyFirebaseAndKeepDailyFollowUpsSeparate() = runBlocking {
+        val calls = mutableListOf<FakeConnection>()
+        val client = GlossaClient("https://example.invalid", { "test-token" }, { true }) { url ->
+            val reply = when (url.path) {
+                "/v1/usage" -> """{"limits":{"search":50,"chat":250,"daily":50},"remaining":{"search":3,"chat":4,"daily":5},"serviceLimitReached":false,"zone":"Asia/Jakarta"}"""
+                "/v1/search" -> """{"result":{"matches":[{"ref":"2:153","cue":"استعينوا بالصبر والصلاة"}]}}"""
+                else -> """{"result":{"answer":"Patience brings peace.","follow_ups":["How?"]}}"""
+            }
+            FakeConnection(url, reply).also { calls.add(it) }
+        }
+        val usage = client.usage()
+        assertEquals("Asia/Jakarta", usage.zone)
+        assertEquals(listOf(4, 5, 3), usage.remaining.values.toList())
+        assertEquals(listOf(250, 50, 50), usage.limits.values.toList())
+        assertEquals("GET", calls.single().requestMethod)
+        assertNull(calls.single().getRequestProperty("Idempotency-Key"))
+        assertEquals("2:153", client.findAyahs("patience").single().ref)
+        assertEquals(1, JSONObject(calls.last().sent.toString("UTF-8")).length())
+        val chapter = Surah(2, "Al-Baqara", "", 286, "")
+        val ayah = Ayah(255, 262, 42, 3, "local-only", "id-text", "en-text")
+        val history = (1..6).map { LunaTurn("prior-$it", "The main message is patience.") }
+        val reply = client.answer(chapter, ayah, LunaLanguage.English, history,
+            "What is the message?", true, DailyTopic.Theology).toList().single()
+        assertEquals(listOf("How?"), reply.followUps)
+        val payload = JSONObject(calls.last().sent.toString("UTF-8"))
+        assertEquals("2:255", payload.getString("ref"))
+        assertEquals("theology", payload.getString("topic"))
+        assertEquals("en", payload.getString("language"))
+        assertEquals(4, payload.getJSONArray("history").length())
+        assertEquals("prior-3", payload.getJSONArray("history").getJSONObject(0).getString("question"))
+        assertFalse(payload.toString().contains("local-only"))
+        val wording = client.answer(chapter, ayah, LunaLanguage.Auto, history,
+            "Explain the Arabic wording.", false).toList().single()
+        assertTrue(wording.followUps.isEmpty())
+        val chat = JSONObject(calls.last().sent.toString("UTF-8"))
+        assertFalse(chat.has("topic"))
+        assertTrue(chat.getBoolean("wording"))
+        assertEquals(0, chat.getJSONArray("history").length())
+        assertEquals(listOf("/v1/usage", "/v1/search", "/v1/daily", "/v1/chat"), calls.map { it.url.path })
+        for (call in calls) {
+            assertTrue(call.closed)
+            assertFalse(call.instanceFollowRedirects)
+            assertEquals("Bearer test-token", call.getRequestProperty("Authorization"))
+            assertEquals(java.util.TimeZone.getDefault().id, call.getRequestProperty("X-Time-Zone"))
+        }
+        assertEquals(3, calls.drop(1).map {
+            assertEquals("POST", it.requestMethod)
+            java.util.UUID.fromString(it.getRequestProperty("Idempotency-Key"))
+        }.distinct().size)
+    }
+
+    @Test fun hostedErrorsNeverRetryOrExposeProviderErrors() = runBlocking {
+        for ((status, expected) in mapOf(401 to R.string.glossa_login, 403 to R.string.glossa_invited,
+            409 to R.string.glossa_duplicate, 429 to R.string.glossa_quota, 503 to R.string.api_unavailable,
+            302 to R.string.api_unavailable)) {
+            var count = 0
+            val client = GlossaClient("https://example.invalid", { "test" }, { true }) { url ->
+                count++
+                FakeConnection(url, "private", status)
+            }
+            val failure = runCatching { client.findAyahs("patience") }.exceptionOrNull() as LunaFailure
+            assertEquals(expected, failure.notice.id)
+            assertEquals(1, count)
+        }
+    }
+
+    @Test fun hostedRejectsStaleSessionsAndWrongLanguage() = runBlocking {
+        var active = false
+        var count = 0
+        val client = GlossaClient("https://example.invalid", { "test" }, { active }) { url ->
+            count++
+            FakeConnection(url, """{"result":{"answer":"This is the main message."}}""")
+        }
+        assertTrue(runCatching { client.usage() }.exceptionOrNull() is kotlinx.coroutines.CancellationException)
+        active = true
+        assertTrue(runCatching { client.findAyahs("sk-" + "x".repeat(25)) }.isFailure)
+        assertEquals(0, count)
+        val failure = runCatching {
+            client.answer(Surah(2, "", "", 286, ""), Ayah(1, 8, 2, 1, "", "", ""),
+                LunaLanguage.Indonesian, emptyList(), "Jelaskan.", true).toList()
+        }.exceptionOrNull() as LunaFailure
+        assertEquals(R.string.reply_mismatch, failure.notice.id)
+        assertEquals(1, count)
+    }
+
+    @Test fun hostedHistoryFitsTheUtf8LimitAndKeepsNewestTurns() = runBlocking {
+        val calls = mutableListOf<FakeConnection>()
+        val client = GlossaClient("https://example.invalid", { "test" }, { true }) { url ->
+            FakeConnection(url, """{"result":{"answer":"OK"}}""").also { calls.add(it) }
+        }
+        val history = (1..4).map { LunaTurn("q$it" + "あ".repeat(2900), "あ".repeat(3900)) }
+        client.answer(Surah(2, "", "", 286, ""), Ayah(1, 8, 2, 1, "", "", ""),
+            LunaLanguage.Auto, history, "Follow up", false).toList()
+        val body = calls.single().sent
+        assertTrue(body.size() <= 48 * 1024)
+        val turns = JSONObject(body.toString("UTF-8")).getJSONArray("history")
+        assertEquals(2, turns.length())
+        assertTrue(turns.getJSONObject(0).getString("question").startsWith("q3"))
+        assertTrue(turns.getJSONObject(1).getString("question").startsWith("q4"))
+    }
+
+    private fun response(provider: AiProvider, text: String, chat: Boolean): String {
+        val block = JSONObject().put("text", text)
+        return when (provider) {
+            AiProvider.OpenAI -> if (chat) {
+                val event = JSONObject().put("type", "response.output_text.delta").put("delta", text)
+                "data: $event\n\ndata: {\"type\":\"response.completed\"}\n\n"
+            } else {
+                val message = JSONObject().put("type", "message")
+                    .put("content", JSONArray().put(block.put("type", "output_text")))
+                JSONObject().put("status", "completed").put("output", JSONArray().put(message)).toString()
+            }
+            AiProvider.Claude -> JSONObject().put("stop_reason", "end_turn").put("content", JSONArray()
+                .put(JSONObject().put("type", "thinking").put("text", "ignored"))
+                .put(block.put("type", "text"))).toString()
+            AiProvider.Gemini -> {
+                val parts = JSONArray().put(JSONObject().put("thought", true).put("text", "ignored")).put(block)
+                val candidate = JSONObject().put("finishReason", "STOP").put("content", JSONObject().put("parts", parts))
+                JSONObject().put("candidates", JSONArray().put(candidate)).toString()
+            }
+        }
+    }
+
+    @Test fun eachProviderTestsTheKeySearchesAndAnswersWithTheSameContext() = runBlocking {
+        val data = """{"matches":[{"ref":"2:153","cue":"استعينوا بالصبر والصلاة"}]}"""
+        val reply = """{"answer":"Patience brings peace.","follow_ups":["Why?","Why?","How?"]}"""
+        for ((provider, key) in keys) {
+            val calls = mutableListOf<FakeConnection>()
+            val client = LunaClient(provider, { key }, { url ->
+                val result = when (calls.size) {
+                    0 -> JSONObject().put("id", provider.model).put("name", "models/" + provider.model).toString()
+                    1 -> response(provider, data, false)
+                    else -> response(provider, reply, true)
+                }
+                FakeConnection(url, result).also { calls.add(it) }
+            }) { "glossary" }
+            client.test(null)
+            assertEquals(provider.modelUrl, calls.single().url.toString())
+            assertEquals(0, calls.single().sent.size())
+            assertEquals(listOf(AyahCandidate("2:153", "استعينوا بالصبر والصلاة")),
+                client.findAyahs("patience during hardship"))
+            val search = calls.last().sent.toString("UTF-8")
+            assertTrue(search.contains("patience during hardship"))
+            assertFalse(search.contains("glossary"))
+            val chapter = Surah(2, "Al-Baqara", "", 286, "")
+            val ayah = Ayah(21, 28, 4, 1, "selected", "translationID", "translationEN",
+                precedingArabic = listOf("before1", "before2"), followingArabic = listOf("after1", "after2"))
+            val turns = listOf(LunaTurn("prior", "The main message is patience."))
+            val responses = client.answer(chapter, ayah, LunaLanguage.English, turns, "What is the message?", true).toList()
+            assertEquals(LunaReply("Patience brings peace.", listOf("Why?", "How?")), responses.single())
+            val chat = calls.last().sent.toString("UTF-8")
+            for (term in listOf("selected", "2:19", "2:23", "before1", "after2", "prior", "translationEN", "follow_ups")) {
+                assertTrue(term, chat.contains(term))
+            }
+            assertFalse(chat.contains("translationID"))
+            val body = JSONObject(chat)
+            when (provider) {
+                AiProvider.OpenAI -> assertFalse(body.getBoolean("store"))
+                AiProvider.Claude -> {
+                    assertEquals("json_schema", body.getJSONObject("output_config").getJSONObject("format").getString("type"))
+                    assertFalse(chat.contains("maxItems"))
+                }
+                AiProvider.Gemini -> {
+                    assertEquals("model", body.getJSONArray("contents").getJSONObject(1).getString("role"))
+                    assertEquals("application/json", body.getJSONObject("generationConfig").getString("responseMimeType"))
+                }
+            }
+            client.answer(chapter, ayah, LunaLanguage.English, turns, "Explain the Arabic wording.", false).toList()
+            val grammar = calls.last().sent.toString("UTF-8")
+            assertFalse(grammar.contains("translationEN"))
+            assertFalse(grammar.contains("The main message is patience."))
+            assertFalse(grammar.contains("follow_ups"))
+            assertEquals(4, calls.size)
+            for (call in calls) {
+                assertTrue(call.closed)
+                assertFalse(call.instanceFollowRedirects)
+                if (call != calls.first()) assertEquals(provider.generationUrl, call.url.toString())
+                assertFalse(call.url.toString().contains(key))
+                assertFalse(call.sent.toString("UTF-8").contains(key))
+                val header = when (provider) {
+                    AiProvider.OpenAI -> "Authorization"
+                    AiProvider.Claude -> "x-api-key"
+                    AiProvider.Gemini -> "x-goog-api-key"
+                }
+                assertTrue(call.getRequestProperty(header).endsWith(key))
+            }
+        }
+    }
+
+    @Test fun incompleteResponsesAndDeniedCredentialsNeverRetryWithAnotherProvider() {
+        for ((provider, key) in keys) {
+            var calls = 0
+            val client = LunaClient(provider, { key }, { url ->
+                calls++
+                FakeConnection(url, "", 401)
+            }) { "" }
+            val failure = assertThrows(LunaFailure::class.java) { runBlocking { client.findAyahs("query") } }
+            assertEquals(R.string.api_key_rejected, failure.notice.id)
+            assertEquals(1, calls)
+        }
+        val partial = JSONObject("""{"stop_reason":"max_tokens","candidates":[{"finishReason":"MAX_TOKENS"}]}""")
+        for (provider in listOf(AiProvider.Claude, AiProvider.Gemini)) {
+            assertEquals(R.string.ai_search_limit, assertThrows(LunaFailure::class.java) {
+                provider.completedText(partial, true)
+            }.notice.id)
+            assertThrows(LunaFailure::class.java) { provider.completedText(JSONObject(), false) }
+        }
+    }
+}
