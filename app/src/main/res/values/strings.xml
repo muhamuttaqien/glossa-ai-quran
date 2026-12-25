@@ -52,6 +52,7 @@
     <string name="tour_skip">Skip</string>
     <string name="tour_next">Next</string>
     <string name="tour_done">Done</string>
+    <string name="tour_intro">Glossa AI helps you read and understand the Qur’an. Explore translations, listen to recitations, and bookmark ayahs to revisit.</string>
     <string name="tour_daily">Tap the daily banner to hear the ayah and read its translation. Choose Glossa AI to explore how it relates to the topic.</string>
     <string name="tour_search">Open Search and tap G. to search by meaning. Try “%1$s” and press Search.</string>
     <string name="tour_chat">Press and hold an ayah in the Mushaf, then open Glossa AI. Ask “What is the main message of this ayah?”</string>

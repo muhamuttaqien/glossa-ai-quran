@@ -30,6 +30,7 @@ import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
 
 private enum class TourPage(@StringRes val title: Int, @StringRes val body: Int, @DrawableRes val image: Int) {
+    Intro(R.string.ai_name, R.string.tour_intro, R.drawable.daily_theology),
     Daily(R.string.daily_ayah, R.string.tour_daily, R.drawable.daily_all),
     Search(R.string.glossa_search, R.string.tour_search, R.drawable.daily_science),
     Chat(R.string.glossa_chat, R.string.tour_chat, R.drawable.daily_philosophy)
@@ -60,7 +61,7 @@ internal fun GlossaTour(onFinish: () -> Unit) {
                 color = colors.surfaceContainer, contentColor = colors.onSurface
             ) {
                 Column {
-                    // Measure all three pages together. Keep the controls stationary on short screens.
+                    // Measure all pages together. Keep the controls stationary on short screens.
                     HorizontalPager(
                         state = pager, beyondViewportPageCount = pages.lastIndex,
                         verticalAlignment = Alignment.Top,
