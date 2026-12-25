@@ -30,8 +30,8 @@ internal data class AiSelection(val personal: AiProvider?) {
 }
 
 // These are planned daily limits, never a locally inferred account balance.
-internal enum class GlossaFeature(@StringRes val title: Int, val limit: Int) {
-    Search(R.string.glossa_search, 10),
-    Chat(R.string.glossa_chat, 10),
-    Daily(R.string.daily_ayah, 10)
+internal enum class GlossaFeature(@StringRes val title: Int, val limit: Int, val route: String) {
+    Search(R.string.glossa_search, 10, "search"),
+    Chat(R.string.glossa_chat, 10, "chat"),
+    Daily(R.string.daily_ayah, 10, "daily")
 }

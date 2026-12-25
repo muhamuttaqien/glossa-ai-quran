@@ -7,6 +7,8 @@ on:
       - app/src/firebase/**
       - app/src/standalone/**
       - app/src/main/java/**/GlossaAccount.kt
+      - app/src/main/java/**/GlossaClient.kt
+      - app/src/test/java/**/AiProviderTest.kt
       - app/src/main/java/**/LunaSettings.kt
       - server/**
       - .github/workflows/firebase-checks.yml
@@ -48,7 +50,8 @@ jobs:
             "configuration_version":"1"
           }
           JSON
-          ./gradlew :app:testDebugUnitTest :app:assembleDebug
+          ./gradlew :app:compileDebugKotlin
+          ./gradlew -PglossaApiUrl=https://glossa-api-123456789000.asia-northeast1.run.app :app:testDebugUnitTest :app:assembleDebug
       - name: Verify Auth and Firestore on localhost
         working-directory: server
         run: |

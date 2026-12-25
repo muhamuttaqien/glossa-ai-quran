@@ -218,7 +218,7 @@ private fun DailyAyahDialog(
                         key(luna.keyVersion) {
                             LunaChat(
                                 luna, surah, studyAyah, true, Modifier.weight(1f),
-                                initialQuestion = question, onQuestionStarted = { question = null }
+                                dailyTopic = pick.topic, initialQuestion = question, onQuestionStarted = { question = null }
                             )
                         }
                     } else {

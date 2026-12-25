@@ -28,7 +28,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -67,13 +67,48 @@ internal class LunaAccess(context: Context) {
         }
     }
     private val clients = keys.mapValues { (source, store) -> LunaClient(source, store::read) { terms } }
-    val client get() = if (enabled) selection.personal?.let(clients::getValue) else null
+    val account = googleAccount(context)
+    val hasEndpoint get() = account?.endpoint != null
+    var user by mutableStateOf(account?.user)
+        private set
+    var hosted by mutableStateOf(clientFor(user))
+        private set
+
+    private fun clientFor(identity: GlossaUser?): GlossaClient? {
+        val auth = account ?: return null
+        val uid = identity?.uid ?: return null
+        return GlossaClient(auth.endpoint ?: return null,
+            token = { auth.idToken(uid) }, current = { auth.user?.uid == uid })
+    }
+
+    fun observeAccount() = account?.observe { next ->
+        if (user?.uid != next?.uid) {
+            hosted = clientFor(next)
+            if (selection == AiSelection.Glossa) {
+                enabled = false
+                prefs.edit { putBoolean("enabled", false) }
+                keyVersion++
+            }
+        }
+        user = next
+    }
+
+    val client: StudyClient? get() = when {
+        !enabled -> null
+        selection == AiSelection.Glossa -> hosted
+        else -> clients.getValue(requireNotNull(selection.personal))
+    }
     fun hasKey(source: AiSelection) = source.configured(saved)
-    val configured get() = hasKey(selection)
+    val configured get() = if (selection == AiSelection.Glossa) hosted != null else hasKey(selection)
+    val glossaStatus get() = when {
+        !hasEndpoint -> R.string.glossa_pending
+        hosted == null -> R.string.glossa_login
+        else -> R.string.disabled_prompt
+    }
 
     suspend fun test(source: AiProvider, token: String?) = clients.getValue(source).test(token)
 
-    var enabled by mutableStateOf(configured && prefs.getBoolean("enabled", true))
+    var enabled by mutableStateOf(configured && prefs.getBoolean("enabled", selection.personal != null))
         private set
     var language by mutableStateOf(LunaLanguage.entries.firstOrNull {
         it.name == prefs.getString("language", null)
@@ -124,13 +159,17 @@ internal fun LunaSettings(access: LunaAccess, manageKey: Boolean = false, dismis
     var draft by remember(selection) { mutableStateOf("") }
     var language by remember { mutableStateOf(access.language) }
     var suggest by remember { mutableStateOf(access.suggestQuestions) }
-    var enable by remember { mutableStateOf((manageKey && !access.configured) || access.enabled) }
+    var enable by remember(selection, access.user) {
+        mutableStateOf(if (provider == null) access.selection == selection && access.enabled
+            else (manageKey && !access.configured) || access.enabled)
+    }
     var busy by remember { mutableStateOf(false) }
     var notice by remember(selection) { mutableStateOf<String?>(null) }
     var removing by remember(selection) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val token = if (manageKey && provider != null) draft.trim() else ""
-    val canToggle = provider != null && !busy && (manageKey || access.configured)
+    val showToggle = provider != null || access.hosted != null
+    val canToggle = showToggle && !busy && (manageKey || access.configured)
     val valid = selection.canSave(token, configured)
     fun runAction(failure: Int? = R.string.key_update_failed, block: suspend () -> Unit) {
         if (busy) return
@@ -159,7 +198,7 @@ internal fun LunaSettings(access: LunaAccess, manageKey: Boolean = false, dismis
         title = {
             val header = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             Row(
-                if (provider == null) header else header.toggleable(
+                if (!showToggle) header else header.toggleable(
                     enable, enabled = canToggle, role = Role.Switch
                 ) { enable = it },
                 verticalAlignment = Alignment.CenterVertically
@@ -168,10 +207,10 @@ internal fun LunaSettings(access: LunaAccess, manageKey: Boolean = false, dismis
                 Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                     Text(if (provider == null && !manageKey) selection.label else ui(R.string.ai_name),
                         style = type.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(provider?.label ?: ui(R.string.glossa_soon),
+                    Text(provider?.label ?: ui(if (access.hasEndpoint) R.string.glossa_service else R.string.glossa_soon),
                         style = type.bodySmall, color = colors.onSurfaceVariant)
                 }
-                if (provider != null) {
+                if (showToggle) {
                     Switch(checked = enable, onCheckedChange = null, enabled = canToggle, modifier = Modifier.scale(0.78f))
                 }
             }
@@ -193,7 +232,7 @@ internal fun LunaSettings(access: LunaAccess, manageKey: Boolean = false, dismis
                                     text = {
                                         Column {
                                             Text(choice.name, style = type.titleSmall)
-                                            Text(choice.personal?.label ?: ui(R.string.glossa_soon),
+                                            Text(choice.personal?.label ?: ui(if (access.hasEndpoint) R.string.glossa_service else R.string.glossa_soon),
                                                 style = type.bodySmall, color = colors.onSurfaceVariant)
                                         }
                                     },
@@ -205,14 +244,10 @@ internal fun LunaSettings(access: LunaAccess, manageKey: Boolean = false, dismis
                     }
                 }
                 if (provider == null && manageKey) {
-                    val account = remember { googleAccount() }
+                    val account = access.account
                     if (account != null) {
                         val context = LocalContext.current
-                        var email by remember(account) { mutableStateOf(account.email) }
-                        DisposableEffect(account) {
-                            val unsubscribe = account.observe { email = it }
-                            onDispose { unsubscribe() }
-                        }
+                        val email = access.user?.email
                         email?.let {
                             Text(it, style = type.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
@@ -238,7 +273,7 @@ internal fun LunaSettings(access: LunaAccess, manageKey: Boolean = false, dismis
                             Text(it, Modifier.padding(bottom = 10.dp), style = type.bodySmall, color = colors.error)
                         }
                     }
-                    GlossaLimits(account != null)
+                    GlossaLimits(access)
                 }
                 ChoiceRow(
                     ui(R.string.reply_language), LunaLanguage.entries, language,
@@ -331,7 +366,22 @@ internal fun LunaSettings(access: LunaAccess, manageKey: Boolean = false, dismis
 }
 
 @Composable
-private fun GlossaLimits(hasSignIn: Boolean) {
+private fun GlossaLimits(access: LunaAccess) {
+    val client = access.hosted
+    var usage by remember(client) { mutableStateOf<GlossaUsage?>(null) }
+    var error by remember(client) { mutableStateOf<UiMessage?>(null) }
+    var retry by remember(client) { mutableIntStateOf(0) }
+    LaunchedEffect(client, retry) {
+        if (client == null) return@LaunchedEffect
+        error = null
+        try {
+            usage = client.usage()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = if (e is LunaFailure) e.notice else UiMessage(R.string.api_unavailable)
+        }
+    }
     val ui = LocalUi.current
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
@@ -341,14 +391,33 @@ private fun GlossaLimits(hasSignIn: Boolean) {
         contentColor = colors.onSurface
     ) {
         Column(Modifier.padding(14.dp)) {
-            Text(ui(R.string.glossa_limits), style = type.labelLarge)
+            val balance = usage
+            Text(ui(if (client == null) R.string.glossa_limits else R.string.glossa_remaining), style = type.labelLarge)
+            if (client != null && balance == null) {
+                val failure = error
+                if (failure == null) Text(ui(R.string.loading), style = type.bodySmall)
+                else {
+                    Text(ui(failure), color = colors.error, style = type.bodySmall)
+                    TextButton(onClick = { retry++ }) { Text(ui(R.string.retry)) }
+                }
+                return@Column
+            }
             GlossaFeature.entries.forEach { feature ->
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(ui(feature.title), Modifier.weight(1f).padding(end = 8.dp), style = type.bodyMedium)
-                    Text(ui(R.string.glossa_limit, feature.limit), style = type.labelLarge)
+                    val count = if (balance == null) ui(R.string.glossa_limit, feature.limit)
+                        else ui(R.string.glossa_balance, balance.remaining.getValue(feature), balance.limits.getValue(feature))
+                    Text(count, style = type.labelLarge)
                 }
             }
-            Text(ui(if (hasSignIn) R.string.glossa_account_hint else R.string.glossa_invite), Modifier.padding(top = 10.dp),
+            val hint = when {
+                balance?.capped == true -> R.string.glossa_quota
+                balance != null -> R.string.glossa_privacy
+                access.hasEndpoint -> R.string.glossa_login
+                access.account != null -> R.string.glossa_account_hint
+                else -> R.string.glossa_invite
+            }
+            Text(ui(hint), Modifier.padding(top = 10.dp),
                 style = type.bodySmall, color = colors.onSurfaceVariant)
         }
     }

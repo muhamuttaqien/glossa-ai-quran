@@ -48,7 +48,7 @@ internal class LunaClient(
     val provider: AiProvider, private val readKey: () -> String,
     private val open: (URL) -> HttpsURLConnection = { it.openConnection() as HttpsURLConnection },
     glossary: () -> String
-) {
+) : StudyClient {
     private val terms by lazy(glossary)
 
     private fun connect(test: Boolean = false, token: String? = null): HttpsURLConnection {
@@ -158,9 +158,9 @@ internal class LunaClient(
             .toString().toByteArray()
     }
 
-    fun answer(
+    override fun answer(
         surah: Surah, ayah: Ayah, language: LunaLanguage, history: List<LunaTurn>, question: String,
-        suggestQuestions: Boolean
+        suggestQuestions: Boolean, dailyTopic: DailyTopic?
     ) = channelFlow {
         val body = request(surah, ayah, language, history, question, suggestQuestions)
         val connection = connect()
@@ -189,7 +189,7 @@ internal class LunaClient(
 
     // A separate, non-streaming request keeps chat history, suggestions and
     // study context out of search. No automatic retries on failure.
-    suspend fun findAyahs(query: String): List<AyahCandidate> = channelFlow {
+    override suspend fun findAyahs(query: String): List<AyahCandidate> = channelFlow {
         require(query.isNotBlank() && query.length <= MAX_AYAH_QUERY && !looksLikeApiKey(query))
         val instructions = """
                 Find Quran ayahs matching the remembered words or meaning in the input.

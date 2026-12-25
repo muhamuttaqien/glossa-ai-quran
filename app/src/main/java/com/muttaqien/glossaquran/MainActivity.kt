@@ -94,6 +94,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.SaveableStateHolder
@@ -268,6 +269,10 @@ private fun QuranApp(
     val context = androidx.compose.ui.platform.LocalContext.current
     val preferences = remember { context.getSharedPreferences("reader", Context.MODE_PRIVATE) }
     val luna = remember { LunaAccess(context.applicationContext) }
+    DisposableEffect(luna) {
+        val unsubscribe = luna.observeAccount()
+        onDispose { unsubscribe?.invoke() }
+    }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     val hitMap = repository.hitMap
     var reciter by remember {

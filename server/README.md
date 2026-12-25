@@ -26,6 +26,12 @@ npm install --ignore-scripts --no-package-lock
 npx --yes firebase-tools@14.22.0 emulators:exec --project demo-glossa --only auth,firestore "node emulator.test.mjs"
 ```
 
+## Android connection
+
+Keep `glossaApiUrl` unset while billing is disabled. The standard Firebase build supports account testing without any service traffic. After an approved deployment, verify the exact HTTPS URL of the `glossa-api` service in `asia-northeast1` against Cloud Run. Supply it at build time as `-PglossaApiUrl="$VERIFIED_URL"` or via a user-local Gradle property. The build accepts only the canonical hostname for the Firebase project number and rejects other destinations. Never put provider secrets or ID tokens into Gradle properties.
+
+Open the main Glossa AI settings and choose Glossa AI API. A signed-in user can check the balance before enabling AI. Each settings visit reads usage without reserving a slot. Reopen the panel after a quota or duplicate error to refresh the balance. Verify access using both an invited and a non-invited test account before distribution. The Android client does not retry failed POSTs or redirect Firebase credentials.
+
 ## Access and daily usage
 
 Send a Firebase ID token in the HTTPS `Authorization: Bearer` header. Only verified Google accounts on the invitation list can use this service. Every POST also needs a lowercase UUID in `Idempotency-Key` and a JSON body of at most 48 KiB. The app should resolve references and cached searches before calling the server.

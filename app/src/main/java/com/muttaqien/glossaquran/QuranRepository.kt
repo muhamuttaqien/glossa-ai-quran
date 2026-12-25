@@ -107,10 +107,9 @@ class QuranRepository(private val context: Context) {
         // searchIndexes loads the chapter list before accessing this lazy value.
         context.assets.open("concepts.dat").use { ConceptIndex.read(it, requireNotNull(index), qpcHafsVerses) }
     }
-    // Results are session-only and specific to the provider that suggested them.
-    private val finders = (AiProvider.entries + null).associateWith {
-        lazy { AyahFinder(requireNotNull(index), arabicIndex, { concepts }, ::hasSearchConnection) }
-    }
+    // Each client is scoped to one provider or signed-in session. Never reuse a
+    // previous account's results or keep the old session alive via its cache.
+    private val finders = java.util.WeakHashMap<StudyClient?, AyahFinder>()
 
     private fun hasSearchConnection(): Boolean {
         // If Android cannot report network state, let the request handle connectivity.
@@ -123,9 +122,12 @@ class QuranRepository(private val context: Context) {
         }
     }
 
-    internal suspend fun findAyahs(query: String, client: LunaClient?): AyahMatches = withContext(Dispatchers.IO) {
-        surahs()
-        finders.getValue(client?.provider).value.find(query, ::savedTranslations, client?.let { it::findAyahs })
+    internal suspend fun findAyahs(query: String, client: StudyClient?): AyahMatches = withContext(Dispatchers.IO) {
+        val chapters = surahs()
+        val finder = synchronized(finders) {
+            finders.getOrPut(client) { AyahFinder(chapters, arabicIndex, { concepts }, ::hasSearchConnection) }
+        }
+        finder.find(query, ::savedTranslations, client?.let { it::findAyahs })
     }
 
     private val searchLock = Mutex()
