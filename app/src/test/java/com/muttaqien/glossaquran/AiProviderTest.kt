@@ -28,7 +28,24 @@ class AiProviderTest {
         assertEquals("3 ways to persevere", topic("3 ways to persevere"))
     }
 
+    @Test fun automaticHeadingsStayShortWithoutChangingTheAnswerOrManualTitles() {
+        val surah = Surah(2, "Al-Baqara", "سُورَةُ البَقَرَةِ", 286, "")
+        fun save(title: String) = requireNotNull(
+            LunaReply("Full answer.", noteTitle = title).toNote(surah, 153, true, "Reflection")
+        )
+        assertEquals("Patience and prayer", save("Al-Baqara 2:153 — Patience and prayer").title)
+        assertEquals("Makna sabar dan salat", save("Makna sabar dan salat dalam menghadapi ujian").title)
+        assertEquals("الصبر على الشدائد", save("الصبر على الشدائد في سورة البقرة الآية ١٥٣").title)
+        assertEquals("One two three four five", save("One two three four five six").title)
+        assertEquals("x".repeat(40), save("x".repeat(40) + " example").title)
+        assertEquals("Reflection", save("x".repeat(41)).title)
+        assertEquals("Reflection", save("2:153").title)
+        assertEquals("Full answer.", save("One two three four five six").body)
+        assertTrue(validNoteText("A longer personal reflection that I chose to keep", "Text"))
+    }
+
     @Test fun onlyCompleteRelevantAnswersAreEligibleForNotes() {
+        val surah = Surah(2, "Al-Baqara", "", 286, "")
         val ref = VerseReference(2, 153)
         val question = "Why patience?"
         val raw = JSONObject().put("answer", "Patience brings peace.").put("note_title", "Patience")
@@ -39,8 +56,8 @@ class AiProviderTest {
         raw.put("save_as_note", false)
         assertNull(parse().noteTitle)
         raw.put("save_as_note", true)
-        assertNull(parse().toNote(ref, false))
-        val note = requireNotNull(parse().toNote(ref, true))
+        assertNull(parse().toNote(surah, ref.ayah, false, "Reflection"))
+        val note = requireNotNull(parse().toNote(surah, ref.ayah, true, "Reflection"))
         assertEquals(ref, note.ref)
         assertEquals("Patience brings peace.", note.body)
         assertEquals("Patience", note.title)
@@ -338,6 +355,7 @@ class AiProviderTest {
             assertFalse(grammar.contains("The main message is patience."))
             assertFalse(grammar.contains("follow_ups"))
             assertTrue(grammar.contains("save_as_note") && grammar.contains("note_title"))
+            assertTrue(grammar.contains("at most 5 words and 40 characters"))
             assertFalse(search.contains("save_as_note"))
             assertEquals(4, calls.size)
             for (call in calls) {

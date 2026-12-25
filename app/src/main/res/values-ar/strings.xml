@@ -257,7 +257,7 @@
     <string name="suggest_questions">اقتراح الأسئلة</string>
     <string name="library">المكتبة</string>
     <string name="notes">الملاحظات</string>
-    <string name="tour_notes">تصفّح ملاحظاتك حسب الآية في المكتبة. يمكنك قراءتها وتعديلها دون اتصال بالإنترنت.</string>
+    <string name="tour_notes">افتح المكتبة واختر «الملاحظات» لمراجعة تأمّلاتك حسب الآية.</string>
     <string name="auto_notes">حفظ الملاحظات تلقائيًا</string>
     <string name="no_notes">لا توجد ملاحظات بعد.</string>
     <string name="notes_legacy">هذا الخادم لا يدعم حفظ الملاحظات بعد.</string>

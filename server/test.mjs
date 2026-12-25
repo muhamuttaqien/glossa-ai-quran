@@ -183,6 +183,14 @@ test('same-surah context comes from the app data and wording mode excludes histo
   }
 });
 
+test('chat and daily ask for short topical titles in the same request', () => {
+  for (const [route, body] of [['chat', chat], ['daily', daily]]) {
+    const { instructions } = prepare(book, route, body);
+    assert.match(instructions, /at most 5 words and 40 characters/);
+    assert.match(instructions, /Omit surah names, verse references/);
+  }
+});
+
 test('fixed provider request, no automatic retry or incomplete output', async () => {
   const request = prepare(book, 'search', search);
   let count = 0;
