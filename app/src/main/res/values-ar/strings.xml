@@ -44,7 +44,7 @@
     <string name="cost_rate">سعر الصرف المرجعي · دولار واحد = %1$,d روبية إندونيسية (23 ديسمبر 2026)</string>
     <string name="assistant">المساعد الذكي</string>
     <string name="about">حول Glossa AI</string>
-    <string name="about_body">اقرأ مصحف المدينة واستمع إلى التلاوات وتدبّر الآيات بمساعدة الترجمات والشروح النحوية وGlossa AI.</string>
+    <string name="about_body">اقرأ مصحف المدينة واستمع إلى التلاوات. ابحث مع Glossa AI عن الآيات بالمعنى، واسأل عن آية، وتدبّر آية كل يوم.</string>
     <string name="github_unavailable">تعذّر فتح GitHub. تأكد من توفر متصفح.</string>
     <string name="version">الإصدار %1$s</string>
     <string name="release_date">صدر في ١ رمضان ١٤٤٨ هـ</string>
@@ -61,6 +61,7 @@
     <string name="bookmarks_tab">العلامات</string>
     <string name="continue_reading">متابعة القراءة</string>
     <string name="daily_ayah">آية اليوم</string>
+    <string name="daily_question">ما الرسالة الأساسية لهذه الآية، وما علاقتها بموضوع %1$s؟</string>
     <string name="daily_reminder">تذكير يومي</string>
     <string name="daily_reminder_hint">تلقَّ إشعارًا بآية اليوم.</string>
     <string name="daily_allow">السماح بالإشعارات في إعدادات الجهاز</string>

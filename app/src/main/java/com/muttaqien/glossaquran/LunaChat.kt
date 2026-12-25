@@ -174,12 +174,11 @@ internal fun LunaChat(
             if (access.enabled && access.suggestQuestions && !busy && error == null && draft.text.isBlank()) {
                 val prompts = when {
                     !initial -> followUps
-                    access.language == LunaLanguage.Auto -> when (ui.language) {
+                    else -> when (access.language.promptLanguage(ui.language)) {
                         AppLanguage.Arabic -> arabicPrompts
                         AppLanguage.Indonesian -> LunaLanguage.Indonesian.prompts
                         AppLanguage.English -> LunaLanguage.English.prompts
                     }
-                    else -> access.language.prompts
                 }
                 items(prompts) { prompt ->
                     Row(

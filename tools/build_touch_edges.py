@@ -25,7 +25,11 @@ def build(source):
         key = tuple(map(int, (page, row, surah, ayah)))
         if key in needed:
             found.add(key)
-            edges[page].append([*key[1:], *map(int, (left, right, top, bottom))])
+            # Some RTL pause glyphs have reversed horizontal endpoints in the export.
+            x1, x2 = sorted((int(left), int(right)))
+            if not (0 <= x1 < x2 <= 2600 and 0 <= int(top) < int(bottom) <= 4206):
+                raise ValueError(f'Invalid touch bounds for {key}')
+            edges[page].append([*key[1:], x1, x2, int(top), int(bottom)])
     if found != needed:
         raise ValueError('Incomplete generator bounds')
     (ASSETS / 'touch_edges.json').write_text(json.dumps(edges, separators=(',', ':')) + '\n')

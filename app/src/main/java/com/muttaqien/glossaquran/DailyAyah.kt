@@ -35,9 +35,13 @@ internal enum class DailyTopic(val key: String, @StringRes val label: Int, @Draw
 
 internal data class DailyPick(val ref: VerseReference, val topic: DailyTopic) {
     init { require(topic != DailyTopic.All) }
+}
 
-    val question: String
-        get() = "What is the main message of this ayah, and what is its relation to ${topic.name}?"
+// Auto follows the app for generated prompts. Typed questions still determine their own language.
+internal fun LunaLanguage.promptLanguage(app: AppLanguage): AppLanguage = when (this) {
+    LunaLanguage.Auto -> app
+    LunaLanguage.English -> AppLanguage.English
+    LunaLanguage.Indonesian -> AppLanguage.Indonesian
 }
 
 // The curated CSV contains topic, surah, first ayah, last ayah (inclusive).

@@ -1,10 +1,10 @@
 # Glossa AI Qur'an — Discover, Understand, and Reflect on the Qur'an through Prompting.
 
-**v1.5.3 · Android 8.0+ · Kotlin and Jetpack Compose**
+**v1.5.4 · Android 8.0+ · Kotlin and Jetpack Compose**
 
 Read the 604-page Madinah Mushaf in Uthmani script, following the Hafs reading from Asim. Search for an ayah from memory, explore its Arabic grammar, or reflect on a daily verse. The reader works offline. You can also connect your preferred AI provider.
 
-[Reader guide](docs/reader.md) · [AI setup](#choose-an-ai-provider) · [v1.5.3 preview](preview/glossa-quran-v1.5.3-preview.png) · [Credits](#credits) · [Build and test](#build-and-test)
+[Reader guide](docs/reader.md) · [AI setup](#choose-an-ai-provider) · [v1.5.4 preview](preview/glossa-quran-v1.5.4-preview.png) · [Credits](#credits) · [Build and test](#build-and-test)
 
 A fresh launch opens with a 6.5-second ta’awudh by Mishary Al-Afasy, bundled for offline playback. Returning to the app or opening a daily notification skips the introduction.
 
@@ -52,9 +52,9 @@ Choose English, Indonesian, or Arabic for the interface. Home and search stay da
 
 ## Choose an AI provider
 
-Open **Settings → Smart Assistant → Glossa AI**. Standard offline builds start with **Glossa AI API** marked **Coming soon**. It previews weekly quotas of 250 requests for Ayah Chat, 50 for Ayah of the Day, and 50 for AI Search. This option keeps search local and sends no AI requests. Existing users keep their provider selection. In Firebase test builds you can sign in with Google or sign out here. Signing in alone does not enable AI requests. A connected test build also requires a verified server URL, an invitation and explicit activation in Settings. See the [test service and quota policy](server/README.md). The [Cloud Run preparation checks](server/README.md#prepare-a-locked-source-bundle) build a test bundle without deploying it. The pilot targets Jakarta for Cloud Run and keeps the quota database in Tokyo.
+Open **Settings → Smart Assistant → Glossa AI**. New installations default to **Glossa AI API**. Standalone builds show **Coming soon** and keep search local. The [invitation-only pilot](server/README.md) requires a Firebase build with a verified server URL, Google sign-in and activation in Settings.
 
-With **Glossa AI API** selected, open Glossa AI settings from an ayah or **Ayah of the Day** to check the same weekly limits shown in the main settings. Signed-in pilot users can see how many requests remain for each feature. Personal quotas reset on Monday at 00:00 in the device time zone used for the first request of the week. Checking the balance uses no AI quota.
+Each pilot account has weekly limits of 250 Ayah Chat requests, 50 Ayah of the Day requests and 50 AI searches. All accounts share a service limit of 350 requests per week. Personal quotas reset on Monday at 00:00 in the device time zone used for the first request of the week. Check your balance in the main or in-chat settings without spending a request.
 
 To use a personal key, select a provider below, enter your key, and tap **Test key**. Turn on Glossa AI and tap **Save**. The same selection applies to all three features.
 
@@ -68,9 +68,9 @@ These figures show each model’s capacity. Google lists its input limit separat
 
 ### What context does Glossa AI use?
 
-- **Ayah Chat** focuses on the selected ayah. It includes your question, the ayah’s Arabic text and reference, available translations and word notes, and up to four recent exchanges that match the reply language. It also includes the Arabic text and references of up to two ayahs before and two after, within the same surah. For example, a question about **2:22** uses **2:20–24**.
-- **Explain the Arabic wording** keeps the Arabic verses and grammar notes while omitting translations, word meanings, and chat history.
-- **Ayah of the Day** uses the same context as Ayah Chat and starts with a question about the daily topic.
+- **Ayah Chat** focuses on the selected ayah. It includes your question, the ayah’s Arabic text and reference, and up to four recent exchanges. Personal providers also receive available translations and word notes. It also includes the Arabic text and references of up to two ayahs before and two after, within the same surah. For example, a question about **2:22** uses **2:20–24**.
+- **Explain the Arabic wording** uses the Arabic verses without translations, word meanings or chat history. Personal providers also receive grammar notes.
+- **Ayah of the Day** uses the same context as Ayah Chat and starts with a question about the daily topic. Starter questions follow the selected reply language. In **Auto**, they use the app language.
 - **AI Search** sends a description of up to 240 characters without chat history or verse notes. The app resolves verse references locally and reuses up to 32 cached results per provider during the session.
 
 Each API key is encrypted separately on the device. Only the selected provider receives new AI requests.

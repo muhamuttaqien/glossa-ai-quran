@@ -44,7 +44,7 @@
     <string name="cost_rate">Kurs acuan · USD 1 = IDR %1$,d (23 Des 2026)</string>
     <string name="assistant">Asisten Cerdas</string>
     <string name="about">Tentang Glossa AI</string>
-    <string name="about_body">Baca Mushaf Madinah, dengarkan murotal, dan pelajari setiap ayat melalui terjemahan, catatan tata bahasa, dan Glossa AI.</string>
+    <string name="about_body">Baca Mushaf Madinah dan dengarkan lantunan ayat. Gunakan Glossa AI untuk mencari ayat berdasarkan makna, bertanya, dan merenungkan satu ayat setiap hari.</string>
     <string name="github_unavailable">GitHub tidak dapat dibuka. Pastikan peramban tersedia.</string>
     <string name="version">Versi %1$s</string>
     <string name="release_date">Dirilis pada 1 Ramadan 1448 H</string>
@@ -61,6 +61,7 @@
     <string name="bookmarks_tab">PENANDA</string>
     <string name="continue_reading">Lanjutkan membaca</string>
     <string name="daily_ayah">Ayat Hari Ini</string>
+    <string name="daily_question">Apa pesan utama ayat ini dan apa kaitannya dengan topik %1$s?</string>
     <string name="daily_reminder">Pengingat harian</string>
     <string name="daily_reminder_hint">Terima notifikasi untuk Ayat Hari Ini.</string>
     <string name="daily_allow">Izinkan notifikasi di pengaturan HP</string>
