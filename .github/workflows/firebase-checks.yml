@@ -11,6 +11,9 @@ on:
       - app/src/test/java/**/AiProviderTest.kt
       - app/src/main/java/**/LunaSettings.kt
       - server/**
+      - app/src/main/assets/daily_ayah.csv
+      - app/src/main/assets/qpc_hafs_v22.dat
+      - app/src/main/assets/surahs.json
       - .github/workflows/firebase-checks.yml
 
 permissions:
@@ -56,5 +59,37 @@ jobs:
         working-directory: server
         run: |
           node test.mjs
-          npm install --ignore-scripts --no-audit --no-fund
+          node prepare.mjs
+          node prepare.test.mjs
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
           npx --yes firebase-tools@14.22.0 emulators:exec --project demo-glossa --only auth,firestore "node emulator.test.mjs"
+
+      - name: Build and smoke test the private server bundle without cloud credentials
+        run: |
+          set -euo pipefail
+          source_dir=$(sh server/stage.sh)
+          docker build --tag glossa-test "$source_dir"
+          container=$(docker run --detach --network none --env GOOGLE_CLOUD_PROJECT=demo-glossa \
+            --env OPENAI_API_KEY=fixture --env INVITED_EMAILS=fixture@example.invalid \
+            --env SERVICE_DAILY_LIMIT=30 glossa-test)
+          trap 'docker rm -f "$container" >/dev/null' EXIT
+          docker exec "$container" node --input-type=module -e '
+            import {setTimeout as wait} from "node:timers/promises";
+            for (let i = 0; i < 30; i++) {
+              const res = await fetch("http://127.0.0.1:8080/v1/usage").catch(() => null);
+              if (!res) { await wait(500); continue; }
+              if (res.status === 401 && (await res.json()).error === "sign_in_required") process.exit(0);
+              throw Error("Unexpected unauthenticated response");
+            }
+            throw Error("Server failed to start");'
+          tar -czf glossa-server.tar.gz -C "$source_dir" .
+          sha256sum glossa-server.tar.gz | tee glossa-server.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: glossa-server-${{ github.event.pull_request.head.sha }}
+          path: |
+            glossa-server.tar.gz
+            glossa-server.sha256
+          if-no-files-found: error
+          retention-days: 30

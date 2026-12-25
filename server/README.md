@@ -8,10 +8,11 @@ Use Node.js 22 or newer. From the repository root, run the following commands.
 
 ```sh
 node server/test.mjs
-sh server/stage.sh
+node server/prepare.test.mjs
+node server/prepare.mjs
 ```
 
-The tests use the Android edition and daily topics with simulated identity, transaction and model calls. They require no API key. The staging script prints a new temporary directory containing only the Docker build inputs and three existing Android assets. Never upload the full checkout. Retain the [source credits](../docs/sources.md).
+The tests use the Android edition and daily topics with simulated identity, transaction and model calls. They require no API key. The default preparation command checks the files and prints a private deployment plan. It never calls Google Cloud or OpenAI. Never upload the full checkout. Retain the [source credits](../docs/sources.md).
 
 ## Firebase test setup
 
@@ -49,12 +50,25 @@ A successful POST returns `result` and `usage`. Each account has 10 calls per ro
 
 The transaction reserves one slot before dispatch. Invalid input, rejected accounts, usage checks and duplicate IDs spend nothing. An upstream failure or interruption after reservation still counts because the provider may already have received the request. Never automatically retry or switch to a personal key. On 409 (duplicate) or 429 (feature or service limit), refresh usage. Handle 401 by signing in and 403 by checking the invitation. A 502 indicates a failed generation. A 503 means the service could not safely handle the request.
 
+## Prepare a locked source bundle
+
+The Firebase checks workflow builds an image locally on a GitHub runner and checks that an unsigned usage request returns HTTP 401 with networking disabled. It retains the tested source archive and SHA-256 checksum for 30 days. It has no deployment step or Google credentials. Download the archive from the reviewed PR run, verify it with `sha256sum -c glossa-server.sha256` and extract into an empty directory. Use only that directory as the build context. The archive pins npm dependencies for that build. Rebuilding from a new lock can change transitive versions.
+
+To produce a fresh bundle locally, use Node.js 22 or newer with public npm registry access. Review the dependency lock before using it. From the repository root, run these commands.
+
+```sh
+(cd server && npm install --package-lock-only --ignore-scripts --no-audit --no-fund)
+sh server/stage.sh
+```
+
+The last command prints a temporary directory. The staging script accepts only the listed service files, a matching lock and three reader assets. The Dockerfile uses `npm ci`. Build and smoke test any new bundle before use.
+
 ## Deployment checklist for later
 
 Keep billing off during preparation. Deployment is separate and requires approval for billing and service exposure.
 
 1. Verify [Google sign-in for Android](https://firebase.google.com/docs/auth/android/google-signin) and a dedicated default Firestore database with all mobile and web client reads and writes denied. Quota documents are server-only. The service uses [Firebase ID token verification](https://firebase.google.com/docs/auth/admin/verify-id-tokens) with revocation checks and [Firestore transactions](https://firebase.google.com/docs/firestore/manage-data/transactions).
-2. Use a dedicated Cloud Run runtime identity with database data access, Firebase Auth user lookup for revocation checks, and access only to the two required secrets. Use application default credentials. Never create or package a service account key file.
-3. Bind versioned [Secret Manager secrets](https://cloud.google.com/run/docs/configuring/services/secrets) as `OPENAI_API_KEY` and `INVITED_EMAILS` (comma-separated). Set a positive integer `SERVICE_DAILY_LIMIT` across all accounts. The service refuses to start without these settings. The limit controls request counts, not spending in currency.
-4. Build only the directory printed by the staging script. Verify the Firebase Admin dependency and pin the resolved dependency tree before rollout. Test a private revision first. Confirm Google account denial, allowed usage, concurrency and midnight rollover against an isolated database. Review ingress and abuse controls before allowing Android traffic.
-5. Enable the Android integration only after testing sign-in, sign-out, quota display, local cache scope per account and error handling. Review the data notice before sending any real prompts. The service sends study inputs to OpenAI with `store: false`.
+2. Use separate accounts in the Glossa project. Grant `glossa-api-build` Cloud Run Builder for source builds and no secret access. Give `glossa-api-runtime` database access for quota transactions, Firebase Auth user lookup for revocation checks and Secret Manager Secret Accessor on the two specific secrets only. Use application default credentials. Never create or package a service account key file.
+3. Create version 1 of `glossa-openai-key` and `glossa-invited-emails` directly in Secret Manager. Start with only the approved tester. Bind versioned [Secret Manager secrets](https://cloud.google.com/run/docs/configuring/services/secrets) as `OPENAI_API_KEY` and `INVITED_EMAILS` (comma-separated). The test plan sets `SERVICE_DAILY_LIMIT=30` across all accounts, with a maximum of one instance and zero idle minimum. Configure billing alerts separately. The service refuses to start without these settings. The limit controls request counts, not spending in currency.
+4. After billing approval and infrastructure setup, run `node server/prepare.mjs --check-cloud` with a signed-in gcloud CLI. It reads billing, enabled services, database, service identities, secret version metadata and existing services. It stops on missing prerequisites or denied metadata access. It does not test effective runtime permissions or inspect secret contents. Review IAM and the generated command manually. Run the command only with separate deployment approval, from the verified bundle directory. Test a private revision first. Confirm Google account denial, allowed usage, concurrency and midnight rollover against an isolated database. Review ingress and abuse controls before allowing Android traffic.
+5. The first revision requires Cloud Run IAM authentication. A Firebase token alone cannot pass that gate. Before enabling direct Android access, separately approve the internet-facing endpoint, retain the Firebase token and invitation checks, and verify an unsigned request still gets HTTP 401. Enable the Android integration only after testing sign-in, sign-out, quota display, local cache scope per account and error handling. Review the data notice before sending any real prompts. The service sends study inputs to OpenAI with `store: false`.
