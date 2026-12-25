@@ -46,7 +46,7 @@ Choose English, Indonesian, or Arabic for the interface and a Light, Sepia, or D
 
 ## Choose an AI provider
 
-Open **Settings → Smart Assistant → Glossa AI**. New installations start with **Glossa AI API** marked **Coming soon**. It previews a daily limit of 10 requests per account for each of AI Search, Ayah Chat, and Ayah of the Day. This option keeps search local and sends no AI requests. Existing users keep their provider selection. In Firebase test builds you can sign in with Google or sign out here. Signing in alone does not enable AI requests. A connected test build also requires a verified server URL, an invitation and explicit activation in Settings. See the [test service and quota policy](server/README.md).
+Open **Settings → Smart Assistant → Glossa AI**. New installations start with **Glossa AI API** marked **Coming soon**. It previews a daily limit of 10 requests per account for each of AI Search, Ayah Chat, and Ayah of the Day. This option keeps search local and sends no AI requests. Existing users keep their provider selection. In Firebase test builds you can sign in with Google or sign out here. Signing in alone does not enable AI requests. A connected test build also requires a verified server URL, an invitation and explicit activation in Settings. See the [test service and quota policy](server/README.md). The [Cloud Run preparation checks](server/README.md#prepare-a-locked-source-bundle) build a test bundle without deploying it.
 
 To use AI now, select a provider below, enter your own key, and tap **Test key**. Turn on Glossa AI and tap **Save**. The same selection applies to all three features.
 
