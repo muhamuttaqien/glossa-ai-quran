@@ -184,6 +184,7 @@ class AiProviderTest {
         var closed = false
         override fun getOutputStream() = sent
         override fun getInputStream() = reply.byteInputStream()
+        override fun getErrorStream() = if (code >= 400) reply.byteInputStream() else null
         override fun getResponseCode() = code
         override fun connect() = Unit
         override fun disconnect() { closed = true }
@@ -380,6 +381,29 @@ class AiProviderTest {
                 FakeConnection(url, "private", status)
             }
             val failure = runCatching { client.findAyahs("patience") }.exceptionOrNull() as LunaFailure
+            assertEquals(expected, failure.notice.id)
+            assertEquals(1, count)
+        }
+    }
+
+    @Test fun hostedChatDistinguishesReservedRequestsFromLimitsAndGatewayErrors() = runBlocking {
+        for ((status, reply, expected) in listOf(
+            Triple(429, """{"error":"service_limit"}""", R.string.glossa_service_limit),
+            Triple(429, """{"error":"feature_limit"}""", R.string.glossa_quota),
+            Triple(502, """{"error":"generation_failed"}""", R.string.glossa_generation_failed),
+            Triple(502, "<html>gateway</html>", R.string.api_unavailable),
+            Triple(502, " ".repeat(4096) + """{"error":"generation_failed"}""", R.string.api_unavailable),
+            Triple(503, """{"error":"knowledge_unavailable"}""", R.string.tafsir_unavailable)
+        )) {
+            var count = 0
+            val client = GlossaClient("https://example.invalid", { "test" }, { true }) { url ->
+                count++
+                FakeConnection(url, reply, status)
+            }
+            val failure = runCatching {
+                client.answer(Surah(1, "", "", 7, ""), Ayah(1, 1, 1, 1, "", "", ""),
+                    LunaLanguage.English, emptyList(), "Explain.", true).toList()
+            }.exceptionOrNull() as LunaFailure
             assertEquals(expected, failure.notice.id)
             assertEquals(1, count)
         }

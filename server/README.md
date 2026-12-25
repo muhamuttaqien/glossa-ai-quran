@@ -76,7 +76,7 @@ A successful POST returns `result` and `usage`. Each account gets 250 chat, 50 d
 
 Firestore stores the active week, zone, counts and request IDs in `glossaAccounts/{hashedUid}`. A separate counter in `glossaWeeks/{week}` enforces the service-wide cap on the Tokyo calendar, with no daily cap. It stores no chat text or search phrases. Plan retention for these documents before wider testing.
 
-The transaction reserves one slot before dispatch. Invalid input, rejected accounts, usage checks and duplicate IDs spend nothing. An upstream failure or interruption after reservation still counts because the provider may already have received the request. Never automatically retry or switch to a personal key. On 409 (duplicate) or 429 (feature or service limit), refresh usage. Handle 401 by signing in and 403 by checking the invitation. A 502 indicates a failed generation. A 503 means the service could not safely handle the request.
+The transaction reserves one slot before dispatch. Invalid input, rejected accounts, usage checks and duplicate IDs spend nothing. An upstream failure or interruption after reservation still counts because the provider may already have received the request. Never automatically retry or switch to a personal key. On 409 (duplicate) or 429 (feature or service limit), refresh usage. Handle 401 by signing in and 403 by checking the invitation. A 502 indicates a failed generation. The server logs a `generation_failed` event with the feature, failure stage and optional upstream HTTP status. This event excludes account identifiers, prompts, responses and exception text. A 503 means the service could not safely handle the request.
 
 ## Prepare a locked source bundle
 

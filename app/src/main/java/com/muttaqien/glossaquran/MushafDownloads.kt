@@ -134,6 +134,13 @@ internal class MushafDownloads private constructor(private val app: Application)
         problem = null
     }
 
+    fun retry() {
+        if (requested && !busy && wifi && problem != null) {
+            problem = null
+            enqueue(true)
+        }
+    }
+
     fun enableAuto() {
         automatic = true
         prefs.edit { putBoolean("automatic", true) }

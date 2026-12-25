@@ -24,6 +24,7 @@
     <string name="glossa_service">Google account</string>
     <string name="glossa_login">Sign in with Google in Glossa AI settings to use this service.</string>
     <string name="glossa_invited">This Google account needs an invitation to use Glossa AI API.</string>
+    <string name="glossa_generation_failed">Glossa AI could not complete this answer. This request counted toward your weekly limit.</string>
     <string name="glossa_duplicate">This request was already received. Check your remaining quota in Settings.</string>
     <string name="glossa_quota">Weekly limit reached. Check your balance in Glossa AI settings.</string>
     <string name="glossa_service_limit">The shared weekly limit has been reached.</string>
@@ -99,9 +100,6 @@
     <string name="unverified_ayah">Could not verify the suggested verses. Try different wording.</string>
     <string name="search_quran">Search in the Qur\'an</string>
     <string name="clear_search">Clear search</string>
-    <string name="offline_translations">Offline translations</string>
-    <string name="translation_download_hint">Save English and Indonesian for all 114 surahs.</string>
-    <string name="all_translations_saved">Both translations are available offline.</string>
     <string name="translation_download_failed">Check your connection and available storage, then try again.</string>
     <string name="loading_translation">Loading translation…</string>
     <string name="translation_missing">Translation unavailable. Check your connection and try again.</string>
@@ -191,7 +189,6 @@
     <string name="sentence_example">Example in a sentence</string>
     <string name="retry">Retry</string>
     <string name="surahs_error">Couldn\'t load surahs. Check your internet connection.</string>
-    <string name="juz_error">Couldn\'t open Juz %1$d. Try again.</string>
     <string name="chapter_error">Couldn\'t load verses. Try again.</string>
     <string name="translation_error">Couldn\'t load this page\'s translation. Try again.</string>
     <string name="audio_missing">Audio for verse %1$d is unavailable.</string>

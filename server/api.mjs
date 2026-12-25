@@ -5,6 +5,16 @@ import { prepare } from './study.mjs';
 
 const maxBytes = 48 * 1024;
 
+// Only locally defined stages can be recorded. Never forward an exception,
+// provider payload, request ID, account identifier or model text to the logger.
+class GenerationFailure extends Error {
+  constructor(stage, message, status) {
+    super(message);
+    this.stage = stage;
+    if (Number.isInteger(status) && status >= 400 && status < 600) this.status = status;
+  }
+}
+
 function expire(cache, key, until, ttl) {
   setTimeout(() => {
     if (cache.get(key)?.until === until) cache.delete(key);
@@ -26,7 +36,7 @@ async function parseBody(req) {
   catch { throw new Failure(400, 'invalid_json'); }
 }
 
-export function handler({ book, db, verify, invited, maxTotal, generate, index, now = () => new Date() }) {
+export function handler({ book, db, verify, invited, maxTotal, generate, index, report, now = () => new Date() }) {
   // Process-local and account scoped. An index rollout always starts with an empty cache.
   const cache = new Map();
   return async (req, res) => {
@@ -81,7 +91,14 @@ export function handler({ book, db, verify, invited, maxTotal, generate, index, 
           if (cache.size > 32) cache.delete(cache.keys().next().value);
         }
         send(200, { result, usage });
-      } catch {
+      } catch (error) {
+        const event = { event: 'generation_failed', feature, stage: 'internal' };
+        if (error instanceof GenerationFailure) {
+          event.stage = error.stage;
+          if (error.status) event.providerStatus = error.status;
+        }
+        // A failed diagnostic must not change the response or repeat the request.
+        try { report?.(event); } catch { /* Logging is best effort. */ }
         send(502, { error: 'generation_failed', usage });
       }
     } catch (e) {
@@ -96,29 +113,52 @@ export function openAI(key, book, transport = fetch) {
     const { instructions, input, schema } = request;
     if (feature !== 'search' && !Array.isArray(request.evidence)) throw Error('Missing tafsir retrieval');
     const search = feature === 'search';
-    const response = await transport('https://api.openai.com/v1/responses', {
-      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(45000),
-      headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: 'gpt-6-luna', store: false, instructions, input,
-        reasoning: { effort: search ? 'none' : 'low' }, max_output_tokens: search ? 384 : 1600,
-        text: { format: { type: 'json_schema', name: feature, strict: true, schema } }
-      })
-    });
-    if (!response.ok) throw new Error('Provider failure');
-    const data = await response.json();
-    const parts = data.output?.filter(item => item.type === 'message').flatMap(item => item.content);
-    if (data.status !== 'completed' || parts?.length !== 1 || parts[0].type !== 'output_text') {
-      throw new Error('Incomplete response');
+    let response;
+    const signal = AbortSignal.timeout(45000);
+    try {
+      response = await transport('https://api.openai.com/v1/responses', {
+        method: 'POST', redirect: 'error', signal,
+        headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'gpt-6-luna', store: false, instructions, input,
+          reasoning: { effort: search ? 'none' : 'low' }, max_output_tokens: search ? 384 : 1600,
+          text: { format: { type: 'json_schema', name: feature, strict: true, schema } }
+        })
+      });
+    } catch {
+      throw new GenerationFailure(signal.aborted ? 'timeout' : 'network', 'Provider connection failed');
     }
-    const value = JSON.parse(parts[0].text);
+    if (!response.ok) {
+      throw new GenerationFailure('provider_http', 'Provider failure', response.status);
+    }
+    let data;
+    try { data = await response.json(); }
+    catch { throw new GenerationFailure(signal.aborted ? 'timeout' : 'response', 'Invalid response'); }
+    if (data?.status !== 'completed') {
+      throw new GenerationFailure('incomplete', 'Incomplete response');
+    }
+    const parts = Array.isArray(data.output)
+      ? data.output.filter(item => item?.type === 'message').flatMap(item => item.content) : [];
+    if (parts.length !== 1 || parts[0]?.type !== 'output_text') {
+      throw new GenerationFailure('format', 'Incomplete response');
+    }
+    let value;
+    try { value = JSON.parse(parts[0].text); }
+    catch { throw new GenerationFailure('format', 'Invalid result'); }
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      throw new GenerationFailure('format', 'Invalid result');
+    }
     const nonempty = x => typeof x === 'string' && x.trim().length > 0;
     if (search) {
       if (!Array.isArray(value.matches) || value.matches.length > 5 ||
-          value.matches.some(m => !book.has(m.ref) || !nonempty(m.cue))) throw new Error('Invalid matches');
+          value.matches.some(m => !book.has(m?.ref) || !nonempty(m.cue))) {
+        throw new GenerationFailure('matches', 'Invalid matches');
+      }
       return { matches: value.matches.map(({ ref, cue }) => ({ ref, cue })) };
     }
-    const verified = resolveClaims(value, request);
+    let verified;
+    try { verified = resolveClaims(value, request); }
+    catch { throw new GenerationFailure('validation', 'Invalid tafsir attribution'); }
     if (!nonempty(verified.answer)) throw new Error('Missing answer');
     const save = value.save_as_note === true && nonempty(value.note_title) &&
       value.note_title.length <= 100 && !/[\r\n]/.test(value.note_title);

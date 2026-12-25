@@ -23,5 +23,6 @@ const auth = getAuth(app);
 createServer({ requestTimeout: 15000, headersTimeout: 10000 }, handler({
   book, index, invited, maxTotal, db: getFirestore(app),
   verify: token => auth.verifyIdToken(token, true),
+  report: event => console.warn(JSON.stringify(event)),
   generate: openAI(OPENAI_API_KEY, book)
 })).listen(Number(PORT || 8080), '0.0.0.0');

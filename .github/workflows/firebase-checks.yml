@@ -4,26 +4,13 @@ on:
     branches: [development]
     paths:
       - app/build.gradle.kts
-      - app/src/main/java/**/Mushaf*.kt
-      - app/src/test/java/**/MushafStoreTest.kt
-      - app/src/main/assets/mushaf/manifest.json
+      - app/src/**
       - tools/mushaf-2600-v1.sha256
       - tools/fatihah.sha256
-      - app/src/main/java/**/Offline*.kt
-      - app/src/main/java/**/Audio*.kt
-      - app/src/main/java/**/VersePlayer.kt
-      - app/src/main/java/**/QuranRepository.kt
-      - app/src/test/java/**/OfflineGroupsTest.kt
-      - app/src/firebase/**
-      - app/src/standalone/**
-      - app/src/main/java/**/GlossaAccount.kt
-      - app/src/main/java/**/GlossaClient.kt
-      - app/src/test/java/**/AiProviderTest.kt
-      - app/src/main/java/**/LunaSettings.kt
+      - tools/check_study_locales.py
+      - tools/import_morphology.py
+      - tools/mushaf_release.py
       - server/**
-      - app/src/main/assets/daily_ayah.csv
-      - app/src/main/assets/qpc_hafs_v22.dat
-      - app/src/main/assets/surahs.json
       - .github/workflows/firebase-checks.yml
 
 permissions:
@@ -44,6 +31,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Verify reader content and offline release manifest
+        run: |
+          python3 tools/check_study_locales.py
+          python3 tools/mushaf_release.py build
+          cmp app/src/main/assets/mushaf/manifest.json build/mushaf-delivery/release/manifest.json
       - name: Check standalone Android build
         run: ./gradlew :app:testDebugUnitTest :app:compileDebugKotlin
       - name: Build with synthetic Firebase resources
@@ -99,6 +91,15 @@ jobs:
             exit 1
           fi
           grep -Fq 'Use the verified Glossa Cloud Run URL' "$RUNNER_TEMP/endpoint.log"
+      - name: Check Android release lint
+        run: |
+          status=0
+          ./gradlew :app:lintRelease || status=$?
+          report=app/build/reports/lint-results-release.txt
+          if [ -f "$report" ]; then
+            grep -E 'Error:|Warning:|errors?, [0-9]+ warnings?' "$report" | head -100 || true
+          fi
+          exit "$status"
       - name: Verify Auth and Firestore on localhost
         working-directory: server
         run: |
