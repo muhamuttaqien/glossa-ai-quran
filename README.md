@@ -46,7 +46,7 @@ Choose English, Indonesian, or Arabic for the interface and a Light, Sepia, or D
 
 ## Choose an AI provider
 
-Open **Settings → Smart Assistant → Glossa AI**. New installations start with **Glossa AI API** marked **Coming soon**. It previews a daily limit of 10 requests per account for each of AI Search, Ayah Chat, and Ayah of the Day. This option keeps search local and sends no AI requests. Existing users keep their provider selection. In Firebase test builds you can sign in with Google or sign out here. Signing in alone does not enable AI requests. A connected test build also requires a verified server URL, an invitation and explicit activation in Settings. See the [test service and quota policy](server/README.md). The [Cloud Run preparation checks](server/README.md#prepare-a-locked-source-bundle) build a test bundle without deploying it. The pilot targets Jakarta for Cloud Run and keeps the quota database in Tokyo.
+Open **Settings → Smart Assistant → Glossa AI**. Standard offline builds start with **Glossa AI API** marked **Coming soon**. It previews a daily limit of 10 requests per account for each of AI Search, Ayah Chat, and Ayah of the Day. This option keeps search local and sends no AI requests. Existing users keep their provider selection. In Firebase test builds you can sign in with Google or sign out here. Signing in alone does not enable AI requests. A connected test build also requires a verified server URL, an invitation and explicit activation in Settings. See the [test service and quota policy](server/README.md). The [Cloud Run preparation checks](server/README.md#prepare-a-locked-source-bundle) build a test bundle without deploying it. The pilot targets Jakarta for Cloud Run and keeps the quota database in Tokyo.
 
 To use AI now, select a provider below, enter your own key, and tap **Test key**. Turn on Glossa AI and tap **Save**. The same selection applies to all three features.
 
@@ -79,7 +79,7 @@ Use Android Studio with JDK 17 and Android SDK 35. Run `app` in Android Studio o
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
-Google sign-in is optional. To build with Firebase Authentication, register the signing certificate’s SHA-1, enable Google sign-in and put the refreshed Android configuration for the Glossa project in `app/google-services.json` before Gradle sync. Keep that file local. Without it, the app builds without the Firebase SDK or Google sign-in. Firestore quota access stays on the server.
+Google sign-in is optional. To build with Firebase Authentication, register the signing certificate’s SHA-1, enable Google sign-in and put the refreshed Android configuration for the Glossa project in `app/google-services.json` before Gradle sync. Keep that file local. Without it, the app builds without the Firebase SDK or Google sign-in. Firestore quota access stays on the server. For the invitation-only Jakarta pilot, save the verified service URL on one line in `glossa-api-url.local` at the project root and rebuild. Both local configuration files are ignored by Git.
 
 Find the debug APK in `app/build/outputs/apk/debug/`.
 

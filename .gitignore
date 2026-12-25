@@ -4,6 +4,7 @@
 build/
 app/build/
 local.properties
+/glossa-api-url.local
 *.iml
 *.apk
 __pycache__/

@@ -54,7 +54,15 @@ jobs:
           }
           JSON
           ./gradlew :app:compileDebugKotlin
-          ./gradlew -PglossaApiUrl=https://glossa-api-123456789000.asia-southeast2.run.app :app:testDebugUnitTest :app:assembleDebug
+          endpoint=https://glossa-api-123456789000.asia-southeast2.run.app
+          echo "$endpoint" > glossa-api-url.local
+          git check-ignore -q glossa-api-url.local
+          ./gradlew :app:testDebugUnitTest :app:assembleDebug
+          grep -RFq "$endpoint" app/build/generated/res/resValues/debug
+          if ./gradlew -PglossaApiUrl=https://example.invalid :app:help > "$RUNNER_TEMP/endpoint.log" 2>&1; then
+            exit 1
+          fi
+          grep -Fq 'Use the verified Glossa Cloud Run URL' "$RUNNER_TEMP/endpoint.log"
       - name: Verify Auth and Firestore on localhost
         working-directory: server
         run: |

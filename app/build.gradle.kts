@@ -17,7 +17,10 @@ plugins {
 val firebaseConfig = file("google-services.json")
 val withFirebase = firebaseConfig.isFile
 // Explicit opt-in for a verified deployment. A Firebase config alone enables only sign-in.
-val apiUrl = providers.gradleProperty("glossaApiUrl").orNull.orEmpty()
+val localEndpoint = providers.fileContents(rootProject.layout.projectDirectory.file("glossa-api-url.local"))
+val apiUrl = providers.gradleProperty("glossaApiUrl")
+    .orElse(localEndpoint.asText.map { it.trim() })
+    .orNull.orEmpty()
 require(withFirebase || apiUrl.isEmpty()) { "Glossa API requires app/google-services.json" }
 if (withFirebase) {
     val config = JsonSlurper().parse(firebaseConfig) as Map<*, *>
@@ -25,7 +28,7 @@ if (withFirebase) {
         "Use the Glossa Firebase Android configuration in app/google-services.json."
     }
     val number = (config["project_info"] as Map<*, *>)["project_number"].toString()
-    require(apiUrl.isEmpty() || (number.all(Char::isDigit) &&
+    require(apiUrl.isEmpty() || (number.matches(Regex("[0-9]+")) &&
         apiUrl == "https://glossa-api-$number.asia-southeast2.run.app")) {
         "Use the verified Glossa Cloud Run URL for this Firebase project"
     }
