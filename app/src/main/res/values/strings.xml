@@ -90,6 +90,7 @@
     <string name="no_surahs">No surahs found.</string>
     <string name="no_bookmarks">No bookmarked verses yet.</string>
     <string name="juz_label">Juz %1$s</string>
+    <string name="hizb_label">Hizb</string>
     <string name="juz_sections">Reading sections for Juz %1$d</string>
     <string name="juz_section_label">Juz %1$d, part %2$d of 4</string>
     <string name="pages">Pages %1$d–%2$d</string>
