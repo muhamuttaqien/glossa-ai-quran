@@ -92,7 +92,8 @@ internal fun LunaChat(
     }
 
     fun send(question: String = draft.text.trim()) {
-        if (!access.enabled || !active || job != null || question.isBlank()) return
+        val client = access.client ?: return
+        if (!active || job != null || question.isBlank()) return
         if (looksLikeApiKey(question)) {
             draft = TextFieldValue()
             error = UiMessage(R.string.enter_key_settings)
@@ -106,7 +107,7 @@ internal fun LunaChat(
         val language = access.language
         job = scope.launch {
             try {
-                access.client.answer(surah, ayah, language, turns, question, access.suggestQuestions).collect { reply ->
+                client.answer(surah, ayah, language, turns, question, access.suggestQuestions).collect { reply ->
                     if (language != access.language) throw CancellationException()
                     pending = LunaTurn(question, reply.answer)
                     followUps = reply.followUps
@@ -141,7 +142,7 @@ internal fun LunaChat(
         ) {
             GlossaMark()
             BoxWithConstraints(Modifier.weight(1f).padding(start = 10.dp)) {
-                val label = access.provider.label
+                val label = access.selection.label
                 val title = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
                 val style = if (labelsFit(listOf(label), title, maxWidth)) title
                     else MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
@@ -203,7 +204,11 @@ internal fun LunaChat(
             if (initial && !access.enabled) {
                 item {
                     Text(
-                        ui(if (access.configured) R.string.disabled_prompt else R.string.setup_prompt),
+                        ui(when {
+                            access.selection == AiSelection.Glossa -> R.string.glossa_pending
+                            access.configured -> R.string.disabled_prompt
+                            else -> R.string.setup_prompt
+                        }),
                         style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
                     )
                 }

@@ -14,6 +14,14 @@
     <string name="ai_on">Aktif</string>
     <string name="ai_off">Nonaktif</string>
     <string name="ai_setup">Belum diatur</string>
+    <string name="glossa_soon">Segera hadir</string>
+    <string name="glossa_limits">Rencana batas harian per akun</string>
+    <string name="glossa_search">Pencarian AI</string>
+    <string name="glossa_chat">Tanya Jawab Ayat</string>
+    <string name="glossa_limit">%1$d</string>
+    <string name="glossa_invite">Saat layanan tersedia, masuk dengan akun Google yang diundang. Anda tidak memerlukan kunci API pribadi.</string>
+    <string name="glossa_pending">Glossa AI API akan segera hadir. Untuk bertanya sekarang, pilih penyedia lain di Pengaturan → Asisten Cerdas.</string>
+    <string name="glossa_local">Glossa AI API akan segera hadir. Saat ini pencarian menggunakan data di perangkat.</string>
     <string name="cost_info">Estimasi Biaya</string>
     <string name="cost_search">Satu pencarian AI</string>
     <string name="cost_question">Satu pertanyaan tentang ayat</string>

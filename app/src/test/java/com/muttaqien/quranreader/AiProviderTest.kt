@@ -30,12 +30,43 @@ class AiProviderTest {
         override fun getServerCertificates() = emptyArray<Certificate>()
     }
 
+    @Test fun glossaIsTheKeylessDefaultAndCannotBorrowAPersonalKey() {
+        val selection = AiSelection.restore(null, emptySet())
+        assertEquals(AiSelection.Glossa, selection)
+        assertEquals(selection, AiSelection.choices.first())
+        assertEquals(4, AiSelection.choices.distinctBy { it.id }.size)
+        assertEquals(selection, AiSelection.restore(selection.id, keys.keys))
+        assertEquals(selection, AiSelection.restore("unknown", keys.keys))
+        assertNull(selection.personal)
+        assertFalse(selection.configured(keys.keys))
+        assertTrue(selection.canSave("", false))
+        for (key in keys.values) assertFalse(selection.canSave(key, true))
+    }
+
+    @Test fun personalOptionsStillRequireTheirOwnCredential() {
+        for ((provider, key) in keys) {
+            val selection = AiSelection.restore(provider.id, emptySet())
+            assertSame(provider, selection.personal)
+            assertFalse(selection.configured(keys.keys - provider))
+            assertTrue(selection.configured(keys.keys))
+            assertFalse(selection.canSave("", false))
+            assertTrue(selection.canSave("", true))
+            assertTrue(selection.canSave(key, false))
+            assertFalse(selection.canSave("invalid", true))
+        }
+    }
+
+    @Test fun plannedLimitsAreSeparateForTheThreeGlossaFeatures() {
+        assertEquals(mapOf(R.string.glossa_search to 10, R.string.glossa_chat to 10, R.string.daily_ayah to 10),
+            GlossaFeature.entries.associate { it.title to it.limit })
+    }
+
     @Test fun providerSelectionKeepsExistingOpenAiKeysAndRejectsOtherCredentials() {
-        assertEquals(AiProvider.OpenAI, AiProvider.fromId(null))
+        assertEquals(AiProvider.OpenAI, AiSelection.restore(null, setOf(AiProvider.OpenAI)).personal)
         assertEquals("luna", AiProvider.OpenAI.id)
         assertEquals(3, AiProvider.entries.map { it.id }.distinct().size)
         for ((provider, key) in keys) {
-            assertSame(provider, AiProvider.fromId(provider.id))
+            assertSame(provider, AiSelection.restore(provider.id, keys.keys).personal)
             assertTrue(looksLikeApiKey("text $key"))
             assertFalse(provider.acceptsKey("$key\n"))
             for (other in AiProvider.entries - provider) {

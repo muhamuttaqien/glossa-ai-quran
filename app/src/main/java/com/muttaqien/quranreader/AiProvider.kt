@@ -42,10 +42,6 @@ internal enum class AiProvider(
         Gemini -> result.optString("name") == "models/$model"
         else -> result.optString("id") == model
     }
-
-    companion object {
-        fun fromId(id: String?) = entries.firstOrNull { it.id == id } ?: OpenAI
-    }
 }
 
 // Translate only at the API boundary. Every provider receives the same selected

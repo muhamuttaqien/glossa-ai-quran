@@ -46,11 +46,13 @@ Choose English, Indonesian, or Arabic for the interface and a Light, Sepia, or D
 
 ## Choose an AI provider
 
-Open **Settings → Smart Assistant → Glossa AI**, select a provider, enter its API key, and tap **Test key**. Turn on Glossa AI and tap **Save**. The same selection applies to AI Search, Ayah Chat, and Ayah of the Day.
+Open **Settings → Smart Assistant → Glossa AI**. New installations start with **Glossa AI API** marked **Coming soon**. It previews a daily limit of 10 requests per account for each of AI Search, Ayah Chat, and Ayah of the Day. This option keeps search local and sends no AI requests. Existing users keep their provider selection.
+
+To use AI now, select a provider below, enter your own key, and tap **Test key**. Turn on Glossa AI and tap **Save**. The same selection applies to all three features.
 
 | Provider | Model | Context window (tokens) | API key |
 | --- | --- | ---: | --- |
-| OpenAI (default) | [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) | 1,050,000 | [OpenAI Platform](https://platform.openai.com/api-keys) |
+| OpenAI | [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) | 1,050,000 | [OpenAI Platform](https://platform.openai.com/api-keys) |
 | Anthropic | [Claude Haiku 5.5](https://platform.claude.com/docs/en/models/haiku-5-5/overview) | 1,000,000 | [Claude Console](https://platform.claude.com/settings/keys) |
 | Google | [Gemini 3.5 Flash-Lite](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite) | 1,048,576 (input) | [Google AI Studio](https://aistudio.google.com/apikey) |
 
