@@ -70,7 +70,7 @@ These figures show each model’s capacity. Google lists its input limit separat
 ### What context does Glossa AI use?
 
 - **Ayah Chat** focuses on the selected ayah. It includes your question, the ayah’s Arabic text and reference, and up to four recent exchanges. Personal providers also receive available translations and word notes. It also includes the Arabic text and references of up to two ayahs before and two after, within the same surah. For example, a question about **2:22** uses **2:20–24**.
-- **Tafsir sources** are available in Ayah Chat and Ayah of the Day when the hosted service runs with the private research index. Expand a source to read the Arabic excerpt behind a numbered claim. Personal API connections and AI Search do not use this index.
+- **Tafsir sources** are available in Ayah Chat and Ayah of the Day when the hosted service runs with the private research index. Glossa AI uses relevant commentary to explain the ayah in plain language. Open the chat settings to see the excerpts for the latest answer. Personal API connections and AI Search do not use this index.
 - **Explain the Arabic wording** uses the Arabic verses without translations, word meanings or chat history. Personal providers also receive grammar notes.
 - **Ayah of the Day** uses the same context as Ayah Chat and starts with a question about the daily topic. Starter questions follow the selected reply language. In **Auto**, they use the app language.
 - **AI Search** sends a description of up to 240 characters without chat history or verse notes. The app resolves verse references locally and reuses up to 32 cached results per provider during the session.

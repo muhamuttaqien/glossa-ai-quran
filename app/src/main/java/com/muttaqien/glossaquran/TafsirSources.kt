@@ -28,6 +28,22 @@ internal data class TafsirSource(
     val work get() = works.getValue(workId)
 }
 
+// The v1 wire format links each paragraph to its verified sources. Keep those
+// links for validation, then omit them from the chat, history and saved prose.
+private val paragraphSources = Regex("""(?m) \[(T[1-7](?:, T[1-7])*)]$""")
+internal fun String.withoutSourceLabels(sources: List<TafsirSource>, validate: Boolean = false): String {
+    if (!validate && sources.isEmpty()) return this
+    val ids = sources.mapTo(mutableSetOf()) { it.id }
+    val cited = mutableSetOf<String>()
+    val clean = paragraphSources.replace(this) { match ->
+        val keys = match.groupValues[1].split(", ")
+        cited.addAll(keys)
+        if (ids.containsAll(keys)) "" else match.value
+    }
+    if (validate) require(ids.isNotEmpty() && ids == cited && clean.isNotBlank() && '[' !in clean && ']' !in clean)
+    return clean
+}
+
 internal fun sourcesFrom(rows: JSONArray, ref: VerseReference): List<TafsirSource> {
     require(rows.length() <= 7)
     val seen = mutableSetOf<String>()
@@ -72,7 +88,7 @@ internal fun TafsirSources(sources: List<TafsirSource>, original: Boolean = fals
                 selected = if (visible) null else source.id
             }.heightIn(min = 48.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("[" + source.id + "] " + source.work, style = MaterialTheme.typography.titleSmall.copy(
+                    Text(source.work, style = MaterialTheme.typography.titleSmall.copy(
                         textDirection = TextDirection.Ltr))
                     val anchors = if (source.source == source.anchor) source.source
                         else source.source + " → " + source.anchor

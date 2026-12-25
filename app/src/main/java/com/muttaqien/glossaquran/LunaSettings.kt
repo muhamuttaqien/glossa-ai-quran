@@ -156,7 +156,9 @@ internal class LunaAccess(context: Context) {
 }
 
 @Composable
-internal fun LunaSettings(access: LunaAccess, manageKey: Boolean = false, dismiss: () -> Unit) {
+internal fun LunaSettings(
+    access: LunaAccess, manageKey: Boolean = false, lastSources: List<TafsirSource> = emptyList(), dismiss: () -> Unit
+) {
     val ui = LocalUi.current
     // Deliberately keep a replacement key out of saved instance state and never prefill it.
     var selection by remember { mutableStateOf(access.selection) }
@@ -312,6 +314,12 @@ internal fun LunaSettings(access: LunaAccess, manageKey: Boolean = false, dismis
                     Text(ui(R.string.auto_notes), Modifier.weight(1f).padding(end = 8.dp),
                         style = type.labelLarge, color = colors.onSurface)
                     Switch(autoNotes, null, enabled = !busy, modifier = Modifier.scale(0.78f))
+                }
+                if (provider == null) {
+                    Text(ui(R.string.tafsir_context_title), Modifier.padding(top = 10.dp), style = type.labelLarge)
+                    Text(ui(R.string.tafsir_context), Modifier.padding(top = 6.dp),
+                        style = type.bodySmall, color = colors.onSurfaceVariant)
+                    TafsirSources(lastSources)
                 }
                 if (manageKey && provider != null) {
                     Text(ui(R.string.api_key, provider.company), Modifier.padding(top = 8.dp), style = type.labelLarge, color = colors.onSurface)

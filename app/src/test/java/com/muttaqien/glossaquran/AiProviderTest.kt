@@ -194,6 +194,21 @@ class AiProviderTest {
             CostExample.Search.amounts(AppLanguage.English, AiProvider.Claude))
     }
 
+    @Test fun verifiedLabelsStayOutOfReadingTextAndPersonalNotesRemainIntact() {
+        val source = TafsirSource("T1", 60, "1:2", "1:2", "source", 0, "نص تجريبي")
+        val sources = listOf(source, source.copy(id = "T2", workId = 40))
+        val raw = "First paragraph. [T1, T2]\n\nنص تجريبي [T1]\n\nAI reflection\nPersonal application."
+        val clean = "First paragraph.\n\nنص تجريبي\n\nAI reflection\nPersonal application."
+        assertEquals(clean, raw.withoutSourceLabels(sources, validate = true))
+        assertEquals(clean, raw.withoutSourceLabels(sources))
+        assertEquals(raw, raw.withoutSourceLabels(emptyList()))
+        val custom = "My [T1] example [2:255] [T5]"
+        assertEquals(custom, custom.withoutSourceLabels(sources))
+        for (bad in listOf("No source", "Missing [T1]", "Wrong [T1, T3]", "Fake [T4.1] [T1, T2]")) {
+            assertTrue(runCatching { bad.withoutSourceLabels(sources, validate = true) }.isFailure)
+        }
+    }
+
     @Test fun hostedEvidenceSurvivesEditingAndBackupButNeverEntersTheNextPrompt() = runBlocking {
         val chapter = Surah(1, "Al-Faatiha", "", 7, "")
         val verse = Ayah(2, 2, 1, 1, "", "", "")
@@ -211,6 +226,8 @@ class AiProviderTest {
             client.answer(chapter, verse, LunaLanguage.English, history, "What does it mean?", false).toList().single()
         val reply = answer()
         assertEquals(listOf(reference), reply.sources)
+        assertEquals("This is a test.", reply.answer)
+        assertEquals(reply.answer, reply.toNote(chapter, 2, true, "Fallback")?.body)
         val note = requireNotNull(reply.toNote(chapter, 2, true, "Fallback")).edited("Reading", "Title", "Updated")
         val output = ByteArrayOutputStream()
         NotesBackup.write(output, sequenceOf(note))
@@ -223,6 +240,7 @@ class AiProviderTest {
         }
         answer(listOf(LunaTurn("What?", reply.answer, reply.sources)))
         assertFalse(calls.last().sent.toString("UTF-8").contains(reference.excerpt))
+        assertFalse(calls.last().sent.toString("UTF-8").contains("[T1]"))
         result.put("answer", "This is a test. [T2]")
         assertTrue(runCatching { answer() }.isFailure)
         result.put("answer", "I could not find enough support.").put("grounding", "insufficient")
@@ -386,6 +404,7 @@ class AiProviderTest {
                 assertTrue(term, chat.contains(term))
             }
             assertFalse(chat.contains("translationID"))
+            assertTrue(chat.contains("everyday language"))
             val body = JSONObject(chat)
             when (provider) {
                 AiProvider.OpenAI -> assertFalse(body.getBoolean("store"))

@@ -269,6 +269,7 @@ private fun NoteCard(
     val ui = LocalUi.current
     val topic = remember(note.title, surah) { note.topic(surah) }
     val heading = topic.ifBlank { ui(R.string.note_fallback) }
+    val body = remember(note.body, note.sources) { note.body.withoutSourceLabels(note.sources) }
     val scope = rememberCoroutineScope()
     val type = MaterialTheme.typography
     val colors = MaterialTheme.colorScheme
@@ -308,7 +309,7 @@ private fun NoteCard(
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(text = { Text(ui(R.string.note_edit)) }, onClick = {
                             menu = false
-                            change(NoteDraft(note.id, heading, note.body))
+                            change(NoteDraft(note.id, heading, body))
                         })
                         DropdownMenuItem(text = { Text(ui(R.string.note_delete)) }, onClick = {
                             menu = false
@@ -323,7 +324,7 @@ private fun NoteCard(
             }
             Column(Modifier.padding(horizontal = 18.dp)) {
                 HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 12.dp), color = colors.outlineVariant)
-                LunaAnswer(note.body)
+                LunaAnswer(body)
                 TafsirSources(note.sources, original = true)
             }
         }

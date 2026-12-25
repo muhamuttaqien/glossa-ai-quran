@@ -200,6 +200,26 @@ test('chat and daily ask for short topical titles in the same request', () => {
   }
 });
 
+test('chat and daily get commentary as context for a connected explanation in one request', () => {
+  for (const [route, data] of [['chat', chat], ['daily', daily]]) {
+    const body = { ...data, language: 'id', question: 'Apa pesan utamanya?' };
+    const request = ground(prepare(book, route, body), body, index);
+    const context = JSON.parse(request.input[0].content);
+    assert.equal(context.ref, body.ref);
+    assert.equal(context.topic, body.topic);
+    assert.equal(context.evidence[0].parts.find(p => p.key === 'T1.1').text.trim(), 'نص تجريبي للمراجعة.');
+    assert.equal(request.input.at(-1).content, body.question);
+    assert.match(request.instructions, /80–130 words/);
+    assert.match(request.instructions, /everyday language/);
+    assert.match(request.instructions, /Indonesian/);
+    assert.doesNotMatch(request.instructions, /brief claims|entire reply concise/);
+    const paragraphs = ['First idea. An explanation.', 'A related detail. Its significance.'];
+    const result = resolveClaims({ claims: paragraphs.map(statement => ({ statement, citations: ['T1.1'] })) }, request);
+    assert.equal(result.answer, paragraphs.map(p => p + ' [T1]').join('\n\n'));
+    assert.equal(result.references.length, 1);
+  }
+});
+
 test('fixed provider request, no automatic retry or incomplete output', async () => {
   const request = prepare(book, 'search', search);
   let count = 0;
