@@ -1,7 +1,15 @@
 import { Failure, limits, quota } from './quota.mjs';
+import { createHash } from 'node:crypto';
+import { ground, resolveClaims } from './grounding.mjs';
 import { prepare } from './study.mjs';
 
 const maxBytes = 48 * 1024;
+
+function expire(cache, key, until, ttl) {
+  setTimeout(() => {
+    if (cache.get(key)?.until === until) cache.delete(key);
+  }, ttl).unref();
+}
 
 async function parseBody(req) {
   if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') {
@@ -18,7 +26,9 @@ async function parseBody(req) {
   catch { throw new Failure(400, 'invalid_json'); }
 }
 
-export function handler({ book, db, verify, invited, maxTotal, generate, now = () => new Date() }) {
+export function handler({ book, db, verify, invited, maxTotal, generate, index, now = () => new Date() }) {
+  // Process-local and account scoped. An index rollout always starts with an empty cache.
+  const cache = new Map();
   return async (req, res) => {
     function send(code, result) {
       res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
@@ -44,11 +54,33 @@ export function handler({ book, db, verify, invited, maxTotal, generate, now = (
       if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id ?? '')) {
         throw new Failure(400, 'request_id_required');
       }
-      const request = prepare(book, feature, await parseBody(req));
+      const body = await parseBody(req);
+      let request = prepare(book, feature, body);
+      let cacheKey;
+      if (feature !== 'search') {
+        if (!index) throw new Failure(503, 'knowledge_unavailable');
+        if (!body.history?.length) {
+          cacheKey = createHash('sha256').update(JSON.stringify([user.uid, feature, body])).digest('hex');
+          const hit = cache.get(cacheKey);
+          if (hit && hit.until > now().getTime()) {
+            return send(200, { result: hit.result, usage: await usageFor(undefined, id) });
+          }
+        }
+        request = ground(request, body, index);
+        if (request.refusal) return send(200, { result: request.refusal, usage: await usageFor(undefined, id) });
+      }
       const usage = await usageFor(feature, id);
       // Reserve before dispatch. Never retry a potentially billable call.
       try {
         const result = await generate(feature, request);
+        if (cacheKey && result.grounding === 'tafsir') {
+          const ttl = 15 * 60000;
+          const entry = { result, until: now().getTime() + ttl };
+          cache.set(cacheKey, entry);
+          // Avoid retaining the result inside the timer if its entry is evicted earlier.
+          expire(cache, cacheKey, entry.until, ttl);
+          if (cache.size > 32) cache.delete(cache.keys().next().value);
+        }
         send(200, { result, usage });
       } catch {
         send(502, { error: 'generation_failed', usage });
@@ -61,7 +93,9 @@ export function handler({ book, db, verify, invited, maxTotal, generate, now = (
 }
 
 export function openAI(key, book, transport = fetch) {
-  return async (feature, { instructions, input, schema }) => {
+  return async (feature, request) => {
+    const { instructions, input, schema } = request;
+    if (feature !== 'search' && !request.evidence?.length) throw Error('Missing tafsir evidence');
     const search = feature === 'search';
     const response = await transport('https://api.openai.com/v1/responses', {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(45000),
@@ -85,10 +119,12 @@ export function openAI(key, book, transport = fetch) {
           value.matches.some(m => !book.has(m.ref) || !nonempty(m.cue))) throw new Error('Invalid matches');
       return { matches: value.matches.map(({ ref, cue }) => ({ ref, cue })) };
     }
-    if (!nonempty(value.answer)) throw new Error('Missing answer');
+    const verified = resolveClaims(value, request);
+    if (verified.grounding === 'insufficient') return verified;
+    if (!nonempty(verified.answer)) throw new Error('Missing answer');
     const save = value.save_as_note === true && nonempty(value.note_title) &&
       value.note_title.length <= 100 && !/[\r\n]/.test(value.note_title);
-    const reply = { answer: value.answer, save_as_note: save, note_title: save ? value.note_title.trim() : '' };
+    const reply = { ...verified, save_as_note: save, note_title: save ? value.note_title.trim() : '' };
     if (!schema.properties.follow_ups) return reply;
     if (!Array.isArray(value.follow_ups) || value.follow_ups.length !== 3 ||
         !value.follow_ups.every(nonempty)) throw new Error('Invalid suggestions');

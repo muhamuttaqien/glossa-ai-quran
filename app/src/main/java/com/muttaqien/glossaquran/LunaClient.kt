@@ -18,7 +18,7 @@ import org.json.JSONObject
 internal fun validOpenAiKey(token: String) = token.startsWith("sk-") && !token.startsWith("sk-ant-") &&
     token.length > 3 && token.all { it.code in 33..126 }
 
-internal data class LunaTurn(val question: String, val answer: String)
+internal data class LunaTurn(val question: String, val answer: String, val sources: List<TafsirSource> = emptyList())
 internal class LunaFailure(val notice: UiMessage) : IOException()
 
 // Never surface an upstream body or exception message. Either could contain credentials.

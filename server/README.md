@@ -4,7 +4,7 @@ This is the server for the Android **Glossa AI API** option. Configured Android 
 
 ## Local checks
 
-Use Node.js 22 or newer. From the repository root, run the following commands.
+Use Node.js 22.13 or newer with built-in SQLite. From the repository root, run the following commands.
 
 ```sh
 node server/test.mjs
@@ -12,7 +12,27 @@ node server/prepare.test.mjs
 node server/prepare.mjs
 ```
 
-The tests use the Android edition and daily topics with simulated identity, transaction and model calls. They require no API key. The default preparation command checks the files and prints a private deployment plan. It never calls Google Cloud or OpenAI. Never upload the full checkout. Retain the [source credits](../docs/sources.md).
+The tests use the Android edition and daily topics with simulated identity, transaction and model calls. They require no API key. The default preparation command checks the public smoke-test files. A private index is required to preview a deployment plan. It never calls Google Cloud or OpenAI. Never upload the full checkout. Retain the [source credits](../docs/sources.md).
+
+## Private tafsir index
+
+Use the reviewed internal research database only in an approved environment. Its six works are Ibn Kathir, Al-Tahrir wa Al-Tanwir, Al-Baghawi, Al-Tabari, Al-Razi and Al-Bahr Al-Muhit. The importer pins the input digest, verifies SQLite integrity and reads the audited `retrieval` view for all 6,236 ayahs. Never commit the database, any excerpts, the generated index or a private bundle. Confirm rights for hosting, provider processing and excerpt display before deployment or distribution.
+
+From the repository root, set `SOURCE` to the path of the extracted private SQLite file. Choose a new output name for each rebuild. Keep the previous working index until validation succeeds.
+
+```sh
+mkdir -p -m 700 server/private
+export GLOSSA_TAFSIR_INDEX="$PWD/server/private/tafsir.sqlite"
+node server/build-tafsir.mjs "$SOURCE" "$GLOSSA_TAFSIR_INDEX"
+node server/check-tafsir.mjs "$SOURCE" "$GLOSSA_TAFSIR_INDEX"
+node server/prepare.mjs
+```
+
+The local check compares 37,416 mappings and 84 editorial decisions, checks selected excerpts against their exact source offsets, and exercises sample multilingual queries. It does not send text to an external service. Recheck the source and review changes before accepting a new digest.
+
+At runtime the server narrows candidates to the selected ayah, applies author filters and audit decisions, then ranks sections using token overlap and cosine similarity. The 256-dimensional signed vectors come from random indexing over aligned Arabic, English and Indonesian word notes. This lightweight signal can miss synonyms. Requests normally include up to three works within 1,800 UTF-16 units of commentary. Comparisons can use six within 3,400. A split passage can contribute two excerpts. Recent history is limited to whole pairs within 2,400 units.
+
+A single model response supplies claims, exact Arabic supporting phrases, optional reflection, note metadata and suggestions. The server builds numbered references from the index, checks membership and exact phrases, and rejects unsupported IDs or mismatched recognized authors. Offsets refer to UTF-16 positions within the audited reading at the evidence anchor. These checks cannot determine whether a passage entails the claim. Review a sample of answers with a qualified reader before widening access.
 
 ## Firebase test setup
 
@@ -50,6 +70,8 @@ Chat and daily accept optional `language` (auto, en, id), `suggest` (default tru
 
 Chat and daily results include a boolean `save_as_note` and a short `note_title` in the same model response, independent of follow-up suggestions. The server does not persist notes. Older clients ignore the extra fields. New clients skip automatic saving when talking to older server revisions. No change to the search schema or quota policy is required.
 
+A grounded result has `grounding: "tafsir"` and a `references` array. Missing local evidence or a model abstention returns `grounding: "insufficient"` with no note. A missing index returns HTTP 503 for Chat and Daily. Search remains independent. Invalid model citations return HTTP 502 without a second API call. First-turn answers may be reused by the same account for 15 minutes (32 entries per process). Hits and pre-generation abstentions skip reservation. Model abstentions and invalid generations still count.
+
 A successful POST returns `result` and `usage`. Each account gets 250 chat, 50 daily reflection and 50 search requests per local calendar week. Android sends the device time zone in `X-Time-Zone` on usage checks and requests. The server uses its own clock. The first reservation fixes the account zone until Monday at 00:00 there, across devices. Missing or unsupported zones default to Asia/Tokyo. The weekly rollout starts with fresh counters and leaves earlier daily records untouched.
 
 Firestore stores the active week, zone, counts and request IDs in `glossaAccounts/{hashedUid}`. A separate counter in `glossaWeeks/{week}` enforces the service-wide cap on the Tokyo calendar, with no daily cap. It stores no chat text or search phrases. Plan retention for these documents before wider testing.
@@ -58,16 +80,18 @@ The transaction reserves one slot before dispatch. Invalid input, rejected accou
 
 ## Prepare a locked source bundle
 
-The Firebase checks workflow builds an image locally on a GitHub runner and checks that an unsigned usage request returns HTTP 401 with networking disabled. It retains the tested source archive and SHA-256 checksum for 30 days. It has no deployment step or Google credentials. Download the archive from the reviewed PR run, verify it with `sha256sum -c glossa-server.sha256` and extract into an empty directory. Use only that directory as the build context. The archive pins npm dependencies for that build. Rebuilding from a new lock can change transitive versions.
+The Firebase checks workflow builds an image locally on a GitHub runner and checks that an unsigned usage request returns HTTP 401 with networking disabled. It retains the tested source archive and SHA-256 checksum for 30 days. It has no deployment step or Google credentials. The public archive contains no tafsir data. Use it only for smoke testing. Never deploy that archive to the pilot. The archive pins npm dependencies for that build. Rebuilding from a new lock can change transitive versions.
 
-To produce a fresh bundle locally, use Node.js 22 or newer with public npm registry access. Review the dependency lock before using it. From the repository root, run these commands.
+To produce a fresh bundle locally, use Node.js 22.13 or newer with public npm registry access and the validated private index above. Review the dependency lock before using it. From the repository root, run these commands.
 
 ```sh
 (cd server && npm install --package-lock-only --ignore-scripts --no-audit --no-fund)
+: "${GLOSSA_TAFSIR_INDEX:?Set the absolute path of the validated index}"
+export GLOSSA_TAFSIR_INDEX
 sh server/stage.sh
 ```
 
-The last command prints a temporary directory. The staging script accepts only the listed service files, a matching lock and three reader assets. The Dockerfile uses `npm ci`. Build and smoke test any new bundle before use.
+The last command prints a temporary directory. The staging script accepts only the listed service files, a matching lock and three reader assets plus the opt-in private index. Keep the temporary directory and build artifacts private. The image includes the index. The Dockerfile uses `npm ci`. Build and smoke test any new bundle before use.
 
 ## Initial deployment checklist
 

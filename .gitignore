@@ -20,3 +20,8 @@ __pycache__/
 
 /server/.firebase/
 /server/*-debug.log*
+
+# Private research sources and generated retrieval indexes
+/server/private/
+*.sqlite*
+/glossa-tafsir.zip

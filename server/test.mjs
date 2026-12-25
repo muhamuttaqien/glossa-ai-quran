@@ -2,6 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
+import { ground, resolveClaims } from './grounding.mjs';
+import { requestedWorks, rank, dimensions } from './tafsir.mjs';
+import { chunks } from './build-tafsir.mjs';
 import { handler, openAI } from './api.mjs';
 import { loadBook, prepare } from './study.mjs';
 
@@ -11,6 +14,12 @@ const account = { uid: 'test', email: 'test@example.org', email_verified: true,
 const search = { query: 'patience during hardship' };
 const chat = { ref: '2:255', question: 'What is the main message?' };
 const daily = { ...chat, topic: 'theology' };
+
+// Synthetic commentary only. No private text or database in CI.
+const example = { id: 'T1', workId: 60, work: 'Al-Tabari', source: '2:255', anchor: '2:255',
+  offset: 0, excerpt: '﴿عبارة للاختبار﴾ نص تجريبي للمراجعة.', rule: 'source', note: null };
+const index = { retrieve: () => [example] };
+const claims = [{ statement: 'Example', citations: [{ id: 'T1', quote: 'نص تجريبي' }] }];
 
 // Serialize the fake transactions and clone snapshots, as the production code
 // must never rely on mutating a shared object to persist a write.
@@ -35,7 +44,7 @@ function fixture(options = {}) {
   };
   const calls = [];
   const serve = handler({
-    book, db, invited: new Set([account.email]), maxTotal: 350,
+    book, db, index, invited: new Set([account.email]), maxTotal: 350,
     verify: async token => {
       if (token === 'invalid') throw new Error('invalid');
       return { ...account, uid: token };
@@ -225,11 +234,13 @@ test('daily conversations require a real topic and can omit suggestions', async 
     assert.equal(payload.text.format.name, 'daily');
     assert.equal(payload.max_output_tokens, 1600);
     return Response.json({ status: 'completed', output: [{ type: 'message',
-      content: [{ type: 'output_text', text: JSON.stringify({ answer: 'Example', save_as_note: true, note_title: 'Wisdom', follow_ups: ['unused'] }) }] }] });
+      content: [{ type: 'output_text', text: JSON.stringify({ claims, reflection: '', save_as_note: true, note_title: 'Wisdom', follow_ups: ['unused'] }) }] }] });
   });
   const { run } = fixture({ generate });
   const result = await run('daily', { ...daily, suggest: false });
-  assert.deepEqual(result.body.result, { answer: 'Example', save_as_note: true, note_title: 'Wisdom' });
+  const { note, ...citation } = example;
+  assert.deepEqual(result.body.result, { answer: 'Example [T1]', save_as_note: true, note_title: 'Wisdom',
+    grounding: 'tafsir', references: [{ ...citation, ref: daily.ref }] });
   assert.deepEqual(result.body.usage.remaining, { search: 50, chat: 250, daily: 49 });
 });
 
@@ -238,15 +249,115 @@ test('chat never saves an unrelated answer or trusts a nonboolean decision', asy
     const generate = openAI('dummy', book, async (_url, { body }) => {
       const schema = JSON.parse(body).text.format.schema;
       assert.equal(schema.properties.save_as_note.type, 'boolean');
-      const text = JSON.stringify({ answer: 'Welcome.', save_as_note: flag,
+      const text = JSON.stringify({ claims, reflection: '', save_as_note: flag,
         note_title: 'Discard this', follow_ups: ['One?', 'Two?', 'Three?'] });
       return Response.json({ status: 'completed', output: [{ type: 'message',
         content: [{ type: 'output_text', text }] }] });
     });
-    const result = await generate('chat', prepare(book, 'chat', chat));
+    const result = await generate('chat', ground(prepare(book, 'chat', chat), chat, index));
     assert.equal(result.save_as_note, false);
     assert.equal(result.note_title, '');
     assert.equal(result.follow_ups.length, 3);
   }
   assert.equal(prepare(book, 'search', search).schema.properties.save_as_note, undefined);
+});
+
+test('local retrieval is verse-scoped and respects editorial constraints', () => {
+  const vector = new Int8Array(dimensions);
+  const rows = [{ ...example, vector, rule: 'withhold' },
+    { ...example, vector, workId: 40, rule: 'lexical', note: 'Only تجريبي.' },
+    ...['2:254', '2:255'].map(anchor => ({ ...example, vector, workId: 30, rule: 'split', anchor }))];
+  const find = q => rank(rows, 'example', q, () => undefined);
+  assert.deepEqual(find('Al-Tabari'), []);
+  assert.deepEqual(find('Al-Baghawi'), []);
+  assert.equal(find('Arti kata menurut Al-Baghawi')[0].rule, 'lexical');
+  assert.deepEqual(find('Ibn Kathir').map(s => s.anchor), ['2:254', '2:255']);
+  assert.deepEqual(requestedWorks('Ibn Katsir, ابن عاشور, البغوي, الطبري, Al-Razi, Abu Hayyan'),
+    [30, 36, 40, 60, 1195, 1275]);
+  assert.deepEqual(requestedWorks('البحر'), []);
+  const text = 'نص تجريبي، '.repeat(100);
+  const parts = [...chunks(text)];
+  assert.equal(parts.map(s => s.excerpt).join(''), text);
+  assert.ok(parts.every(s => s.excerpt.length <= 460 && text.startsWith(s.excerpt, s.offset)));
+});
+
+test('missing evidence, named works and context-only passages cannot silently fall back to model memory', async () => {
+  const closed = fixture({ index: undefined });
+  assert.equal((await closed.run('chat', chat)).body.error, 'knowledge_unavailable');
+  assert.equal((await closed.run('search', search)).status, 200);
+  assert.equal(closed.calls.length, 1);
+  for (const rows of [[], [example], [{ ...example, rule: 'parallel' }]]) {
+    const f = fixture({ index: { retrieve: () => rows } });
+    const result = await f.run('chat', { ...chat, language: 'id', question: 'Al-Tabari dan Al-Baghawi?' });
+    assert.equal(result.body.result.grounding, 'insufficient');
+    assert.match(result.body.result.answer, /belum menemukan/);
+    assert.equal(result.body.result.save_as_note, false);
+    assert.equal(result.body.usage.remaining.chat, 250);
+    assert.equal(f.calls.length + f.rows.size, 0);
+  }
+  const f = fixture({ index: { retrieve: () => [{ ...example, rule: 'parallel' }] } });
+  assert.equal((await f.run('daily', daily)).body.result.grounding, 'insufficient');
+  assert.equal(f.calls.length, 0);
+});
+
+test('grounded responses come from one call, cached only for the same user and first turn', async () => {
+  const requests = [];
+  let ms = Date.parse('2026-12-25T10:00:00Z');
+  const generate = openAI('dummy', book, async (_, options) => {
+    requests.push(JSON.parse(options.body));
+    return Response.json({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text',
+      text: JSON.stringify({ claims, reflection: 'Consider this.', follow_ups: ['One?', 'Two?', 'Three?'],
+        save_as_note: true, note_title: 'Topic' }) }] }] });
+  });
+  const { run, rows } = fixture({ generate, now: () => new Date(ms) });
+  const id = randomUUID();
+  const first = await run('chat', chat, 'test', id);
+  assert.equal(first.body.result.answer, 'Example [T1]\n\nAI reflection\nConsider this.');
+  assert.equal(first.body.result.references[0].excerpt, example.excerpt);
+  assert.equal(first.body.result.follow_ups.length, 3);
+  assert.equal(first.body.result.note_title, 'Topic');
+  assert.equal(JSON.parse(requests[0].input[0].content).evidence[0].id, 'T1');
+  assert.deepEqual(requests[0].text.format.schema.properties.claims.items.properties.citations.items.properties.id.enum, ['T1']);
+  assert.equal((await run('chat', chat, 'test', id)).status, 409);
+  assert.deepEqual((await run('chat', chat)).body, first.body);
+  assert.equal(requests.length, 1);
+  await run('chat', chat, 'other');
+  await run('chat', { ...chat, language: 'id' });
+  await run('daily', daily);
+  await run('chat', { ...chat, history: [{ question: 'older', answer: 'a'.repeat(2400) }, { question: 'last', answer: 'last' }] });
+  assert.equal(requests.at(-1).input.length, 4);
+  assert.equal(requests.at(-1).input[1].content, 'last');
+  assert.equal(requests.length, 5);
+  ms += 16 * 60000;
+  await run('chat', chat);
+  assert.equal(requests.length, 6);
+  assert.doesNotMatch(JSON.stringify([...rows]), /Consider this|main message|Topic/);
+});
+
+test('false citations and incomplete split evidence never reach the reader', async () => {
+  const req = ground(prepare(book, 'chat', chat), chat, index);
+  const resolve = (citations, statement = 'Example', request = req) =>
+    resolveClaims({ claims: [{ statement, citations }] }, request);
+  const citation = claims[0].citations[0];
+  for (const bad of [{ ...citation, id: 'T2' }, { ...citation, quote: 'عبارة للاختبار' },
+    { ...citation, quote: 'نص غير موجود' }]) assert.throws(() => resolve([bad]));
+  assert.throws(() => resolve([citation], 'Forged [T1]'));
+  assert.throws(() => resolve([citation], 'According to Ibn Kathir'));
+  assert.throws(() => resolve([citation], 'https://invalid.example'));
+  assert.throws(() => resolve([citation], 'Example', { ...req, requested: [40] }));
+  assert.throws(() => resolve([citation], 'Example', { ...req, evidence: [{ ...example, rule: 'split' }] }));
+  assert.throws(() => resolveClaims({ claims, reflection: 'Additional content' }, { ...req, wording: true }));
+  assert.equal(resolveClaims({ claims: [], save_as_note: true }, req).save_as_note, false);
+  const lexical = { ...example, rule: 'lexical', excerpt: 'كَلِمَةٌ﴾ شرح' };
+  assert.equal(resolve([{ id: 'T1', quote: lexical.excerpt }], 'A gloss',
+    { ...req, evidence: [lexical] }).references[0].rule, 'lexical');
+  let calls = 0;
+  const generate = openAI('dummy', book, async () => {
+    calls++;
+    return Response.json({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text',
+      text: JSON.stringify({ claims: [{ statement: 'Example', citations: [{ ...citation, id: 'T2' }] }] }) }] }] });
+  });
+  const f = fixture({ generate });
+  assert.equal((await f.run('chat', chat)).status, 502);
+  assert.equal(calls, 1);
 });
