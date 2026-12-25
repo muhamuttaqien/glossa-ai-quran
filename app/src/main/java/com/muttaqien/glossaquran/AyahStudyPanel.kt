@@ -55,6 +55,9 @@ internal enum class StudyTab(val label: Int) {
     companion object {
         fun forAyah(hasMorphology: Boolean) =
             if (hasMorphology) entries else listOf(Translation, GlossaAI)
+
+        // The pager may still expose its previous page for a frame when study data finishes loading.
+        fun visibleIndex(page: Int, tabs: List<StudyTab>) = page.coerceIn(tabs.indices)
     }
 }
 
@@ -74,6 +77,19 @@ internal fun AyahStudyPanel(
         Column(pageModifier.fillMaxWidth()) {
             val readingLimit = LocalConfiguration.current.screenHeightDp.dp * 0.42f
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+                // Landscape and split-screen can leave less space than the disclosure itself.
+                // In that case keep the text reachable in a single scrolling pane.
+                if (maxHeight < 140.dp) {
+                    val arabicHeight = maxHeight.coerceAtLeast(112.dp)
+                    Column(
+                        Modifier.fillMaxWidth().height(maxHeight).onSizeChanged { panelSize.extraHeight = 0 }
+                            .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)
+                    ) {
+                        arabic(arabicHeight)
+                        Column(Modifier.padding(vertical = 12.dp)) { translation() }
+                    }
+                    return@BoxWithConstraints
+                }
                 // Reserve the disclosure row and both viewports before opening the Arabic text.
                 // The translation's measured height and scroll range never depend on its sibling.
                 val available = (maxHeight - 48.dp).coerceAtLeast(0.dp)
@@ -82,7 +98,7 @@ internal fun AyahStudyPanel(
                     arabic(available - translationLimit)
                     // Even a one-line translation needs enough shared height for the
                     // chat toolbar, composer and a readable portion of the answer.
-                    val minimum = minOf(translationLimit, 104.dp)
+                    val minimum = minOf(translationLimit, with(LocalDensity.current) { maxOf(104.dp, 26.sp.toDp() * 4) })
                     Column(
                         Modifier.fillMaxWidth().layout { measurable, constraints ->
                             // Only use space left after the handle, tabs, Arabic and audio controls.
@@ -109,13 +125,15 @@ internal fun AyahStudyPanel(
     var translationHeightPx by remember { mutableIntStateOf(0) }
     val pager = rememberPagerState(pageCount = { tabs.size })
     val scope = rememberCoroutineScope()
+    val selected = StudyTab.visibleIndex(pager.currentPage, tabs)
     Column(modifier.fillMaxWidth()) {
-        ReaderTabs(tabs.map { it.label }, pager.currentPage) { index ->
+        ReaderTabs(tabs.map { it.label }, selected) { index ->
             scope.launch { pager.animateScrollToPage(index) }
         }
         // Keep Translation measured even on the last tab so the sheet never resizes on swipe.
         HorizontalPager(
             state = pager,
+            key = { tabs[it] },
             beyondViewportPageCount = tabs.lastIndex,
             verticalAlignment = Alignment.Bottom,
             modifier = Modifier.fillMaxWidth()
@@ -128,7 +146,7 @@ internal fun AyahStudyPanel(
                 StudyTab.Morphology -> if (words == null) {
                     Text(LocalUi.current(R.string.loading), viewport.padding(24.dp))
                 } else MorphologyList(words, viewport, onOpenWord)
-                StudyTab.GlossaAI -> lunaPage(pager.currentPage == page, viewport)
+                StudyTab.GlossaAI -> lunaPage(selected == page, viewport)
             }
         }
     }
@@ -156,14 +174,29 @@ private fun MorphologyList(words: List<MorphologyWord>, modifier: Modifier, onOp
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("${index + 1}.", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-                    Text(word.meaning(ui.language), Modifier.weight(1f), fontWeight = FontWeight.Medium)
-                    Text(
-                        word.forQpcFont(), Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleLarge.copy(
+                    BoxWithConstraints(Modifier.weight(1f)) {
+                        val arabic = word.forQpcFont()
+                        val style = MaterialTheme.typography.titleLarge.copy(
                             fontFamily = QuranArabicFont, textDirection = TextDirection.Rtl,
                             textAlign = TextAlign.Right, fontSize = 26.sp, lineHeight = 42.sp
                         )
-                    )
+                        val meaning = word.meaning(ui.language)
+                        val half = (maxWidth - 12.dp) / 2
+                        // Keep long vocalized words together instead of breaking them mid-word.
+                        if (labelsFit(listOf(arabic), style, half) &&
+                            half >= with(LocalDensity.current) { 16.sp.toDp() * 5 }) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(meaning, Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                                Text(arabic, Modifier.weight(1f), style = style)
+                            }
+                        } else {
+                            Column {
+                                Text(meaning, Modifier.fillMaxWidth(), fontWeight = FontWeight.Medium)
+                                Text(arabic, Modifier.fillMaxWidth(), style = style)
+                            }
+                        }
+                    }
                     NextChevron()
                 }
                 word.labels(ui.language)?.let {

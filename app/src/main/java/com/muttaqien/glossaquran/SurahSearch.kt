@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -204,18 +206,19 @@ internal fun ColumnScope.SurahSearch(
         val results = answer?.hits
         val localReason = answer?.localReason
         val padding = Modifier.padding(horizontal = 22.dp, vertical = 8.dp)
+        val message = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).then(padding)
         when {
             pending != null -> Row(padding, verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                 Text(ui(R.string.searching_verses), Modifier.padding(start = 12.dp).weight(1f))
                 TextButton(onClick = { pending = null }) { Text(ui(R.string.cancel)) }
             }
-            error?.id == R.string.setup_prompt -> Column {
-                Text(ui(R.string.no_search_results), padding)
-                Text(ui(localOnly), padding, style = MaterialTheme.typography.bodySmall,
+            error?.id == R.string.setup_prompt -> Column(message, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(ui(R.string.no_search_results))
+                Text(ui(localOnly), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            error != null -> Text(ui(error), padding, color = MaterialTheme.colorScheme.error)
+            error != null -> Text(ui(error), message, color = MaterialTheme.colorScheme.error)
             results == null && luna.enabled -> {
                 val example = ui(R.string.ai_search_example)
                 val hint = ui(R.string.ai_search_hint, example)
@@ -226,11 +229,11 @@ internal fun ColumnScope.SurahSearch(
                     edit(it)
                     requester.requestFocus()
                     keyboard?.show()
-                }, padding, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }, message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            results == null -> Text(ui(localOnly), padding,
+            results == null -> Text(ui(localOnly), message,
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            results.isEmpty() -> Text(ui(R.string.no_search_results), padding)
+            results.isEmpty() -> Text(ui(R.string.no_search_results), message)
             else -> LazyColumn(Modifier.weight(1f), state = list) {
                 item {
                     if (localReason != null) {

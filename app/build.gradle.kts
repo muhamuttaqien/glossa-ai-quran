@@ -44,8 +44,8 @@ android {
         if (withFirebase) resValue("string", "glossa_api_url", apiUrl.ifEmpty { "disabled" })
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.6.4"
+        versionCode = 8
+        versionName = "1.7.2"
     }
 
     sourceSets.getByName("main").java.srcDir(

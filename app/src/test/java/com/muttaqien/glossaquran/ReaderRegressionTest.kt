@@ -3,6 +3,7 @@ package com.muttaqien.glossaquran
 import android.content.Intent
 import android.view.KeyEvent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextLinkStyles
@@ -60,6 +61,16 @@ class ReaderRegressionTest {
         }
     }
 
+    @Test fun selectedStudyTabStaysValidIfMorphologyIsUnavailableAfterLoading() {
+        val all = StudyTab.forAyah(true)
+        val compact = StudyTab.forAyah(false)
+        for (page in all.indices) {
+            assertEquals(page, StudyTab.visibleIndex(page, all))
+            val tab = compact[StudyTab.visibleIndex(page, compact)]
+            assertEquals(if (page == 0) StudyTab.Translation else StudyTab.GlossaAI, tab)
+        }
+    }
+
     @Test fun pageSurfacesFollowTheThemeAndKeepBothTextLevelsReadable() {
         fun contrast(a: Color, b: Color): Float {
             val high = maxOf(a.luminance(), b.luminance())
@@ -68,13 +79,18 @@ class ReaderRegressionTest {
         }
         for (theme in ReadingTheme.entries) {
             val colors = readerPalette(theme)
+            assertTrue(theme.name, contrast(colors.actionFill, colors.onPrimary) >= 4.5f)
             val surfaces = listOf(colors.background, colors.surface, colors.surfaceContainer,
-                colors.surfaceVariant, colors.surfaceBright)
+                colors.surfaceVariant, colors.surfaceBright, colors.surfaceContainerLow,
+                colors.surfaceContainerHigh, colors.surfaceContainerHighest)
             for (surface in surfaces) {
                 assertEquals(theme.name, theme == ReadingTheme.Dark, surface.luminance() < 0.5f)
                 assertTrue(theme.name, contrast(surface, colors.onSurface) >= 4.5f)
                 assertTrue(theme.name, contrast(surface, colors.onSurfaceVariant) >= 4.5f)
             }
+        }
+        for (shade in bannerShade) {
+            assertTrue(contrast(Color.White, shade.compositeOver(Color.White)) >= 4.5f)
         }
         val light = readerPalette(ReadingTheme.Light).background
         val sepia = readerPalette(ReadingTheme.Sepia).background

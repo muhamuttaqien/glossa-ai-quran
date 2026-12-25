@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
@@ -159,7 +160,8 @@ internal fun LunaChat(
         }
     }
 
-    Column(modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+    val minimum = with(LocalDensity.current) { 88.dp + 20.sp.toDp() * 6 }
+    AdaptiveListColumn(modifier.fillMaxWidth().padding(horizontal = 20.dp), minimum) {
         Row(
             Modifier.fillMaxWidth().padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -273,7 +275,7 @@ internal fun LunaChat(
                         val enabled = busy || canSend
                         Box(
                             Modifier.size(32.dp).background(
-                                if (enabled) colors.primary else colors.onSurface.copy(alpha = 0.08f),
+                                if (enabled) colors.actionFill else colors.onSurface.copy(alpha = 0.08f),
                                 CircleShape
                             ),
                             contentAlignment = Alignment.Center

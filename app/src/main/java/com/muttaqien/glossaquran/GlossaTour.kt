@@ -94,7 +94,7 @@ internal fun GlossaTour(onFinish: () -> Unit) {
                     if (current > 0) BackButton(ui(R.string.back)) { moveTo(current - 1) }
                     Button(
                         onClick = { if (last) onFinish() else moveTo(current + 1) },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFBC3540), contentColor = Color.White),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.actionFill),
                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
                     ) {
                         Text(ui(if (last) R.string.tour_done else R.string.tour_next))

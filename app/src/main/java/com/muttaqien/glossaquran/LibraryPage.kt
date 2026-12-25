@@ -12,8 +12,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.listSaver
@@ -28,7 +26,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.text
@@ -269,10 +266,8 @@ private fun LibrarySortMenu(sort: LibrarySort, onSort: (LibrarySort) -> Unit) {
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             LibrarySort.entries.forEach { option ->
                 val active = option == sort
-                DropdownMenuItem(
+                ChoiceMenuItem(active,
                     text = { Text(ui(option.label)) },
-                    modifier = Modifier.semantics { selected = active },
-                    trailingIcon = { if (active) Icon(Icons.Filled.Check, null, Modifier.size(18.dp)) },
                     onClick = {
                         expanded = false
                         if (!active) onSort(option)
@@ -292,7 +287,8 @@ private fun LibrarySections(selected: LibrarySection, onSelect: (LibrarySection)
     val sections = if (LocalLayoutDirection.current == LayoutDirection.Rtl)
         LibrarySection.entries.asReversed() else LibrarySection.entries
     Row(
-        modifier.background(colors.surfaceVariant, shape).padding(3.dp).selectableGroup(),
+        modifier.background(colors.surfaceVariant, shape).padding(3.dp)
+            .height(IntrinsicSize.Min).selectableGroup(),
         verticalAlignment = Alignment.CenterVertically
     ) {
         sections.forEach { section ->
@@ -303,7 +299,7 @@ private fun LibrarySections(selected: LibrarySection, onSelect: (LibrarySection)
             )
             Text(
                 ui(section.label),
-                Modifier.weight(1f).clip(shape)
+                Modifier.weight(1f).fillMaxHeight().clip(shape)
                     .background(fill)
                     .selectable(active, role = Role.RadioButton) { onSelect(section) }
                     .heightIn(min = 48.dp).wrapContentHeight().padding(horizontal = 8.dp, vertical = 6.dp),

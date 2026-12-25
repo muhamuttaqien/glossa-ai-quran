@@ -66,7 +66,7 @@ private fun ListenControls(player: VersePlayer, singleRow: Boolean, onStop: () -
         IconButton(onClick = player::toggle, enabled = !player.loading,
             modifier = Modifier.weight(1f).semantics { contentDescription = ui(label) }) {
             val colors = MaterialTheme.colorScheme
-            Box(Modifier.size(38.dp).background(colors.primary, CircleShape), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(38.dp).background(colors.actionFill, CircleShape), contentAlignment = Alignment.Center) {
                 when {
                     player.loading -> CircularProgressIndicator(Modifier.size(19.dp), colors.onPrimary, 2.dp)
                     player.playing -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {

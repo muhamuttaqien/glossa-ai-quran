@@ -36,6 +36,9 @@ import java.time.ZonedDateTime
 internal fun UiStrings.verseLabel(surah: Surah, ayah: Int): String =
     "${surah.displayName(language)} • ${this(R.string.verse, ayah)}"
 
+// Even the weakest end of the gradient must keep white labels readable over bright photos.
+internal val bannerShade = listOf(Color(0xB8000000), Color(0x99000000), Color(0x8C000000))
+
 @Composable
 internal fun ReadingBanner(
     title: String, subtitle: String, containerColor: Color,
@@ -50,13 +53,12 @@ internal fun ReadingBanner(
     ) {
         Box {
             if (image != null) {
-                val shade = listOf(Color(0xB8000000), Color(0x88000000), Color(0x44000000))
                 val rtl = LocalUi.current.language == AppLanguage.Arabic
                 Image(
                     image, contentDescription = null,
                     modifier = Modifier.matchParentSize(), contentScale = ContentScale.Crop
                 )
-                Box(Modifier.matchParentSize().background(Brush.horizontalGradient(if (rtl) shade.reversed() else shade)))
+                Box(Modifier.matchParentSize().background(Brush.horizontalGradient(if (rtl) bannerShade.reversed() else bannerShade)))
             }
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 76.dp).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -65,7 +67,7 @@ internal fun ReadingBanner(
                 Column(Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
                         title, fontSize = 13.sp, lineHeight = 18.sp,
-                        color = if (image == null) colors.onSurfaceVariant else Color.White.copy(alpha = .92f)
+                        color = if (image == null) colors.onSurfaceVariant else Color.White
                     )
                     Text(subtitle, fontSize = 16.sp, lineHeight = 22.sp,
                         fontWeight = FontWeight.SemiBold, color = foreground)

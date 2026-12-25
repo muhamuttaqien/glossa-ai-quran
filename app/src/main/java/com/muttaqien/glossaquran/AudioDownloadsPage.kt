@@ -11,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -18,6 +19,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -78,7 +80,8 @@ internal fun AudioDownloadsPage(
         )
     }
     ThemedPage {
-        Column(Modifier.fillMaxSize()) {
+        val minimum = with(LocalDensity.current) { 160.dp + 22.sp.toDp() * 6 }
+        AdaptiveListColumn(Modifier.fillMaxSize(), minimum) {
             DarkHeader {
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     BackButton(ui(R.string.back), back)
@@ -98,14 +101,13 @@ internal fun AudioDownloadsPage(
                             Text(ui(R.string.reciter), style = type.labelMedium, color = colors.onSurfaceVariant)
                             Text(reciter.label, style = type.titleSmall)
                         }
-                        Text("▾")
+                        DisclosureArrow()
                     }
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     Reciter.entries.forEach { option ->
-                        DropdownMenuItem(
+                        ChoiceMenuItem(option == reciter,
                             text = { Text(option.label) },
-                            trailingIcon = { if (option == reciter) Text("✓", color = colors.primary) },
                             onClick = { menu = false; choose(option) }
                         )
                     }
@@ -179,7 +181,7 @@ internal fun AudioDownloadsPage(
                             ?: saved[surah.number] ?: 0
                         val complete = count == surah.ayahCount
                         Row(inset.heightIn(min = 68.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                            Column(Modifier.weight(1f).padding(end = 8.dp, top = 8.dp, bottom = 8.dp)) {
                                 Text("${surah.number}.  ${title(surah)}", style = type.titleSmall)
                                 Text(if (complete) ui(R.string.audio_saved) else "$count / ${surah.ayahCount}",
                                     style = type.bodySmall, color = colors.onSurfaceVariant)
