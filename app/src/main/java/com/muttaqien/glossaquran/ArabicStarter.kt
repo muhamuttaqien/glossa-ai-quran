@@ -11,114 +11,143 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.launch
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 
 @Composable
 internal fun ArabicStarterBanner(onClick: () -> Unit) {
-    val wood = Color(0xFF24180F)
+    val ui = LocalUi.current
+    val rtl = ui.language == AppLanguage.Arabic
+    val maxHeight = 108.dp
+    val aspectRatio = 3.5f
     Surface(
-        onClick = onClick, color = wood, contentColor = Color.White,
+        onClick = onClick, color = Color.Black, contentColor = Color.White,
         shape = RoundedCornerShape(14.dp),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
     ) {
-        // The lettering is on the right of the photograph in every locale. Keep the
-        // whole image visible and let only the label and chevron follow reading direction.
         Box {
-            Box(Modifier.align(AbsoluteAlignment.CenterRight).heightIn(max = 124.dp).aspectRatio(3f)) {
-                Image(painterResource(R.drawable.arabic_starter), contentDescription = null,
-                    modifier = Modifier.matchParentSize(), contentScale = ContentScale.Fit)
-                Spacer(Modifier.matchParentSize().background(Brush.horizontalGradient(
-                    0f to wood, 0.37f to wood.copy(alpha = 0.45f),
-                    0.49f to wood.copy(alpha = 0.76f), 0.56f to Color.Transparent
-                )))
-            }
-            Row(
-                Modifier.align(AbsoluteAlignment.CenterLeft).fillMaxWidth(0.5f)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            // A minimum set by the artwork lets enlarged text make the banner taller.
+            Spacer(Modifier.heightIn(max = maxHeight).aspectRatio(aspectRatio))
+            Box(
+                Modifier.matchParentSize().wrapContentSize(AbsoluteAlignment.CenterRight)
+                    .widthIn(max = maxHeight * aspectRatio).fillMaxSize()
             ) {
-                Text(LocalUi.current(R.string.starter_title), Modifier.weight(1f, fill = false),
-                    style = MaterialTheme.typography.titleMedium.copy(lineBreak = LineBreak.Heading),
-                    fontWeight = FontWeight.SemiBold)
+                // Anchor the lettering three quarters across the image, including in RTL.
+                Image(
+                    painterResource(R.drawable.arabic_starter), contentDescription = null,
+                    modifier = Modifier.matchParentSize(), contentScale = ContentScale.Crop,
+                    alignment = BiasAbsoluteAlignment(0.5f, 0f)
+                )
+                // Fade into the black surface on wider screens.
+                val shade = Brush.horizontalGradient(listOf(Color.Black) + bannerShade)
+                Spacer(Modifier.matchParentSize().background(shade))
+            }
+            Column(
+                Modifier.align(AbsoluteAlignment.CenterLeft).fillMaxWidth(0.68f)
+                    .absolutePadding(left = if (rtl) 44.dp else 16.dp, right = 6.dp, top = 12.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    ui(R.string.starter_title), fontSize = 16.sp, lineHeight = 22.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleMedium.copy(lineBreak = LineBreak.Heading)
+                )
+                Text(
+                    ui(R.string.starter_subtitle), fontSize = 13.sp, lineHeight = 18.sp,
+                    fontStyle = if (rtl) FontStyle.Normal else FontStyle.Italic,
+                    style = MaterialTheme.typography.bodySmall.copy(lineBreak = LineBreak.Heading, letterSpacing = 0.sp)
+                )
+            }
+            Box(Modifier.align(Alignment.CenterEnd).padding(horizontal = 14.dp)) {
                 NextChevron(Color.White)
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ArabicStarterPanel(scroll: LazyListState, onDismiss: () -> Unit) {
     val ui = LocalUi.current
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scope = rememberCoroutineScope()
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = state,
-        sheetMaxWidth = minOf(560.dp, LocalConfiguration.current.screenWidthDp.dp * 0.92f),
-        modifier = Modifier.fillMaxHeight(0.86f),
-        containerColor = colors.surfaceContainerLow,
-        contentColor = colors.onSurface,
-        contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom) }
+    Dialog(
+        onDismissRequest = {},
+        properties = DialogProperties(
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false,
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Surface(
+            modifier = Modifier.safeDrawingPadding().padding(12.dp)
+                .widthIn(max = 560.dp).fillMaxWidth().fillMaxHeight(0.72f),
+            shape = RoundedCornerShape(22.dp), color = colors.surface, contentColor = colors.onSurface
         ) {
-            Text(ui(R.string.starter_title), Modifier.weight(1f).semantics { heading() },
-                style = type.titleLarge, fontWeight = FontWeight.SemiBold)
-            IconButton(onClick = {
-                scope.launch {
-                    state.hide()
-                    if (!state.isVisible) onDismiss()
+            Column {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        ui(R.string.starter_title), Modifier.weight(1f).semantics { heading() },
+                        style = type.titleMedium, fontSize = 18.sp, fontWeight = FontWeight.SemiBold
+                    )
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Filled.Close, ui(R.string.daily_close), Modifier.size(20.dp))
+                    }
                 }
-            }) {
-                Icon(Icons.Filled.Close, ui(R.string.daily_close), Modifier.size(20.dp))
+                HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = colors.outlineVariant)
+                StarterLessons(scroll, Modifier.fillMaxWidth().weight(1f))
             }
         }
-        LazyColumn(
-            Modifier.fillMaxSize(), state = scroll,
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp)
-        ) {
-            items(starterLessons, key = { it.title }) { lesson ->
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(ui(lesson.title), Modifier.semantics { heading() },
-                        style = type.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(ui(lesson.intro), lineHeight = 25.sp)
-                    Surface(
-                        shape = RoundedCornerShape(14.dp), color = colors.surfaceVariant,
-                        contentColor = colors.onSurface
-                    ) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            lesson.examples.forEachIndexed { i, example ->
-                                if (i > 0) HorizontalDivider(color = colors.onSurface.copy(alpha = 0.12f))
-                                StarterExampleRow(example)
-                            }
+    }
+}
+
+@Composable
+private fun StarterLessons(scroll: LazyListState, modifier: Modifier) {
+    val ui = LocalUi.current
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    LazyColumn(
+        modifier, state = scroll,
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp)
+    ) {
+        items(starterLessons, key = { it.title }) { lesson ->
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(ui(lesson.title), Modifier.semantics { heading() },
+                    style = type.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(ui(lesson.intro), lineHeight = 25.sp)
+                Surface(
+                    shape = RoundedCornerShape(14.dp), color = colors.surfaceVariant,
+                    contentColor = colors.onSurface
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        lesson.examples.forEachIndexed { i, example ->
+                            if (i > 0) HorizontalDivider(color = colors.onSurface.copy(alpha = 0.12f))
+                            StarterExampleRow(example)
                         }
                     }
-                    Text(ui(lesson.tip), lineHeight = 25.sp)
                 }
+                Text(ui(lesson.tip), lineHeight = 25.sp)
             }
         }
     }
