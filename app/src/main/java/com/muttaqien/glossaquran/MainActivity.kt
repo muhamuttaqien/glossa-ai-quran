@@ -393,13 +393,12 @@ private fun QuranApp(
     var quickAction by remember(currentPage, mode, selected?.number, openRevision) {
         mutableStateOf<AyahActionTarget?>(null)
     }
-    // Quick actions can highlight a verse without opening its panel, changing
-    // the reading position or taking ownership of the playing verse.
-    var actionHighlight by remember(currentPage, mode, selected?.number, openRevision) {
+    // The system chooser outlives the quick-action popup.
+    var sharingTarget by remember(currentPage, mode, selected?.number, openRevision) {
         mutableStateOf<VerseReference?>(null)
     }
     val shareLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        actionHighlight = null
+        sharingTarget = null
     }
     var pageTranslationRetry by remember { mutableIntStateOf(0) }
     // A shared page keeps its cards and scroll position when Listen changes surah.
@@ -486,6 +485,7 @@ private fun QuranApp(
     fun toggleBookmark(surah: Int, ayah: Int) {
         val key = "$surah:$ayah"
         bookmarks = if (key in bookmarks) bookmarks - key else bookmarks + key
+        if (bookmarkedTarget == VerseReference(surah, ayah) && key !in bookmarks) bookmarkedTarget = null
         preferences.edit { putStringSet("bookmarks", bookmarks) }
     }
 
@@ -950,9 +950,11 @@ private fun QuranApp(
                 if (mode == 0) {
                     MushafPage(
                         currentPage, night, hitMap, previews,
-                        selectedAyah = focusedAyah?.let { VerseReference(readerSurah.number, it.number) }
+                        bookmarks = bookmarks,
+                        selectedAyah = quickAction?.ref
+                            ?: sharingTarget
+                            ?: focusedAyah?.let { VerseReference(readerSurah.number, it.number) }
                             ?: pendingFocusedAyah
-                            ?: actionHighlight
                             ?: playbackRef?.takeIf { player.active }
                             ?: bookmarkedTarget,
                         chromeVisible = chromeVisible,
@@ -965,10 +967,6 @@ private fun QuranApp(
                     quickAction?.let { target ->
                         val ref = target.ref
                         val targetSurah = surahs.getOrNull(ref.surah - 1) ?: return@let
-                        fun dismissActions() {
-                            quickAction = null
-                            actionHighlight = null
-                        }
                         var sharing by remember(target) { mutableStateOf(false) }
                         if (sharing) LaunchedEffect(target) {
                             // A page may contain several surahs. Never share a verse
@@ -983,26 +981,20 @@ private fun QuranApp(
                                 throw cancelled
                             } catch (_: Exception) {
                                 android.widget.Toast.makeText(context, ui(R.string.chapter_error), android.widget.Toast.LENGTH_SHORT).show()
-                                dismissActions()
+                                quickAction = null
                                 return@LaunchedEffect
                             }
-                            // Keep the highlight behind the chooser until it returns.
+                            sharingTarget = ref
                             quickAction = null
                             shareAyah(targetSurah, verse, source)
                         }
                         AyahQuickActions(
                             target, "${ref.surah}:${ref.ayah}" in bookmarks,
-                            dismiss = ::dismissActions,
-                            bookmark = {
-                                actionHighlight = ref
-                                toggleBookmark(ref.surah, ref.ayah)
-                            },
-                            share = {
-                                actionHighlight = ref
-                                sharing = true
-                            },
+                            dismiss = { quickAction = null },
+                            bookmark = { toggleBookmark(ref.surah, ref.ayah) },
+                            share = { sharing = true },
                             showPanel = {
-                                dismissActions()
+                                quickAction = null
                                 openPageAyah(ref)
                             }
                         )
@@ -1657,7 +1649,7 @@ private fun rememberPagePreviews(page: Int, visible: Boolean): Map<Int, Bitmap?>
 @Composable
 private fun MushafPage(
     page: Int, night: Boolean,
-    hitMap: MushafHitMap, previews: Map<Int, Bitmap?>, selectedAyah: VerseReference?,
+    hitMap: MushafHitMap, previews: Map<Int, Bitmap?>, bookmarks: Set<String>, selectedAyah: VerseReference?,
     chromeVisible: Boolean, onToggleControls: () -> Unit,
     onPrevious: () -> Unit, onNext: () -> Unit,
     onLongPressAt: (AyahActionTarget) -> Unit,
@@ -1695,16 +1687,7 @@ private fun MushafPage(
     }
     val latestLongPressAt by rememberUpdatedState(onLongPressAt)
     val latestToggleControls by rememberUpdatedState(onToggleControls)
-    val areas = remember(page, selectedAyah) {
-        selectedAyah?.let { hitMap.areasFor(page, it, MushafWidth, MushafHeight) }.orEmpty()
-    }
-    // Show generator bounds immediately. A cancelled scan cannot overwrite another selection.
-    var highlightAreas by remember(areas, page) { mutableStateOf(areas) }
-    LaunchedEffect(fullPage, areas, page) {
-        if (fullPage != null && areas.isNotEmpty()) {
-            highlightAreas = withContext(Dispatchers.Default) { MushafHighlight.tighten(fullPage, areas) }
-        }
-    }
+    val highlights = rememberPageHighlights(hitMap, page, bookmarks, selectedAyah, fullPage)
     val artworkPadding = 4.dp
     Surface(modifier.fillMaxWidth().padding(vertical = artworkPadding), color = pageColor) {
         Box(
@@ -1737,13 +1720,15 @@ private fun MushafPage(
             if (dragOffset > 0f && nextImage != null) {
                 MushafArtwork(
                     nextImage, hitMap.layoutFor(page + 1), night,
-                    Modifier.fillMaxSize().graphicsLayer { translationX = dragOffset - pageWidth }
+                    Modifier.fillMaxSize().graphicsLayer { translationX = dragOffset - pageWidth },
+                    rememberPageHighlights(hitMap, page + 1, bookmarks)
                 )
             }
             if (dragOffset < 0f && previousImage != null) {
                 MushafArtwork(
                     previousImage, hitMap.layoutFor(page - 1), night,
-                    Modifier.fillMaxSize().graphicsLayer { translationX = dragOffset + pageWidth }
+                    Modifier.fillMaxSize().graphicsLayer { translationX = dragOffset + pageWidth },
+                    rememberPageHighlights(hitMap, page - 1, bookmarks)
                 )
             }
             Column(
@@ -1782,7 +1767,7 @@ private fun MushafPage(
                         }
                 ) {
                     if (image == null) Loading()
-                    else MushafArtwork(image, layout, night, Modifier.matchParentSize(), highlightAreas)
+                    else MushafArtwork(image, layout, night, Modifier.matchParentSize(), highlights, selectedAyah)
                 }
             }
         }
