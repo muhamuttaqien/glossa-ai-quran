@@ -175,7 +175,8 @@
     <string name="translation_credit">الترجمة: %1$s</string>
     <string name="english_heading">الإنجليزية</string>
     <string name="indonesian_heading">الإندونيسية</string>
-    <string name="ayah_handle">اسحب إلى الأسفل هنا لإغلاق لوحة الآية</string>
+    <string name="ayah_handle">اسحب للأعلى لتوسيع لوحة الآية أو للأسفل لإغلاقها</string>
+    <string name="ayah_handle_expanded">اسحب للأسفل لتصغير لوحة الآية أو اسحب أكثر لإغلاقها</string>
     <string name="morphology">التحليل اللغوي</string>
     <string name="word">الكلمة %1$d</string>
     <string name="open_word">عرض الكلمة %1$d</string>

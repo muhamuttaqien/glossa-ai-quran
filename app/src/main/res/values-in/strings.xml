@@ -175,7 +175,8 @@
     <string name="translation_credit">Terjemahan: %1$s</string>
     <string name="english_heading">INGGRIS</string>
     <string name="indonesian_heading">INDONESIA</string>
-    <string name="ayah_handle">Geser ke bawah di sini untuk menutup panel ayat</string>
+    <string name="ayah_handle">Geser ke atas untuk memperbesar panel ayat atau ke bawah untuk menutupnya</string>
+    <string name="ayah_handle_expanded">Geser ke bawah untuk memperkecil panel ayat atau tarik lebih jauh untuk menutupnya</string>
     <string name="morphology">Morfologi</string>
     <string name="word">Kata ke-%1$d</string>
     <string name="open_word">Buka kata ke-%1$d</string>

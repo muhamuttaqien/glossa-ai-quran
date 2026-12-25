@@ -1245,7 +1245,7 @@ private fun QuranApp(
             if (paused || player.listenOptions?.totalPlays != 1) stopListen(reference)
             focusedAyah = null
             searchLanguage = null
-        }) {
+        }) { panelSize ->
             key(surah.number, ayah.number) {
                 var showArabic by remember { mutableStateOf(false) }
                 val referenceLabel = "\u2066${surah.number}:${ayah.number}\u2069"
@@ -1258,6 +1258,7 @@ private fun QuranApp(
                 AyahStudyPanel(
                     ayah.morphology,
                     Modifier.weight(1f, fill = false),
+                    panelSize = panelSize,
                     onOpenWord = { index ->
                         val title = "${surah.displayName(ui.language)} · $referenceLabel · ${ui(R.string.word, index + 1)}"
                         context.startActivity(GrammarActivity.intent(context, title, ayah.morphology[index]))

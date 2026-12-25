@@ -20,6 +20,46 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ReaderRegressionTest {
+    @Test fun onlyAnIntentionalPullChangesTheAyahPanelHeight() {
+        val drag = AyahHandleDrag(AyahAnchor.Compact, 400, 300, 72f)
+        assertEquals(-0.1f, drag.move(-30f), 0.001f)
+        assertEquals(AyahAnchor.Compact, drag.target())
+        assertEquals(-0.3f, drag.move(-60f), 0.001f)
+        assertEquals(AyahAnchor.Expanded, drag.target())
+        assertEquals(-1f, drag.move(-900f), 0f)
+        assertEquals(AyahAnchor.Expanded, drag.target())
+        assertEquals(0f, drag.move(300f), 0f)
+        assertEquals(AyahAnchor.Compact, drag.target())
+        assertEquals(0.2f, drag.move(80f), 0.001f)
+        assertEquals(AyahAnchor.Closed, drag.target())
+    }
+
+    @Test fun theExpandedHandleCanCollapseOrCloseInOneContinuousDrag() {
+        val drag = AyahHandleDrag(AyahAnchor.Expanded, 700, 300, 72f)
+        assertEquals(-1f, drag.move(-80f), 0f)
+        drag.move(50f)
+        assertEquals(AyahAnchor.Expanded, drag.target())
+        drag.move(30f)
+        assertEquals(AyahAnchor.Compact, drag.target())
+        assertEquals(0.1f, drag.move(260f), 0.001f)
+        assertEquals(AyahAnchor.Compact, drag.target())
+        assertEquals(1f, drag.move(500f), 0f)
+        assertEquals(AyahAnchor.Closed, drag.target())
+    }
+
+    @Test fun aShortWindowNeverOverflowsAndStillAllowsHandleDismissal() {
+        val small = AyahHandleDrag(AyahAnchor.Compact, 216, 28, 72f)
+        small.move(-16f)
+        assertEquals(AyahAnchor.Expanded, small.target())
+        for (anchor in listOf(AyahAnchor.Compact, AyahAnchor.Expanded)) {
+            val full = AyahHandleDrag(anchor, 240, 0, 72f)
+            assertEquals(0f, full.move(-70f), 0f)
+            assertEquals(anchor, full.target())
+            full.move(60f)
+            assertEquals(AyahAnchor.Closed, full.target())
+        }
+    }
+
     @Test fun pageSurfacesFollowTheThemeAndKeepBothTextLevelsReadable() {
         fun contrast(a: Color, b: Color): Float {
             val high = maxOf(a.luminance(), b.luminance())

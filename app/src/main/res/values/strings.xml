@@ -175,7 +175,8 @@
     <string name="translation_credit">Translation: %1$s</string>
     <string name="english_heading">ENGLISH</string>
     <string name="indonesian_heading">INDONESIAN</string>
-    <string name="ayah_handle">Swipe down here to close the ayah panel</string>
+    <string name="ayah_handle">Swipe up to expand the ayah panel or down to close it</string>
+    <string name="ayah_handle_expanded">Swipe down to reduce the ayah panel or pull farther to close it</string>
     <string name="morphology">Morphology</string>
     <string name="word">Word %1$d</string>
     <string name="open_word">Open word %1$d</string>
