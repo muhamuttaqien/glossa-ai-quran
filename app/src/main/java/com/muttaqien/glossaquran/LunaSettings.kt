@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -38,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -194,10 +196,15 @@ internal fun LunaSettings(
     }
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
+    // Full-width dialogs can measure against the entire display. Reserve the
+    // system bars and keyboard outside the surface, then cap its natural height.
+    val maxPanelHeight = (LocalConfiguration.current.screenHeightDp.dp * .80f).coerceIn(340.dp, 660.dp)
     AlertDialog(
-        modifier = Modifier.padding(horizontal = 14.dp).widthIn(max = 560.dp).fillMaxWidth(),
+        modifier = Modifier.safeDrawingPadding().padding(horizontal = 14.dp, vertical = 12.dp)
+            .widthIn(max = 560.dp).fillMaxWidth().heightIn(max = maxPanelHeight),
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
             securePolicy = SecureFlagPolicy.SecureOn
         ),
         onDismissRequest = { if (!busy) dismiss() },
@@ -282,8 +289,8 @@ internal fun LunaSettings(
                             Text(it, Modifier.padding(bottom = 10.dp), style = type.bodySmall, color = colors.error)
                         }
                     }
+                    GlossaLimits(access)
                 }
-                if (provider == null) GlossaLimits(access)
                 ChoiceRow(
                     ui(R.string.reply_language), LunaLanguage.entries, language,
                     label = { item ->
@@ -316,9 +323,7 @@ internal fun LunaSettings(
                     Switch(autoNotes, null, enabled = !busy, modifier = Modifier.scale(0.78f))
                 }
                 if (provider == null) {
-                    Text(ui(R.string.tafsir_context_title), Modifier.padding(top = 10.dp), style = type.labelLarge)
-                    Text(ui(R.string.tafsir_context), Modifier.padding(top = 6.dp),
-                        style = type.bodySmall, color = colors.onSurfaceVariant)
+                    TafsirInfo()
                     TafsirSources(lastSources)
                 }
                 if (manageKey && provider != null) {
