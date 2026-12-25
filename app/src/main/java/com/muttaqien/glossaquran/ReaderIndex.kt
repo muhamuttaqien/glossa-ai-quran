@@ -23,6 +23,12 @@ internal inline fun VerseReference.canUpdateProgress(
     readerOpen: Boolean, currentPage: Int, pageFor: (VerseReference) -> Int?
 ): Boolean = readerOpen && pageFor(this) == currentPage
 
+// A partial page has a retry row before its cards. Keep it visible when the target is missing.
+internal fun List<VerseReference>.translationStart(target: VerseReference, hasRetryRow: Boolean): Int {
+    val index = indexOf(target)
+    return if (index < 0) 0 else if (hasRetryRow) index + 1 else index
+}
+
 // A missing translation must not hide the other surahs on the same printed page.
 internal suspend fun availablePageChapters(
     references: List<VerseReference>, load: suspend (Int) -> Chapter?

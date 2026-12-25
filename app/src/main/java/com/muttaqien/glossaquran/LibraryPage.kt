@@ -7,17 +7,17 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
@@ -30,6 +30,18 @@ import androidx.compose.ui.unit.dp
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+
+private val selectedVerseSaver = listSaver<VerseReference?, Int>(
+    save = { if (it == null) emptyList() else listOf(it.surah, it.ayah) },
+    restore = { VerseReference(it[0], it[1]) }
+)
+
+private data class NoteDraft(val id: String, val title: String, val body: String)
+
+private val draftSaver = listSaver<NoteDraft?, String>(
+    save = { if (it == null) emptyList() else listOf(it.id, it.title, it.body) },
+    restore = { NoteDraft(it[0], it[1], it[2]) }
+)
 
 @Composable
 internal fun LibraryPage(
@@ -47,7 +59,7 @@ internal fun LibraryPage(
         }
     }
     val revision by notes.revision.collectAsState()
-    var selected by remember { mutableStateOf<VerseReference?>(null) }
+    var selected by rememberSaveable(stateSaver = selectedVerseSaver) { mutableStateOf<VerseReference?>(null) }
     val ref = selected
     var retry by remember { mutableIntStateOf(0) }
     var groups by remember { mutableStateOf<List<NoteGroup>?>(null) }
@@ -60,7 +72,10 @@ internal fun LibraryPage(
             if (ref == null) groups = notes.groups()
             else {
                 entries = notes.forVerse(ref)
-                if (entries.isNullOrEmpty()) selected = null
+                if (entries.isNullOrEmpty()) {
+                    groups = null
+                    selected = null
+                }
             }
         } catch (e: CancellationException) {
             throw e
@@ -68,15 +83,48 @@ internal fun LibraryPage(
             failed = true
         }
     }
-    BackHandler(ref != null) { selected = null }
     if (ref != null) {
-        Column(modifier.fillMaxWidth()) {
+        // Keep the draft and pending write alive when a card scrolls out of composition.
+        val state = rememberLazyListState()
+        val scope = rememberCoroutineScope()
+        var draft by rememberSaveable(ref, stateSaver = draftSaver) { mutableStateOf<NoteDraft?>(null) }
+        var saving by remember { mutableStateOf(false) }
+        var saveFailed by remember { mutableStateOf(false) }
+        fun changeDraft(value: NoteDraft?) {
+            draft = value
+            saveFailed = false
+        }
+        fun save(note: StudyNote, heading: String) {
+            val edit = draft ?: return
+            if (saving || edit.id != note.id) return
+            saving = true
+            scope.launch {
+                try {
+                    notes.update(note.edited(heading, edit.title, edit.body))
+                    changeDraft(null)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    saveFailed = true
+                } finally {
+                    saving = false
+                }
+            }
+        }
+        BackHandler {
+            if (!saving) {
+                if (draft != null) changeDraft(null) else selected = null
+            }
+        }
+        Column(modifier.fillMaxWidth().imePadding()) {
             if (failed) NotesRetry { retry++ }
             else if (entries == null) LinearProgressIndicator(Modifier.fillMaxWidth())
-            else LazyColumn(contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            else LazyColumn(state = state, contentPadding = PaddingValues(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(entries.orEmpty(), key = { it.id }) { note ->
                     val chapter = surahs[note.ref.surah - 1]
-                    NoteCard(note, notes, chapter) { open(chapter, note.ref.ayah) }
+                    NoteCard(note, notes, chapter, draft, saving, saveFailed,
+                        change = ::changeDraft, save = { save(note, it) }) { open(chapter, note.ref.ayah) }
                 }
             }
         }
@@ -119,14 +167,19 @@ private fun LibraryFilter(selected: Int, onSelect: (Int) -> Unit) {
     ) {
         listOf(R.string.bookmark_settings, R.string.notes).forEachIndexed { index, label ->
             val active = selected == index
+            val fill by animateColorAsState(
+                if (active) colors.surfaceBright else colors.surfaceBright.copy(alpha = 0f),
+                label = "Library selection"
+            )
             Text(
                 ui(label),
                 Modifier.weight(1f).clip(shape)
-                    .background(if (active) colors.surfaceBright else Color.Transparent)
+                    .background(fill)
                     .selectable(active, role = Role.RadioButton) { onSelect(index) }
                     .heightIn(min = 48.dp).wrapContentHeight().padding(horizontal = 8.dp, vertical = 6.dp),
                 color = if (active) colors.onSurface else colors.onSurfaceVariant,
-                style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                 textAlign = TextAlign.Center
             )
         }
@@ -141,7 +194,10 @@ private fun NotesRetry(retry: () -> Unit) {
 }
 
 @Composable
-private fun NoteCard(note: StudyNote, notes: StudyNotes, surah: Surah, read: () -> Unit) {
+private fun NoteCard(
+    note: StudyNote, notes: StudyNotes, surah: Surah, draft: NoteDraft?, saving: Boolean, saveFailed: Boolean,
+    change: (NoteDraft?) -> Unit, save: (String) -> Unit, read: () -> Unit
+) {
     val ui = LocalUi.current
     val topic = remember(note.title, surah) { note.topic(surah) }
     val heading = topic.ifBlank { ui(R.string.note_fallback) }
@@ -149,26 +205,48 @@ private fun NoteCard(note: StudyNote, notes: StudyNotes, surah: Surah, read: () 
     val type = MaterialTheme.typography
     val colors = MaterialTheme.colorScheme
     var menu by remember { mutableStateOf(false) }
-    var edit by remember { mutableStateOf(false) }
+    val edit = draft?.takeIf { it.id == note.id }
     var remove by remember { mutableStateOf(false) }
     Surface(shape = RoundedCornerShape(16.dp), color = colors.surfaceContainer) {
         Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 16.dp)) {
+            if (edit != null) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(edit.title, { if (it.length <= 100) change(edit.copy(title = it)) },
+                        modifier = Modifier.fillMaxWidth(), label = { Text(ui(R.string.note_title)) },
+                        textStyle = type.titleMedium.copy(textDirection = TextDirection.Content),
+                        singleLine = true, enabled = !saving)
+                    OutlinedTextField(edit.body, { if (it.length <= 16000) change(edit.copy(body = it)) },
+                        modifier = Modifier.fillMaxWidth(), label = { Text(ui(R.string.notes)) },
+                        textStyle = type.bodyLarge.copy(textDirection = TextDirection.Content),
+                        minLines = 4, maxLines = 10, enabled = !saving)
+                    if (saveFailed) Text(ui(R.string.note_error), color = colors.error)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(enabled = !saving, onClick = { change(null) }) {
+                            Text(ui(R.string.cancel), color = colors.onSurfaceVariant)
+                        }
+                        TextButton(enabled = !saving && validNoteText(edit.title, edit.body),
+                            onClick = { save(heading) }) { Text(ui(R.string.save)) }
+                    }
+                }
+                return@Column
+            }
             Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(heading, Modifier.weight(1f), style = type.titleMedium.copy(textDirection = TextDirection.Content),
                     fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Box {
+                if (draft == null) Box {
                     MenuButton(ui(R.string.note_actions)) { menu = true }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(text = { Text(ui(R.string.note_edit)) }, onClick = {
                             menu = false
-                            edit = true
+                            change(NoteDraft(note.id, heading, note.body))
                         })
-                        DropdownMenuItem(text = { Text(ui(R.string.note_delete), color = colors.error) }, onClick = {
+                        DropdownMenuItem(text = { Text(ui(R.string.note_delete)) }, onClick = {
                             menu = false
                             remove = true
                         })
-                        DropdownMenuItem(text = { Text(ui(R.string.note_read)) }, onClick = {
+                        DropdownMenuItem(text = { Text(ui(R.string.note_read), color = colors.primary) }, onClick = {
                             menu = false
                             read()
                         })
@@ -181,46 +259,36 @@ private fun NoteCard(note: StudyNote, notes: StudyNotes, surah: Surah, read: () 
             }
         }
     }
-    if (edit || remove) {
-        var title by remember { mutableStateOf(heading) }
-        var body by remember { mutableStateOf(note.body) }
+    if (remove) {
         var busy by remember { mutableStateOf(false) }
         var failed by remember { mutableStateOf(false) }
-        fun close() { edit = false; remove = false }
         AlertDialog(
-            onDismissRequest = { if (!busy) close() },
-            title = { Text(ui(if (remove) R.string.note_confirm else R.string.note_edit)) },
+            onDismissRequest = { if (!busy) remove = false },
+            title = { Text(ui(R.string.note_confirm)) },
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (remove) Text(heading) else {
-                        OutlinedTextField(title, { if (it.length <= 100) title = it },
-                            label = { Text(ui(R.string.note_title)) }, singleLine = true, enabled = !busy)
-                        OutlinedTextField(body, { if (it.length <= 16000) body = it },
-                            label = { Text(ui(R.string.notes)) }, minLines = 4, maxLines = 10, enabled = !busy)
-                    }
+                Column {
+                    Text(heading)
                     if (failed) Text(ui(R.string.note_error), color = colors.error)
                 }
             },
             confirmButton = {
-                TextButton(enabled = !busy && (remove || validNoteText(title, body)), onClick = {
+                TextButton(enabled = !busy, onClick = {
                     busy = true
                     scope.launch {
                         try {
-                            if (remove) notes.remove(note)
-                            else {
-                                val savedTitle = if (title == heading) note.title else title.trim()
-                                notes.update(note.copy(title = savedTitle, body = body.trim()))
-                            }
-                            close()
+                            notes.remove(note)
+                            remove = false
                         } catch (e: CancellationException) {
                             throw e
                         } catch (_: Exception) {
                             failed = true
                         } finally { busy = false }
                     }
-                }) { Text(ui(if (remove) R.string.note_delete else R.string.save)) }
+                }) { Text(ui(R.string.note_delete), color = colors.onSurface) }
             },
-            dismissButton = { TextButton(enabled = !busy, onClick = ::close) { Text(ui(R.string.cancel)) } }
+            dismissButton = {
+                TextButton(enabled = !busy, onClick = { remove = false }) { Text(ui(R.string.cancel)) }
+            }
         )
     }
 }

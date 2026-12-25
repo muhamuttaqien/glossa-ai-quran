@@ -18,6 +18,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ReaderRegressionTest {
+    @Test fun translationStartsAtTheRequestedAyahOnMixedPages() {
+        val cards = listOf(VerseReference(112, 1), VerseReference(113, 1), VerseReference(114, 1))
+        assertEquals(1, cards.translationStart(VerseReference(113, 1), false))
+        assertEquals(3, cards.translationStart(VerseReference(114, 1), true))
+        assertEquals(0, cards.translationStart(VerseReference(113, 2), true))
+    }
+
     @Test fun openingOnlyPlaysOnFreshLauncherStarts() {
         assertTrue(shouldShowOpening(false, Intent.ACTION_MAIN, Intent.FLAG_ACTIVITY_NEW_TASK))
         assertFalse(shouldShowOpening(true, Intent.ACTION_MAIN, 0))
@@ -102,6 +109,7 @@ class ReaderRegressionTest {
         val edition = TranslationBook("sample", listOf(SearchText("a cached translation")))
         val book = SearchIndex(listOf(Surah(1, "", "", 1, "")), english = edition)
         assertEquals(VerseReference(1, 1), finder.find("cached translation", { book }, null).destination)
+        assertEquals(VerseReference(1, 1), finder.find("cached", { book }, null).destination)
     }
 
     @Test fun submittedDescriptionsUseAiBeforeLocalMatchesExceptForReferencesAndCache() = runBlocking {
@@ -113,6 +121,7 @@ class ReaderRegressionTest {
             listOf(AyahCandidate("2:153", "استعينوا بالصبر والصلاة"))
         }
         assertEquals(VerseReference(2, 255), search("٢:٢٥٥").destination)
+        assertEquals(VerseReference(2, 255), search("\u2066٢\u200F：٢٥٥\u2069").destination)
         assertTrue(search("2:287").hits.isEmpty())
         assertEquals(0, requests)
         val first = search("patience during hardship")

@@ -163,6 +163,7 @@
     <string name="listen_speed">Playback speed</string>
     <string name="stop">Stop</string>
     <string name="share">Share</string>
+    <string name="share_failed">Sharing is unavailable on this device.</string>
     <string name="arabic">Arabic</string>
     <string name="translation_credit">Translation: %1$s</string>
     <string name="english_heading">ENGLISH</string>
