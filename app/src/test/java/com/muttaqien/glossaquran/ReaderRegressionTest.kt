@@ -2,6 +2,8 @@ package com.muttaqien.glossaquran
 
 import android.content.Intent
 import android.view.KeyEvent
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextRange
@@ -18,6 +20,27 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ReaderRegressionTest {
+    @Test fun pageSurfacesFollowTheThemeAndKeepBothTextLevelsReadable() {
+        fun contrast(a: Color, b: Color): Float {
+            val high = maxOf(a.luminance(), b.luminance())
+            val low = minOf(a.luminance(), b.luminance())
+            return (high + 0.05f) / (low + 0.05f)
+        }
+        for (theme in ReadingTheme.entries) {
+            val colors = readerPalette(theme)
+            val surfaces = listOf(colors.background, colors.surface, colors.surfaceContainer,
+                colors.surfaceVariant, colors.surfaceBright)
+            for (surface in surfaces) {
+                assertEquals(theme.name, theme == ReadingTheme.Dark, surface.luminance() < 0.5f)
+                assertTrue(theme.name, contrast(surface, colors.onSurface) >= 4.5f)
+                assertTrue(theme.name, contrast(surface, colors.onSurfaceVariant) >= 4.5f)
+            }
+        }
+        val light = readerPalette(ReadingTheme.Light).background
+        val sepia = readerPalette(ReadingTheme.Sepia).background
+        assertTrue(sepia.red - sepia.blue > light.red - light.blue)
+    }
+
     @Test fun translationStartsAtTheRequestedAyahOnMixedPages() {
         val cards = listOf(VerseReference(112, 1), VerseReference(113, 1), VerseReference(114, 1))
         assertEquals(1, cards.translationStart(VerseReference(113, 1), false))

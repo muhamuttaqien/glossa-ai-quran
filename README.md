@@ -43,13 +43,13 @@ Turn on **Daily reminder** in **Settings → Reading** and choose a local time (
 ## Read, study, and listen
 
 - **Read offline.** A circle beside the juz number marks the current section (¼, ½, ¾, or full). Enable **Volume Key Navigation** in Reading settings to turn pages with the volume buttons. Browse by surah or juz, jump to `2:255`, or search Arabic text. In **Arabic** search, terms such as `human` and `manusia` find the same verses using a built-in index of word meanings and synonyms.
-- **Library → Bookmarks.** Tapping the bookmark icon closes the menu. Saved ayahs stay highlighted in the Mushaf and appear in the Library in Mushaf order with a white ribbon.
+- **Library → Bookmarks.** Tapping the bookmark icon closes the menu. Saved ayahs stay highlighted in the Mushaf and appear in the Library in Mushaf order with a solid ribbon.
 - **Library → Notes.** Revisit AI answers grouped by ayah. Use ⋮ to edit a note directly on its card, delete it or read the ayah. The model suggests a title and decides relevance in the same response. The app saves the answer locally without your question. Turn off **Automatically save notes** in Glossa AI settings at any time. The hosted option needs a [compatible server](server/README.md).
 - **Translation** offers English, Indonesian, or both. The first full translation search downloads and caches both editions.
 - **Morphology** covers 77,429 word entries across all 30 juz. Tap a word to explore grammar notes and examples from a glossary of 169 terms.
 - In the ayah panel, tap **Show Arabic**, then the speaker at the end of the ayah to listen and reveal the audio controls. **Play** continues through the surah. Select one of six reciters, repeat an ayah range, adjust listening speed, or download recitations over Wi-Fi for offline use. If Wi-Fi drops, reconnect and resume to skip saved ayahs. Streaming can still use mobile data.
 
-Choose English, Indonesian, or Arabic for the interface. Home and search stay dark. Choose Light, Sepia, or Dark for reading and settings. Back up or restore bookmarks and notes separately under **Settings → Library**.
+Choose English, Indonesian, or Arabic for the interface. Light, Sepia and Dark apply across the app. Headers, playback controls and system bars stay dark. Back up or restore bookmarks and notes separately under **Settings → Library**.
 
 ## Choose an AI provider
 

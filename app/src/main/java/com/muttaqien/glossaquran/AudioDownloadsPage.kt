@@ -77,13 +77,15 @@ internal fun AudioDownloadsPage(
             dismissButton = { TextButton(onClick = { removing = null }) { Text(ui(R.string.cancel)) } }
         )
     }
-    Surface(Modifier.fillMaxSize(), color = colors.background) {
-        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                BackButton(ui(R.string.back), back)
-                Text(ui(R.string.download_audio), Modifier.weight(1f).semantics { heading() },
-                    style = type.titleMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-                Spacer(Modifier.width(48.dp))
+    ThemedPage {
+        Column(Modifier.fillMaxSize()) {
+            DarkHeader {
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BackButton(ui(R.string.back), back)
+                    Text(ui(R.string.download_audio), Modifier.weight(1f).semantics { heading() },
+                        style = type.titleMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                    Spacer(Modifier.width(48.dp))
+                }
             }
             val inset = Modifier.fillMaxWidth().padding(horizontal = 18.dp)
             Box(inset.padding(vertical = 8.dp)) {

@@ -26,7 +26,7 @@ class GrammarActivity : ComponentActivity() {
         }
         val settings = AppPreferences(applicationContext)
         val night = settings.theme == ReadingTheme.Dark
-        val bars = if (night) SystemBarStyle.dark(0) else SystemBarStyle.light(0, 0)
+        val bars = SystemBarStyle.dark(0)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         setContent {
             AppTheme(settings.theme, settings.language) {

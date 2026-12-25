@@ -4,7 +4,7 @@
 
 - Open **Settings** from the **⋮** icon next to Search or the reader’s **⋮ → Settings**. Choose the app language, select Light, Sepia or Dark, configure Glossa AI, or read a brief About section with the installed version. Optionally keep the screen on in the reader. This is off by default. Tap **About Glossa AI → GitHub** to open the public repository. Preferences are saved on the device.
 - Changing **App language** to English or Indonesian also selects the corresponding translation. Switching to Arabic selects English + Indonesian. You can override this under **⋮ → Translation language**. The override survives restarts until you change the app language again. The AI reply language setting stays independent. The Arabic interface reads right to left. Devices with the previous Japanese setting switch to Arabic. Morphology follows the app language independently of the translation and AI settings.
-- The launch screen, home tabs and search stay dark. The reader, ayah panels and Settings use your saved theme.
+- The launch screen, headers, reader playback bar and system bars stay dark. Home lists, Library, search results, the tour, the reader, ayah panels and Settings follow your selected theme.
 - The first time you launch the app with the tour installed, swipe or tap **Next** to explore Glossa AI in five steps. A brief overview of translations, recitations and bookmarks leads into Ayah of the Day, AI Search, Ayah Chat and Notes. **Skip** or **Done** stops the tour from opening automatically. You can replay it from **Settings → About Glossa AI → Glossa AI tour**. The tour runs offline and uses no AI quota. Opening a daily notification goes straight to the ayah.
 - Tap **Surah**, **Juz** or **Library** to switch lists immediately with a brief ripple. Each tab keeps its scroll position. The three lists share the same daily banner, so switching tabs or scrolling back to the top keeps the daily selection and artwork in place. Tap the search icon next to Settings on any tab to open **Search in the Qur'an**. Back from a verse restores the search. Close search with the back arrow to return to the original tab.
 
@@ -45,7 +45,7 @@ The app checks suggested references and Arabic excerpts against the bundled Hafs
 
 ## Bookmarks
 
-- In **Library → Bookmarks**, each row shows the surah name above the verse number, with a white ribbon at the end. Tap the row to open the saved ayah in the Mushaf.
+- In **Library → Bookmarks**, each row shows the surah name above the verse number, with a solid ribbon that contrasts with the page. Tap the row to open the saved ayah in the Mushaf.
 - **Settings → Library** can back up verse references to a local text file and restore them without replacing existing bookmarks. Only references are exported.
 - Save verse bookmarks, resume from the last selected or played verse or the last swiped Mushaf page, share a verse, and switch between Light, Sepia and Dark. Each translation card’s ⋮ menu lists Bookmark, Share and Listen in that order. Listen is red when available and plays only that card’s ayah once, even if a repeating range was playing. Light is the default.
 

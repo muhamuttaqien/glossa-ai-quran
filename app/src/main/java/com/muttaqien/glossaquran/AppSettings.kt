@@ -180,13 +180,15 @@ internal fun AppSettingsPage(
     var editLuna by remember { mutableStateOf(false) }
     if (editLuna) LunaSettings(luna, manageKey = true) { editLuna = false }
 
-    Surface(Modifier.fillMaxSize(), color = colors.background) {
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                BackButton(ui(R.string.back), back)
-                Text(ui(R.string.settings), Modifier.weight(1f).semantics { heading() },
-                    textAlign = TextAlign.Center, style = type.titleMedium, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.width(48.dp))
+    ThemedPage {
+        Column(Modifier.fillMaxSize()) {
+            DarkHeader {
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BackButton(ui(R.string.back), back)
+                    Text(ui(R.string.settings), Modifier.weight(1f).semantics { heading() },
+                        textAlign = TextAlign.Center, style = type.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.width(48.dp))
+                }
             }
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 28.dp),

@@ -76,6 +76,8 @@ internal fun LibraryVerseRow(
 
 @Composable
 private fun BookmarkRibbon() {
+    val colors = MaterialTheme.colorScheme
+    val tint = if (colors.background == Color.Black) Color.White else colors.onSurface
     Spacer(Modifier.size(20.dp).drawWithCache {
         val unit = size.minDimension / 20f
         val ribbon = Path().apply {
@@ -88,6 +90,6 @@ private fun BookmarkRibbon() {
             lineTo(10f * unit, 15f * unit)
             close()
         }
-        onDrawBehind { drawPath(ribbon, Color.White) }
+        onDrawBehind { drawPath(ribbon, tint) }
     })
 }
