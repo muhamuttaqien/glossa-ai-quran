@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.muttaqien.quranreader"
+    namespace = "com.muttaqien.glossaquran"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.muttaqien.quranreader"
+        applicationId = "com.muttaqien.glossaquran"
         minSdk = 26
         targetSdk = 35
         versionCode = 5

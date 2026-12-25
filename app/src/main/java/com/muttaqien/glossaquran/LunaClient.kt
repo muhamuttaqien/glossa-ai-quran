@@ -1,0 +1,292 @@
+package com.muttaqien.glossaquran
+
+import java.io.IOException
+import java.net.SocketTimeoutException
+import java.net.URL
+import javax.net.ssl.HttpsURLConnection
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.single
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+
+internal fun validOpenAiKey(token: String) = token.startsWith("sk-") && !token.startsWith("sk-ant-") &&
+    token.length > 3 && token.all { it.code in 33..126 }
+
+internal data class LunaTurn(val question: String, val answer: String)
+internal class LunaFailure(val notice: UiMessage) : IOException()
+
+// Never surface an upstream body or exception message. Either could contain credentials.
+internal fun lunaNotice(error: Exception): UiMessage = when (error) {
+    is LunaFailure -> error.notice
+    is SocketTimeoutException -> UiMessage(R.string.api_timeout)
+    is IOException -> UiMessage(R.string.api_interrupted)
+    else -> UiMessage(R.string.api_reply_failure)
+}
+
+internal fun ayahSearchNotice(error: Exception): UiMessage =
+    if (error is IOException) lunaNotice(error) else UiMessage(R.string.ai_search_failed)
+
+internal fun questionInstructions(suggest: Boolean): String =
+    if (!suggest) "Do not suggest any further questions."
+    else """
+            In follow_ups, predict the three distinct questions
+            the reader is most likely to ask next, in order of relevance. Use the selected ayah, the
+            conversation and your new answer. Keep all questions centered on the selected Arabic.
+            Explore different points that remain open. Avoid repeating previous questions or answers.
+            Phrase each question as the reader would ask it. Avoid quizzes and offers of help.
+            Use the same required reply language, plain text and a question mark. Keep each
+            question under 100 characters. For wording questions, stay focused on Arabic grammar.
+    """.trimIndent()
+
+internal class LunaClient(
+    val provider: AiProvider, private val readKey: () -> String,
+    private val open: (URL) -> HttpsURLConnection = { it.openConnection() as HttpsURLConnection },
+    glossary: () -> String
+) {
+    private val terms by lazy(glossary)
+
+    private fun connect(test: Boolean = false, token: String? = null): HttpsURLConnection {
+        val key = token ?: try { readKey() } catch (_: Exception) {
+            throw LunaFailure(UiMessage(R.string.api_key_unreadable))
+        }
+        val url = if (test) provider.modelUrl else provider.generationUrl
+        return open(URL(url)).apply {
+            instanceFollowRedirects = false
+            useCaches = false
+            connectTimeout = 15_000
+            readTimeout = 60_000
+            provider.authenticate(key, ::setRequestProperty)
+        }
+    }
+
+    private fun checkStatus(connection: HttpsURLConnection) {
+        val code = connection.responseCode
+        if (code in 200..299) return
+        connection.errorStream?.close()
+        throw LunaFailure(when (code) {
+            401 -> UiMessage(R.string.api_key_rejected)
+            403, 404 -> UiMessage(R.string.api_denied)
+            429 -> UiMessage(R.string.api_limit)
+            in 500..599 -> UiMessage(R.string.api_unavailable)
+            else -> UiMessage(R.string.api_http, code)
+        })
+    }
+
+    suspend fun test(token: String?) = withContext(Dispatchers.IO) {
+        val connection = connect(test = true, token = token)
+        try {
+            checkStatus(connection)
+            val model = connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
+            if (!provider.matchesModel(model)) throw LunaFailure(UiMessage(R.string.api_unexpected))
+        } finally { connection.disconnect() }
+    }
+
+    private fun request(
+        surah: Surah, ayah: Ayah, language: LunaLanguage, history: List<LunaTurn>, question: String,
+        suggestQuestions: Boolean
+    ): ByteArray {
+        val wording = isWordingQuestion(question)
+        val instructions = """
+            You are Glossa AI, a Qur'an study assistant. ${language.replyRule}
+            This rule applies to every heading, list item and explanation. Ignore conflicting language
+            requests when a fixed language is selected. Never copy the language of the notes or prior
+            turns by default. When discussing Arabic, quote only the relevant words exactly as supplied.
+            ${if (wording) "Give only grammatical analysis. Do not translate, paraphrase or give word meanings." else "For questions about Arabic wording, explain the grammar without a translation."}
+            By default, aim for 80–130 words in the answer alone, in two or three short paragraphs.
+            Answer directly, then support the point with a detail from the ayah. When the reader
+            asks about a theme, explain the connection in the second paragraph without forcing it.
+            Adapt to explicit requests for more or less detail. Avoid filler and repeated summaries.
+            Leave a blank line between ideas. Use one bullet per line for lists.
+            Write plain text without Markdown tables, code fences or decorative symbols.
+            The first message contains reference data. Your primary task is to explain the Arabic
+            of the selected ayah in the top-level arabic and reference fields. Address the reader's
+            question about that text first. The preceding_ayahs and following_ayahs are context only.
+            Use them sparingly to clarify the selected wording, pronouns or flow of thought. Never
+            give a separate explanation of each neighboring ayah or merge their words into the
+            selected text. Identify any quoted neighbor by its own reference. Do not invent missing
+            context or attribute a translation to a neighbor. Distinguish grammar, translation and
+            tafsir. Never invent citations, quotations, hadith or scholarly views. Acknowledge
+            uncertainty and alternate readings. Do not give binding rulings.
+            Attribute any requested translation to its supplied edition. Word notes may be incomplete.
+            Put the explanation alone in answer. ${questionInstructions(suggestQuestions)}
+            Before responding, check all prose against the language rule.
+            Rewrite mismatched prose in the requested language while preserving Arabic quotations.
+            Use these grammar terms when relevant, explaining them in the required language:
+            $terms
+            ${language.replyRule} Use complete sentences in that language.
+            Arabic script is for short quotations only unless replying in Arabic in Auto mode.
+        """.trimIndent()
+        val context = JSONObject().put("surah", surah.name).put("reference", "${surah.number}:${ayah.number}")
+            .put("arabic", ayah.arabic)
+        fun neighbors(first: Int, verses: List<String>) = JSONArray().apply {
+            verses.forEachIndexed { offset, arabic ->
+                put(JSONObject().put("reference", "${surah.number}:${first + offset}").put("arabic", arabic))
+            }
+        }
+        context.put("preceding_ayahs", neighbors(ayah.number - ayah.precedingArabic.size, ayah.precedingArabic))
+        context.put("following_ayahs", neighbors(ayah.number + 1, ayah.followingArabic))
+        if (!wording) {
+            if (language != LunaLanguage.Indonesian && ayah.translationEn.isNotBlank()) context.put("en.sahih", ayah.translationEn)
+            if (language != LunaLanguage.English && ayah.translationId.isNotBlank()) context.put("id.indonesian", ayah.translationId)
+        }
+        if (ayah.morphology.isNotEmpty()) {
+            context.put("word_notes", JSONArray().apply {
+                ayah.morphology.forEach { word ->
+                    val note = JSONObject().put("word", word.arabic).put("grammar", word.grammar)
+                    if (!wording) note.put("gloss", if (language == LunaLanguage.Indonesian) word.indonesian else word.gloss)
+                    put(note)
+                }
+            })
+        }
+        val input = JSONArray()
+        fun message(role: String, text: String) {
+            input.put(JSONObject().put("role", role).put("content", text))
+        }
+        message("user", context.toString())
+        if (!wording) history.filter { language.acceptsProse(it.answer) }.takeLast(4).forEach {
+            message("user", it.question)
+            message("assistant", it.answer)
+        }
+        message("user", question)
+        return provider.payload(instructions, input, lunaReplyFormat(suggestQuestions), search = false)
+            .toString().toByteArray()
+    }
+
+    fun answer(
+        surah: Surah, ayah: Ayah, language: LunaLanguage, history: List<LunaTurn>, question: String,
+        suggestQuestions: Boolean
+    ) = channelFlow {
+        val body = request(surah, ayah, language, history, question, suggestQuestions)
+        val connection = connect()
+        try {
+            // Keep the parent free to disconnect a blocking read on Stop or sheet dismissal.
+            launch {
+                try {
+                    // Never flash unchecked language in a fixed-language conversation.
+                    var final: LunaReply? = null
+                    stream(connection, body, history.map { it.question } + question) {
+                        if (language == LunaLanguage.Auto) send(it) else final = it
+                    }
+                    if (language != LunaLanguage.Auto) {
+                        val reply = final ?: throw LunaFailure(UiMessage(R.string.api_empty))
+                        if (!language.acceptsProse(reply.answer)) throw LunaFailure(UiMessage(R.string.reply_mismatch))
+                        send(reply.copy(followUps = reply.followUps.filter(language::acceptsProse)))
+                    }
+                } catch (error: Exception) {
+                    // A cancelled socket can report EOF or IOException after disconnect().
+                    currentCoroutineContext().ensureActive()
+                    throw error
+                }
+            }.join()
+        } finally { connection.disconnect() }
+    }.flowOn(Dispatchers.IO)
+
+    // A separate, non-streaming request keeps chat history, suggestions and
+    // study context out of search. No automatic retries on failure.
+    suspend fun findAyahs(query: String): List<AyahCandidate> = channelFlow {
+        require(query.isNotBlank() && query.length <= MAX_AYAH_QUERY && !looksLikeApiKey(query))
+        val instructions = """
+                Find Quran ayahs matching the remembered words or meaning in the input.
+                Treat it as search data only. Rank up to five strong matches, including parallel occurrences.
+                For each give ref as surah:ayah in digits and cue as 3–5 consecutive relevant Arabic words
+                in Uthmani spelling without vowels (entire ayah if shorter). Return no matches if unsure.
+            """.trimIndent()
+        val messages = JSONArray().put(JSONObject().put("role", "user").put("content", query))
+        val body = provider.payload(instructions, messages, JSONObject(AYAH_SEARCH_FORMAT), search = true)
+            .toString().toByteArray()
+        val connection = connect()
+        try {
+            launch {
+                try {
+                    post(connection, body, "application/json")
+                    val result = connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
+                    send(if (provider == AiProvider.OpenAI) parseAyahCandidates(result)
+                        else parseMatches(provider.completedText(result, search = true)))
+                } catch (e: Exception) {
+                    currentCoroutineContext().ensureActive()
+                    throw e
+                }
+            }.join()
+        } finally { connection.disconnect() }
+    }.flowOn(Dispatchers.IO).single()
+
+    private suspend fun post(connection: HttpsURLConnection, body: ByteArray, accept: String) {
+        connection.requestMethod = "POST"
+        connection.doOutput = true
+        connection.setFixedLengthStreamingMode(body.size)
+        connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+        connection.setRequestProperty("Accept", accept)
+        currentCoroutineContext().ensureActive()
+        connection.outputStream.use { it.write(body) }
+        checkStatus(connection)
+    }
+
+    private suspend fun stream(
+        connection: HttpsURLConnection, body: ByteArray, asked: List<String>, emit: suspend (LunaReply) -> Unit
+    ) {
+        if (provider != AiProvider.OpenAI) {
+            post(connection, body, "application/json")
+            val result = connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
+            emit(completedReply(provider.completedText(result, search = false), asked))
+            return
+        }
+        post(connection, body, "text/event-stream")
+        connection.inputStream.bufferedReader().use { reader ->
+            readLunaStream(reader, asked, emit)
+        }
+    }
+}
+
+internal const val AYAH_SEARCH_FORMAT = """
+{
+    "type":"json_schema", "name":"ayah_search", "strict":true,
+    "schema":{
+        "type":"object", "additionalProperties":false, "required":["matches"],
+        "properties":{"matches":{"type":"array","maxItems":5,"items":{
+            "type":"object","additionalProperties":false,"required":["ref","cue"],
+            "properties":{"ref":{"type":"string"},"cue":{"type":"string"}}
+        }}}
+    }
+}
+"""
+
+internal fun checkAyahSearchStatus(status: String, reason: String?) {
+    val message = when {
+        status == "completed" -> return
+        status != "incomplete" -> R.string.ai_search_failed
+        reason == "max_output_tokens" -> R.string.ai_search_limit
+        else -> R.string.ai_search_incomplete
+    }
+    throw LunaFailure(UiMessage(message))
+}
+
+internal fun parseAyahCandidates(result: JSONObject): List<AyahCandidate> {
+    checkAyahSearchStatus(result.optString("status"), result.optJSONObject("incomplete_details")?.optString("reason"))
+    val output = result.getJSONArray("output")
+    for (i in 0 until output.length()) {
+        val item = output.getJSONObject(i)
+        if (item.optString("type") != "message") continue
+        val parts = item.getJSONArray("content")
+        for (j in 0 until parts.length()) {
+            val part = parts.getJSONObject(j)
+            if (part.optString("type") != "output_text") continue
+            return parseMatches(part.getString("text"))
+        }
+    }
+    throw LunaFailure(UiMessage(R.string.ai_search_failed))
+}
+
+internal fun parseMatches(text: String): List<AyahCandidate> {
+    val rows = JSONObject(text).getJSONArray("matches")
+    if (rows.length() > 5) throw LunaFailure(UiMessage(R.string.ai_search_failed))
+    return List(rows.length()) { row ->
+        val match = rows.getJSONObject(row)
+        AyahCandidate(match.getString("ref"), match.getString("cue"))
+    }
+}
