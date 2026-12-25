@@ -14,8 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -36,7 +34,7 @@ internal fun canonicalBookmarks(keys: Set<String>, surahs: List<Surah>): Set<Str
 
 @Composable
 internal fun BookmarkList(
-    bookmarks: Set<String>, surahs: List<Surah>, night: Boolean, modifier: Modifier,
+    bookmarks: Set<String>, surahs: List<Surah>, modifier: Modifier,
     readingHeader: @Composable () -> Unit, open: (Surah, Int) -> Unit
 ) {
     val ui = LocalUi.current
@@ -60,7 +58,7 @@ internal fun BookmarkList(
                     Text(ui(R.string.verse, ayah), fontSize = 13.sp, lineHeight = 18.sp,
                         color = colors.onSurfaceVariant)
                 }
-                BookmarkRibbon(night)
+                BookmarkRibbon()
             }
             HorizontalDivider(Modifier.padding(horizontal = 22.dp), color = colors.outlineVariant)
         }
@@ -68,8 +66,7 @@ internal fun BookmarkList(
 }
 
 @Composable
-private fun BookmarkRibbon(night: Boolean) {
-    val edge = MaterialTheme.colorScheme.onSurfaceVariant
+private fun BookmarkRibbon() {
     Spacer(Modifier.size(20.dp).drawWithCache {
         val unit = size.minDimension / 20f
         val ribbon = Path().apply {
@@ -82,11 +79,6 @@ private fun BookmarkRibbon(night: Boolean) {
             lineTo(10f * unit, 15f * unit)
             close()
         }
-        // Paint the edge first so the white fill stays identical on pale backgrounds.
-        val outline = Stroke(width = 2f * unit, join = StrokeJoin.Round)
-        onDrawBehind {
-            if (!night) drawPath(ribbon, edge, style = outline)
-            drawPath(ribbon, Color.White)
-        }
+        onDrawBehind { drawPath(ribbon, Color.White) }
     })
 }
