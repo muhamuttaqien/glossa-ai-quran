@@ -26,10 +26,10 @@
     <string name="glossa_invited">Akun Google ini memerlukan undangan untuk menggunakan Glossa AI API.</string>
     <string name="glossa_duplicate">Permintaan ini sudah diterima. Periksa sisa kuota di Pengaturan.</string>
     <string name="glossa_quota">Kuota mingguan habis. Cek sisa kuota di pengaturan Glossa AI.</string>
-    <string name="glossa_service_limit">Kuota bersama pekan ini habis. Kuota layanan diperbarui setiap Senin pukul 00.00 waktu Tokyo.</string>
+    <string name="glossa_service_limit">Kuota bersama pekan ini habis.</string>
     <string name="glossa_remaining">Sisa kuota pekan ini</string>
     <string name="glossa_balance">\u2066%1$d/%2$d\u2069</string>
-    <string name="glossa_privacy">Glossa meneruskan pencarian atau rujukan ayat, pertanyaan, dan percakapan terbaru ke OpenAI. Kuota Anda diperbarui setiap Senin pukul 00.00 (%1$s).</string>
+    <string name="glossa_privacy">Glossa meneruskan pencarian atau rujukan ayat, pertanyaan, dan percakapan terbaru ke OpenAI.</string>
     <string name="google_sign_in">Masuk dengan Google</string>
     <string name="google_sign_out">Keluar</string>
     <string name="google_sign_in_failed">Gagal masuk. Periksa koneksi dan akun Google Anda, lalu coba lagi.</string>

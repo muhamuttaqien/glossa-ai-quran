@@ -412,7 +412,7 @@ private fun GlossaLimits(access: LunaAccess) {
             }
             val hint = when {
                 balance?.capped == true -> ui(R.string.glossa_service_limit)
-                balance != null -> ui(R.string.glossa_privacy, "\u2066${balance.zone}\u2069")
+                balance != null -> ui(R.string.glossa_privacy)
                 access.hasEndpoint -> ui(R.string.glossa_login)
                 access.account != null -> ui(R.string.glossa_account_hint)
                 else -> ui(R.string.glossa_invite)
