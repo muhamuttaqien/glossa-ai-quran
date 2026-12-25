@@ -28,14 +28,18 @@ class ReaderRegressionTest {
     }
 
     @Test fun openingSettlesBeforeTheDashboardAppears() {
-        assertEquals(OpeningFrame(0f, 0f, 0f, 0f, 1f, 1f), openingFrame(0))
+        assertEquals(OpeningFrame(0f, 0f, 0f, 1f, 1f), openingFrame(0))
         assertTrue(openingFrame(850).lift > .5f)
-        assertTrue(openingFrame(1100).title > openingFrame(1100).tagline)
-        assertTrue(openingFrame(1800).tagline > openingFrame(1800).release)
-        assertEquals(OpeningFrame(1f, 1f, 1f, 1f, 1f, 1f), openingFrame(2350))
-        assertEquals(openingFrame(2350), openingFrame(5300))
+        for (ms in 0L..2400L step 16) {
+            val frame = openingFrame(ms)
+            if (frame.lift < 1f) assertEquals(0f, frame.title)
+            assertTrue(frame.title >= frame.tagline)
+        }
+        assertTrue(openingFrame(1800).title > openingFrame(1800).tagline)
+        assertEquals(OpeningFrame(1f, 1f, 1f, 1f, 1f), openingFrame(2400))
+        assertEquals(openingFrame(2400), openingFrame(5300))
         assertTrue(openingFrame(5900).artwork < openingFrame(5900).backdrop)
-        assertEquals(OpeningFrame(1f, 1f, 1f, 1f, 0f, 0f), openingFrame(OPENING_DURATION_MS))
+        assertEquals(OpeningFrame(1f, 1f, 1f, 0f, 0f), openingFrame(OPENING_DURATION_MS))
         assertEquals(openingFrame(OPENING_DURATION_MS), openingFrame(6600))
     }
 

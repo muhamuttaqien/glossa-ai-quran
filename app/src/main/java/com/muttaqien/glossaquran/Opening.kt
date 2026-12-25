@@ -10,6 +10,7 @@ import android.media.MediaPlayer
 import android.media.VolumeShaper
 import android.util.Log
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -35,12 +36,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 
 internal const val OPENING_DURATION_MS = 6_500L
-private const val REVEAL_END_MS = 2_350L
+private const val LIFT_END_MS = 1_360L
+private const val REVEAL_END_MS = 2_400L
 private const val EXIT_START_MS = OPENING_DURATION_MS - 1_100L
 
 internal data class OpeningFrame(
-    val lift: Float, val title: Float, val tagline: Float, val release: Float,
-    val artwork: Float, val backdrop: Float
+    val lift: Float, val title: Float, val tagline: Float, val artwork: Float, val backdrop: Float
 )
 
 // Each phase eases to rest at both ends. All values come from the same display frame.
@@ -50,10 +51,10 @@ internal fun openingFrame(elapsedMs: Long): OpeningFrame {
         return t * t * (3f - 2f * t)
     }
     return OpeningFrame(
-        lift = phase(180, 1_380),
-        title = phase(840, 1_640),
-        tagline = phase(1_150, 2_000),
-        release = phase(1_550, REVEAL_END_MS),
+        // Hold the text in its final position throughout the reveal.
+        lift = phase(180, LIFT_END_MS),
+        title = phase(LIFT_END_MS, 2_060),
+        tagline = phase(1_640, REVEAL_END_MS),
         artwork = 1f - phase(EXIT_START_MS, OPENING_DURATION_MS - 350),
         backdrop = 1f - phase(EXIT_START_MS + 280, OPENING_DURATION_MS)
     )
@@ -184,7 +185,7 @@ internal fun OpeningScreen(
         ) {
             Image(painterResource(R.mipmap.ic_launcher), contentDescription = null, modifier = Modifier.size(88.dp))
             Column(
-                Modifier.padding(top = 24.dp),
+                Modifier.padding(top = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text("Glossa AI Qur'an", Modifier.graphicsLayer { alpha = frame.value.title },
@@ -194,20 +195,11 @@ internal fun OpeningScreen(
                     Modifier.graphicsLayer { alpha = frame.value.tagline },
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("—", color = Color(0xFFE84D4D), fontSize = 24.sp, lineHeight = 32.sp)
+                    Spacer(Modifier.padding(vertical = 12.dp).size(24.dp, 2.dp).background(Color(0xFFE84D4D)))
                     Text("Discover, Understand,\nand Reflect on the Qur'an", color = Color(0xFFD1D1D4),
                         style = TextStyle(fontFamily = FontFamily.Serif, fontSize = 17.sp, lineHeight = 25.sp,
                             textAlign = TextAlign.Center, textDirection = TextDirection.Ltr))
                 }
-                Text(
-                    "Released on 1 Ramadan 1448 H",
-                    modifier = Modifier.padding(top = 20.dp).graphicsLayer { alpha = frame.value.release },
-                    color = Color(0xFFA6A6AC),
-                    style = TextStyle(
-                        fontSize = 12.sp, lineHeight = 18.sp, letterSpacing = .2.sp,
-                        textAlign = TextAlign.Center, textDirection = TextDirection.Ltr
-                    )
-                )
             }
         }
     }
