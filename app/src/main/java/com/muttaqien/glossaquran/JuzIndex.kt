@@ -1,6 +1,6 @@
 package com.muttaqien.glossaquran
 
-internal data class JuzSection(val code: String, val pages: IntRange)
+internal data class JuzSection(val juz: Int, val quarter: Int, val pages: IntRange)
 
 // Reading plan for the 604-page Madinah layout. The 20-page blocks start on
 // pages 2, 22, 42, …, 582. Attach the opening and closing pages to the ends.
@@ -9,7 +9,7 @@ internal val juzSections = List(30) { juzIndex ->
         val start = 2 + juzIndex * 20 + part * 5
         val first = if (start == 2) 1 else start
         val last = if (start == 597) 604 else start + 4
-        JuzSection("${juzIndex + 1}${'A' + part}", first..last)
+        JuzSection(juzIndex + 1, part + 1, first..last)
     }
 }
 

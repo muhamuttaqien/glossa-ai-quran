@@ -352,6 +352,15 @@ class ReaderRegressionTest {
         assertEquals(VerseReference(5, 82), juzStarts[6])
         assertEquals(122, juzSections[6].first().pages.first)
         assertEquals((1..604).toList(), juzSections.flatten().flatMap { it.pages })
+        assertEquals(1..6, juzSectionForPage(1)?.pages)
+        assertEquals(597..604, juzSectionForPage(604)?.pages)
+        juzSections.forEachIndexed { index, sections ->
+            assertEquals(listOf(1, 2, 3, 4), sections.map { it.quarter })
+            sections.forEach { section ->
+                assertEquals(index + 1, section.juz)
+                section.pages.forEach { page -> assertEquals(section, juzSectionForPage(page)) }
+            }
+        }
     }
 
     @Test fun studyDataCoversAllJuzAndReloadsOlderEntries() {
