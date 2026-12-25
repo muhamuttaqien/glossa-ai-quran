@@ -46,7 +46,7 @@ Turn on **Daily reminder** in **Settings → Reading** and choose a local time (
 - **Morphology** covers 77,429 word entries across all 30 juz. Tap a word to explore grammar notes and examples from a glossary of 169 terms.
 - **Listen** plays one ayah. **Play** continues through the surah. Select one of six reciters, repeat an ayah range, adjust listening speed, or download recitations over Wi-Fi for offline use. If Wi-Fi drops, reconnect and resume to skip saved ayahs. Streaming can still use mobile data.
 
-Choose English, Indonesian, or Arabic for the interface and a Light, Sepia, or Dark theme. Back up or restore saved ayahs under **Settings → Bookmarks**.
+Choose English, Indonesian, or Arabic for the interface. Home and search stay dark. Choose Light, Sepia, or Dark for reading and settings. Back up or restore saved ayahs under **Settings → Bookmarks**.
 
 ## Choose an AI provider
 

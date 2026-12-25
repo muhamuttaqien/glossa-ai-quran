@@ -197,9 +197,9 @@ private data class PageTranslation(
 )
 
 @Composable
-private fun ReaderChrome(content: @Composable () -> Unit) {
+private fun ReaderChrome(containerColor: Color = CardsBlack, content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = ReaderChromeScheme) {
-        Surface(color = CardsBlack) { content() }
+        Surface(color = containerColor) { content() }
     }
 }
 
@@ -741,14 +741,14 @@ private fun QuranApp(
             onDispose { volumeNavigation.turn = null }
         }
     }
-    val darkSystemBars = reading || night
+    val darkSystemBars = !showSettings || night
     val systemBarColor = if (darkSystemBars) Background else MaterialTheme.colorScheme.background
     SideEffect { window.decorView.keepScreenOn = reading && settings.keepAwake }
     ReaderSystemBars(window, opening, systemBarColor, darkSystemBars)
 
     Scaffold(
         modifier = if (opening != null || showSettings || focusedAyah != null) Modifier.clearAndSetSemantics { } else Modifier,
-        containerColor = if (selected != null) Background else MaterialTheme.colorScheme.background
+        containerColor = Background
     ) { padding ->
         val readerSurah = selected
         if (readerSurah == null) {
@@ -774,7 +774,6 @@ private fun QuranApp(
                 },
                 openSettings = { showSettings = true },
                 indexTabState = indexTabState, openSectionPage = ::openSectionPage,
-                night = night,
                 modifier = Modifier.padding(padding)
             )
         } else {
@@ -1295,37 +1294,34 @@ private fun IndexScreen(
     open: (Surah, Int) -> Unit, openBookmarked: (Surah, Int) -> Unit,
     openJuz: (Int) -> Unit, openSettings: () -> Unit,
     indexTabState: SaveableStateHolder, openSectionPage: (Int) -> Unit,
-    night: Boolean,
     modifier: Modifier = Modifier
-) {
+) = ReaderChrome(containerColor = Background) {
     val ui = LocalUi.current
     val tabs = listOf(R.string.surah_tab, R.string.juz_tab, R.string.bookmarks_tab)
     val focus = LocalFocusManager.current
     Column(modifier.fillMaxSize()) {
         if (searchInput != null && surahs.isNotEmpty()) {
             indexTabState.SaveableStateProvider("search") {
-                SurahSearch(repository, luna, surahs, night, settings.translation, searchInput, searchResults, changeSearch, closeSearch, open, openVerse)
+                SurahSearch(repository, luna, surahs, settings.translation, searchInput, searchResults, changeSearch, closeSearch, open, openVerse)
             }
             return@Column
         }
-        ReaderChrome {
-            Column(Modifier.background(SurfaceBlack)) {
-                Row(Modifier.fillMaxWidth().padding(start = 22.dp, top = 19.dp, end = 4.dp, bottom = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Glossa AI", color = TextWhite, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-                        Text(ui(R.string.index_caption), color = TextWhite.copy(alpha = 0.62f), fontSize = 11.sp)
-                    }
-                    IconButton(onClick = { changeSearch("") }, enabled = surahs.isNotEmpty()) {
-                        Icon(Icons.Filled.Search, ui(R.string.search_quran), tint = TextWhite, modifier = Modifier.size(23.dp))
-                    }
-                    MenuButton(ui(R.string.settings), openSettings)
+        Column(Modifier.background(SurfaceBlack)) {
+            Row(Modifier.fillMaxWidth().padding(start = 22.dp, top = 19.dp, end = 4.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Glossa AI", color = TextWhite, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+                    Text(ui(R.string.index_caption), color = TextWhite.copy(alpha = 0.62f), fontSize = 11.sp)
                 }
-                ReaderTabs(tabs, tab, home = true) { index ->
-                    if (index != tab) {
-                        focus.clearFocus()
-                        onTab(index)
-                    }
+                IconButton(onClick = { changeSearch("") }, enabled = surahs.isNotEmpty()) {
+                    Icon(Icons.Filled.Search, ui(R.string.search_quran), tint = TextWhite, modifier = Modifier.size(23.dp))
+                }
+                MenuButton(ui(R.string.settings), openSettings)
+            }
+            ReaderTabs(tabs, tab, home = true) { index ->
+                if (index != tab) {
+                    focus.clearFocus()
+                    onTab(index)
                 }
             }
         }
@@ -1343,7 +1339,7 @@ private fun IndexScreen(
                     ReadingBanner(
                         title = ui(R.string.continue_reading),
                         subtitle = ui.verseLabel(lastSurah, ayah),
-                        containerColor = if (night) CardsBlack else MaterialTheme.colorScheme.surface
+                        containerColor = CardsBlack
                     ) { open(lastSurah, ayah) }
                 }
             }
@@ -1352,12 +1348,12 @@ private fun IndexScreen(
             when (tab) {
                 0 -> LazyColumn(Modifier.weight(1f)) {
                     item("readingHeader") { readingHeader() }
-                    items(surahs, key = { it.number }) { surah -> SurahRow(surah, night) { open(surah, 1) } }
+                    items(surahs, key = { it.number }) { surah -> SurahRow(surah) { open(surah, 1) } }
                 }
                 1 -> {
-                    JuzList(night, openJuz, openSectionPage, Modifier.weight(1f), readingHeader)
+                    JuzList(openJuz, openSectionPage, Modifier.weight(1f), readingHeader)
                 }
-                else -> BookmarkList(bookmarks, surahs, night, Modifier.weight(1f), readingHeader, openBookmarked)
+                else -> BookmarkList(bookmarks, surahs, Modifier.weight(1f), readingHeader, openBookmarked)
             }
         }
     }
@@ -1399,7 +1395,7 @@ private fun JuzSectionLabel(section: JuzSection, compact: Boolean = false) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun JuzList(
-    night: Boolean, openJuz: (Int) -> Unit, openPage: (Int) -> Unit,
+    openJuz: (Int) -> Unit, openPage: (Int) -> Unit,
     modifier: Modifier, readingHeader: @Composable () -> Unit
 ) {
     val ui = LocalUi.current
@@ -1450,7 +1446,7 @@ private fun JuzList(
                     enter = expandVertically(tween(280), expandFrom = Alignment.Top) + fadeIn(tween(200)),
                     exit = shrinkVertically(tween(220), shrinkTowards = Alignment.Top) + fadeOut(tween(150))
                 ) {
-                    Column(Modifier.fillMaxWidth().background(if (night) CardsBlack else MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.fillMaxWidth().background(CardsBlack)) {
                         parts.forEach { part ->
                             Row(
                                 Modifier.fillMaxWidth().clickable(enabled = expanded) { openPage(part.pages.first) }
@@ -1477,7 +1473,7 @@ private fun JuzList(
 }
 
 @Composable
-internal fun SurahRow(surah: Surah, night: Boolean, open: () -> Unit) {
+internal fun SurahRow(surah: Surah, open: () -> Unit) {
     val ui = LocalUi.current
     Row(
         Modifier.fillMaxWidth().clickable(onClick = open).padding(horizontal = 22.dp, vertical = 16.dp),
@@ -1505,7 +1501,7 @@ internal fun SurahRow(surah: Surah, night: Boolean, open: () -> Unit) {
             }
             val arabic: @Composable () -> Unit = {
                 Text(
-                    surah.arabicName, color = if (night) TextWhite else ArabicBlack,
+                    surah.arabicName, color = MaterialTheme.colorScheme.onSurface,
                     style = TextStyle(fontFamily = QuranArabicFont, textDirection = TextDirection.Rtl),
                     fontSize = 20.sp, lineHeight = 32.sp, textAlign = TextAlign.Right
                 )

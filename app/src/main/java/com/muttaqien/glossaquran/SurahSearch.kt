@@ -41,7 +41,7 @@ import kotlinx.coroutines.withContext
 
 @Composable
 internal fun ColumnScope.SurahSearch(
-    repository: QuranRepository, luna: LunaAccess, surahs: List<Surah>, night: Boolean, language: TranslationLanguage,
+    repository: QuranRepository, luna: LunaAccess, surahs: List<Surah>, language: TranslationLanguage,
     input: String, saved: SearchResults, change: (String) -> Unit, close: () -> Unit, open: (Surah, Int) -> Unit,
     openVerse: (VerseReference, TranslationLanguage?) -> Unit
 ) {
@@ -261,7 +261,7 @@ internal fun ColumnScope.SurahSearch(
     val partial = failed || (!fetching && book?.complete == false)
     LazyColumn(Modifier.weight(1f), state = list) {
         items(names, key = { it.number }) { surah ->
-            SurahRow(surah, night) { focus.clearFocus(); open(surah, 1) }
+            SurahRow(surah) { focus.clearFocus(); open(surah, 1) }
         }
         if (direct != null) item {
             SearchResult(surahs[direct.surah - 1], direct, null) { focus.clearFocus(); openVerse(direct, null) }
