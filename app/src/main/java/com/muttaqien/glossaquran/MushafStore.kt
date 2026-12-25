@@ -4,6 +4,8 @@ import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.security.MessageDigest
+import java.util.zip.ZipEntry
+import java.util.zip.ZipException
 import java.util.zip.ZipFile
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -74,13 +76,22 @@ internal class MushafStore(
     fun read(page: Int): ByteArray {
         val pack = index.pack(page)
         val file = target(pack)
-        if (file.length() != pack.size) throw BadMushafData()
-        return ZipFile(file).use { archive ->
-            val entry = archive.getEntry("$page.png") ?: throw BadMushafData()
-            if (entry.size !in 1L..2_000_000L || entry.method != java.util.zip.ZipEntry.STORED) throw BadMushafData()
-            val bytes = archive.getInputStream(entry).use { it.readBytes() }
-            index.checkPage(page, bytes)
-            bytes
+        try {
+            if (file.length() != pack.size) throw BadMushafData()
+            return ZipFile(file).use { archive ->
+                val entry = archive.getEntry("$page.png") ?: throw BadMushafData()
+                if (entry.method != ZipEntry.STORED || entry.size != entry.compressedSize ||
+                    entry.size !in 1L..2_000_000L) throw BadMushafData()
+                val bytes = archive.getInputStream(entry).use { it.readBytes() }
+                index.checkPage(page, bytes)
+                bytes
+            }
+        } catch (e: Exception) {
+            // A damaged central directory can also cause malformed name decoding.
+            // Invalidate only confirmed corruption. Leave transient I/O failures retryable.
+            if (e !is BadMushafData && e !is ZipException && e !is IllegalArgumentException) throw e
+            file.delete()
+            throw BadMushafData()
         }
     }
 

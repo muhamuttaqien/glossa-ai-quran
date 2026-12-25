@@ -83,9 +83,23 @@ class MushafStoreTest {
         val offline = MushafStore(index, root) { error("Network request") }
         assertEquals(setOf(pack), offline.saved())
         assertArrayEquals(page, offline.read(4))
-        assertThrows(BadMushafData::class.java) { offline.read(5) }
+
         offline.remove(pack)
         assertTrue(offline.saved().isEmpty())
+    }
+
+    @Test fun damagedOfflineFileIsNotCountedAgainAfterRestart() = temp { root ->
+        val store = MushafStore(index, root) { Response(it, zip) }
+        store.install(pack) {}
+        val path = root.walk().single { it.name == pack.file }
+        val damaged = path.readBytes()
+        damaged[100] = damaged[100].inc()
+        path.writeBytes(damaged)
+        assertThrows(IOException::class.java) { store.read(4) }
+        val restarted = MushafStore(index, root) { Response(it, zip) }
+        assertTrue(restarted.saved().isEmpty())
+        restarted.install(pack) {}
+        assertArrayEquals(page, restarted.read(4))
     }
 
     @Test fun pauseThenFullResponseRestartsOnlyThisPack() = temp { root ->

@@ -31,9 +31,12 @@ private fun PackProgress(downloads: MushafDownloads, pack: PagePack) {
 @Composable
 private fun DownloadNotice(downloads: MushafDownloads) {
     val ui = LocalUi.current
-    val message = downloads.problem ?: if (!downloads.wifi()) R.string.mushaf_wifi else return
+    val problem = downloads.problem
+    val message = if (!downloads.wifi() && (problem == null || problem == R.string.mushaf_interrupted)) {
+        R.string.mushaf_wifi
+    } else problem ?: return
     Text(ui(message), style = MaterialTheme.typography.bodySmall,
-        color = if (downloads.problem == null) MaterialTheme.colorScheme.onSurfaceVariant
+        color = if (message == R.string.mushaf_wifi) MaterialTheme.colorScheme.onSurfaceVariant
         else MaterialTheme.colorScheme.error)
 }
 
