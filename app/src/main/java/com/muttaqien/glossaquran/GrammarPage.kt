@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -20,7 +21,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,12 +40,9 @@ internal fun GrammarPage(
 ) {
     val ui = LocalUi.current
     var guideOpen by rememberSaveable { mutableStateOf(false) }
-    val guideState = rememberSaveableStateHolder()
+    val guideScroll = rememberLazyListState()
     if (guideOpen) {
-        ArabicStarterPanel(onDismiss = { guideOpen = false }) {
-            // A reader can check a card and reopen the lesson at the same exercise.
-            guideState.SaveableStateProvider("starter") { ArabicStarterLessons(word) }
-        }
+        ArabicStarterPanel(guideScroll) { guideOpen = false }
     }
     ThemedPage {
         Column(Modifier.fillMaxSize()) {
