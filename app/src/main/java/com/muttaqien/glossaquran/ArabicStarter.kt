@@ -2,7 +2,6 @@ package com.muttaqien.glossaquran
 
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
@@ -16,13 +15,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.Saver
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAbsoluteAlignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -43,17 +39,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
-
-// Shade the paper under the chevron as well as the text on the left.
-internal val starterShadeStops = listOf(
-    0f to Color.Black,
-    0.32f to Color(0xF8000000),
-    0.55f to Color(0xE8000000),
-    0.67f to Color(0xCC000000),
-    0.83f to Color(0xAD000000),
-    1f to Color(0x93000000)
-)
-private val starterShade = Brush.horizontalGradient(*starterShadeStops.toTypedArray())
 
 @Composable
 internal fun ArabicStarterBanner(onClick: () -> Unit) {
@@ -79,8 +64,8 @@ internal fun ArabicStarterBanner(onClick: () -> Unit) {
                     modifier = Modifier.matchParentSize(), contentScale = ContentScale.Crop,
                     alignment = BiasAbsoluteAlignment(0.76f, 0.65f)
                 )
-                Spacer(Modifier.matchParentSize().background(starterShade))
             }
+            BannerShade()
             Column(
                 Modifier.align(AbsoluteAlignment.CenterLeft).fillMaxWidth(0.68f)
                     .absolutePadding(left = if (rtl) 44.dp else 16.dp, right = 6.dp, top = 7.dp, bottom = 7.dp),
@@ -104,15 +89,9 @@ internal fun ArabicStarterBanner(onClick: () -> Unit) {
     }
 }
 
-// Reopening or rotating mid-swipe should restore a whole lesson, never a partial offset.
-internal val starterPagerSaver = Saver<PagerState, Int>(
-    save = { it.settledPage },
-    restore = { PagerState(currentPage = it.coerceIn(starterLessons.indices)) { starterLessons.size } }
-)
-
 @Composable
 internal fun ArabicStarterPanel(onDismiss: () -> Unit) {
-    val pager = rememberSaveable(saver = starterPagerSaver) { PagerState { starterLessons.size } }
+    val pager = rememberSettledPager(starterLessons.size)
     val ui = LocalUi.current
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography

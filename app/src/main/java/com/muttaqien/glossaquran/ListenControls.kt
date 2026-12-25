@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -36,11 +37,14 @@ private fun Float.rateLabel() = toString().removeSuffix(".0") + "×"
 @Composable
 internal fun ListenControlsSlot(player: VersePlayer, visible: Boolean, onStop: () -> Unit) {
     // Reserve the exact transport height, including the progress track, even before listening.
-    val slotWidth = with(LocalDensity.current) { maxOf(48.dp, 44.sp.toDp() + 6.dp) }
+    val rateStyle = MaterialTheme.typography.labelLarge.copy(
+        fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold
+    )
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val singleRow = maxWidth - 8.dp >= slotWidth * 6
+        val slot = (maxWidth - 8.dp) / 6
+        val singleRow = slot >= 48.dp && labelsFit(ListenOptions.speeds.map { it.rateLabel() }, rateStyle, slot - 6.dp)
         if (visible) {
-            Column { ListenControls(player, singleRow, onStop) }
+            Column { ListenControls(player, singleRow, rateStyle, onStop) }
         } else {
             Spacer(Modifier.height(if (singleRow) 65.dp else 106.dp))
         }
@@ -48,7 +52,7 @@ internal fun ListenControlsSlot(player: VersePlayer, visible: Boolean, onStop: (
 }
 
 @Composable
-private fun ListenControls(player: VersePlayer, singleRow: Boolean, onStop: () -> Unit) {
+private fun ListenControls(player: VersePlayer, singleRow: Boolean, rateStyle: TextStyle, onStop: () -> Unit) {
     val options = player.listenOptions ?: return
     val ui = LocalUi.current
     val ready = !player.loading && player.error == null
@@ -99,7 +103,7 @@ private fun ListenControls(player: VersePlayer, singleRow: Boolean, onStop: () -
                 contentDescription = "${ui(R.string.listen_speed)}, $rate"
             }
         ) {
-            Text(rate, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(rate, style = rateStyle, maxLines = 1)
         }
     }
     ListenProgress(player)
