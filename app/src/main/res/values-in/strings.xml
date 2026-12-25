@@ -163,6 +163,7 @@
     <string name="listen_speed">Kecepatan pemutaran</string>
     <string name="stop">Hentikan</string>
     <string name="share">Bagikan</string>
+    <string name="share_failed">Fitur berbagi tidak tersedia di perangkat ini.</string>
     <string name="arabic">Teks Arab</string>
     <string name="translation_credit">Terjemahan: %1$s</string>
     <string name="english_heading">INGGRIS</string>

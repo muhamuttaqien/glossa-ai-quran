@@ -6,7 +6,7 @@ internal enum class SearchKind { Names, Reference, Arabic, Concept, Translation 
 
 internal data class SearchQuery(val raw: String) {
     val key = raw.searchKey().replace(WHITESPACE, " ")
-    private val address = ADDRESS.matchEntire(key)
+    private val address = ADDRESS.matchEntire(key.replace(BIDI_MARKS, "").trim())
     val kind = when {
         address != null -> SearchKind.Reference
         key.any { it in 'ء'..'ي' } -> SearchKind.Arabic
@@ -41,7 +41,8 @@ internal class SurahSearchName(val surah: Surah) {
 
 // Accept common spellings such as Al-Fatihah, Al Fatiha and Baqarah without
 // applying transliteration rules to the words in translations.
-private val ADDRESS = Regex("""(\d{1,3})\s*:\s*(\d{1,3})""")
+private val BIDI_MARKS = Regex("[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]")
+private val ADDRESS = Regex("""(\d{1,3})\s*[:：]\s*(\d{1,3})""")
 private val LONG_VOWEL = Regex("([aiu])\\1+")
 private val WHITESPACE = Regex("\\s+")
 private fun String.latinNameKey(): String =

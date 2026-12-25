@@ -500,7 +500,17 @@ private fun QuranApp(
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, text)
         }
-        shareLauncher.launch(Intent.createChooser(intent, ui(R.string.share)))
+        fun unavailable() {
+            sharingTarget = null
+            android.widget.Toast.makeText(context, ui(R.string.share_failed), android.widget.Toast.LENGTH_SHORT).show()
+        }
+        try {
+            shareLauncher.launch(Intent.createChooser(intent, ui(R.string.share)))
+        } catch (_: android.content.ActivityNotFoundException) {
+            unavailable()
+        } catch (_: SecurityException) {
+            unavailable()
+        }
     }
 
     LaunchedEffect(listRetry) {
@@ -533,7 +543,7 @@ private fun QuranApp(
     }
     LaunchedEffect(audioError, player.error) {
         if (selected != null && player.error != null && player.listenOptions == null) {
-            activeRange = null
+            // Retrying a failed recording must still stop at the chosen end of the range.
             listening = false
             chromeVisible = true
         }
@@ -560,7 +570,10 @@ private fun QuranApp(
         pageTranslations = cards
     }
     LaunchedEffect(currentPage, pageTranslations) {
-        if (pageTranslations.isNotEmpty()) verseListState.scrollToItem(0)
+        if (pageTranslations.isNotEmpty()) {
+            val index = pageTranslations.map { it.reference }.translationStart(lastRead, pageTranslationError != null)
+            verseListState.scrollToItem(index)
+        }
     }
     LaunchedEffect(chapter, selected?.number, pendingFocusedAyah, currentPage) {
         val reference = pendingFocusedAyah ?: return@LaunchedEffect
@@ -737,12 +750,8 @@ private fun QuranApp(
         searchInput = null
         indexTabState.removeState("search")
     }
-    BackHandler(showSettings || selected != null || searchInput != null) {
-        when {
-            showSettings -> showSettings = false
-            selected != null -> backToIndex()
-            else -> closeSearch()
-        }
+    BackHandler(selected != null || searchInput != null) {
+        if (selected != null) backToIndex() else closeSearch()
     }
 
     val dailyBanner: @Composable () -> Unit = if (surahs.isEmpty()) ({}) else
@@ -1080,6 +1089,8 @@ private fun QuranApp(
             showTour = false
         }
     }
+    // Settings overlays the Library. Its back action takes priority over an open note.
+    BackHandler(showSettings) { showSettings = false }
     if (showSettings) AppSettingsPage(settings, luna, back = { showSettings = false },
         openTour = { showTour = true },
         bookmarkActions = {

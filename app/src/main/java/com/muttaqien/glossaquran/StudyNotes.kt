@@ -7,6 +7,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
@@ -19,6 +21,12 @@ internal data class StudyNote(
     val ref: VerseReference, val title: String, val body: String,
     val id: String = UUID.randomUUID().toString()
 )
+// A legacy citation can be hidden in the heading. A body-only edit must preserve the stored title.
+internal fun StudyNote.edited(heading: String, newTitle: String, newBody: String): StudyNote {
+    require(validNoteText(newTitle, newBody))
+    return copy(title = if (newTitle == heading) title else newTitle.trim(), body = newBody.trim())
+}
+
 internal data class NoteGroup(val ref: VerseReference, val count: Int)
 
 // Match only the selected ayah at a title boundary. Keep original wording and
@@ -145,24 +153,28 @@ internal object NotesBackup {
 }
 
 internal class StudyNotes(context: Context) {
+    // Multiple screens can access the same database during an import or automatic save.
+    private companion object { val databaseLock = Mutex() }
     private val file = File(context.noBackupFilesDir, "study-notes.db")
     val revision = MutableStateFlow(0L)
 
     private suspend fun <T> db(write: Boolean = false, action: (SQLiteDatabase) -> T): T =
-        withContext(Dispatchers.IO) {
-            SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
-                db.execSQL("""CREATE TABLE IF NOT EXISTS notes(
-                    id TEXT NOT NULL UNIQUE, s INTEGER NOT NULL, a INTEGER NOT NULL,
-                    title TEXT NOT NULL, body TEXT NOT NULL, UNIQUE(s,a,body))""")
-                if (!write) return@use action(db)
-                db.beginTransaction()
-                val result = try {
-                    action(db).also { db.setTransactionSuccessful() }
-                } finally {
-                    db.endTransaction()
+        databaseLock.withLock {
+            withContext(Dispatchers.IO) {
+                SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+                    db.execSQL("""CREATE TABLE IF NOT EXISTS notes(
+                        id TEXT NOT NULL UNIQUE, s INTEGER NOT NULL, a INTEGER NOT NULL,
+                        title TEXT NOT NULL, body TEXT NOT NULL, UNIQUE(s,a,body))""")
+                    if (!write) return@use action(db)
+                    db.beginTransaction()
+                    val result = try {
+                        action(db).also { db.setTransactionSuccessful() }
+                    } finally {
+                        db.endTransaction()
+                    }
+                    revision.update { it + 1 }
+                    result
                 }
-                revision.update { it + 1 }
-                result
             }
         }
 

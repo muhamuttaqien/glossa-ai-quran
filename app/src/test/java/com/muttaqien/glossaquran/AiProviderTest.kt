@@ -12,6 +12,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AiProviderTest {
+    @Test fun editingKeepsIdentityHiddenCitationAndOriginalUntilSaved() {
+        val original = StudyNote(VerseReference(2, 153), "Patience • 2:153", "Original")
+        val bodyOnly = original.edited("Patience", "Patience", "  New body  ")
+        assertEquals(original.copy(body = "New body"), bodyOnly)
+        val renamed = original.edited("Patience", " My reflection ", "Updated")
+        assertEquals(original.copy(title = "My reflection", body = "Updated"), renamed)
+        assertThrows(IllegalArgumentException::class.java) { original.edited("Patience", "", "Updated") }
+        assertThrows(IllegalArgumentException::class.java) { original.edited("Patience", "Title", "  ") }
+        assertEquals("Original", original.body)
+    }
+
     @Test fun noteHeadingsHideOnlyTheSelectedVerseCitation() {
         val surah = Surah(2, "Al-Baqara", "سُورَةُ البَقَرَةِ", 286, "")
         fun topic(title: String) = StudyNote(VerseReference(2, 153), title, "Body").topic(surah)

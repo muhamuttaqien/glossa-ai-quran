@@ -59,6 +59,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 @Composable
@@ -127,7 +129,8 @@ internal fun LunaChat(
                 } else if (note != null) {
                     // A local write error must never trigger a second, billable chat request.
                     try {
-                        access.notes.add(note)
+                        // The completed answer is visible. Finish just the local write if the sheet closes.
+                        withContext(NonCancellable) { access.notes.add(note) }
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (_: Exception) {
