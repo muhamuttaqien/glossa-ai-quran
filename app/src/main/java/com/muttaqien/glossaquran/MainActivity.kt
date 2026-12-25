@@ -351,7 +351,7 @@ class MainActivity : ComponentActivity() {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
         }
-        val repository = QuranRepository(applicationContext)
+        val repository = downloads.mushaf.repository
         setContent {
             val settings = remember { AppPreferences(applicationContext) }
             AppTheme(settings.theme, settings.language) {
@@ -583,9 +583,16 @@ private fun QuranApp(
             listError = UiMessage(R.string.surahs_error)
         }
     }
-    // Restore saved editions during the opening, off the UI thread and without network access.
-    LaunchedEffect(repository, surahs) {
-        if (surahs.isNotEmpty()) repository.translationsReady()
+    // Local cache checks can run during the opening. Queue network work only afterwards.
+    LaunchedEffect(opening == null) {
+        if (opening == null) downloads.mushaf.afterOpening()
+    }
+    LaunchedEffect(downloads.mushaf.translated) {
+        val ready = downloads.mushaf.translated
+        if (chapterError != null && selected?.number in ready) chapterRetry++
+        if (pageTranslationError != null && hitMap.versesOn(currentPage).all { it.surah in ready }) {
+            pageTranslationRetry++
+        }
     }
     LaunchedEffect(selected?.number, openRevision, chapterRetry, surahs) {
         val surah = selected ?: return@LaunchedEffect
@@ -1150,12 +1157,7 @@ private fun QuranApp(
     // Settings overlays the Library. Its back action takes priority over an open note.
     BackHandler(showSettings) { showSettings = false }
     if (showSettings) AppSettingsPage(settings, luna, back = { showSettings = false },
-        repository = repository, mushaf = downloads.mushaf, onTranslationsReady = {
-            if (selected != null) {
-                if (chapter == null) chapterRetry++
-                if (pageTranslationError != null) pageTranslationRetry++
-            }
-        },
+        mushaf = downloads.mushaf,
         openTour = { showTour = true },
         bookmarkActions = {
             BookmarkActions(repository, bookmarks, settings.bookmarkOrder, clear = { expected ->

@@ -20,9 +20,16 @@ internal data class AudioTask(
     val bulk get() = total > surah.ayahCount
 }
 
+private val fatihahPaths = Reciter.entries.flatMap {
+    it.urls(Surah(1, "", "", 7, "")).values
+}.associateWith { "fatihah/" + it.removePrefix("https://everyayah.com/data/") }
+
+internal fun bundledFatihah(url: String): String? = fatihahPaths[url]
+
 /** Keys come exclusively from Reciter.urls. Each recording has a separate directory. */
 internal class AudioStore(
     private val root: File,
+    private val includeFatihah: Boolean = false,
     private val connect: (String) -> HttpURLConnection
 ) {
     private fun target(url: String): File {
@@ -90,10 +97,12 @@ internal class AudioStore(
         val folder = target(reciter.urls(surahs.first()).getValue(1)).parentFile ?: return emptyMap()
         val counts = mutableMapOf<Int, Int>()
         val limits = surahs.associate { it.number to it.ayahCount }
+        if (includeFatihah && 1 in limits) counts[1] = 7
         folder.listFiles()?.forEach { file ->
             val name = file.name
             if (!filename.matches(name)) return@forEach
             val number = name.take(3).toInt()
+            if (includeFatihah && number == 1) return@forEach
             val ayah = name.substring(3, 6).toInt()
             if (ayah in 1..(limits[number] ?: 0) && valid(file)) {
                 counts[number] = counts.getOrDefault(number, 0) + 1
@@ -115,6 +124,7 @@ internal class AudioStore(
         var done = if (deleting) 0 else saved.values.sum()
         for (surah in surahs) {
             currentCoroutineContext().ensureActive()
+            if (includeFatihah && surah.number == 1) continue
             var count = saved[surah.number] ?: 0
             if (!deleting && count == surah.ayahCount) continue
             report(AudioTask(reciter, surah, deleting, total, done, saved))

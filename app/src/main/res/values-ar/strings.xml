@@ -47,7 +47,7 @@
     <string name="about_body">اقرأ مصحف المدينة واستمع إلى التلاوات وتدبّر القرآن مع Glossa AI. ابحث بالمعنى، واسأل عن الآيات، وراجع ملاحظاتك في المكتبة.</string>
     <string name="github_unavailable">تعذّر فتح GitHub. تأكد من توفر متصفح.</string>
     <string name="version">الإصدار %1$s</string>
-    <string name="release_date">صدر في ١ رمضان ١٤٤٨ هـ</string>
+    <string name="release_date">صدر في ١ رمضان ١٤٤٨ هـ (إن شاء الله)</string>
     <string name="tour_name">جولة في Glossa AI</string>
     <string name="tour_skip">تخطّي</string>
     <string name="tour_next">التالي</string>
@@ -297,7 +297,7 @@
     <string name="notes_saved">الملاحظات المنسوخة · %1$d</string>
     <string name="notes_added">الملاحظات المضافة · %1$d</string>
     <string name="tafsir_context_title">مراجع التفسير</string>
-    <string name="tafsir_context">تعتمد محادثة الآية وآية اليوم على ستة كتب تفسير، منها تفسير ابن كثير وتفسير الطبري. ويستعين النموذج بمعرفته لتوضيح المعنى وضرب الأمثلة. لا تُستخدم هذه المجموعة في البحث بالذكاء الاصطناعي أو مع مفاتيح API الشخصية.</string>
+    <string name="tafsir_context">تعتمد محادثة الآية وآية اليوم على ستة كتب تفسير، منها تفسير ابن كثير وتفسير الطبري. لا تُستخدم هذه المجموعة في البحث بالذكاء الاصطناعي أو مع مفاتيح API الشخصية.</string>
     <string name="tafsir_sources">مصادر الإجابة الأخيرة (%1$d)</string>
     <string name="original_sources">المصادر الأصلية (%1$d)</string>
     <string name="parallel_passage">موضع ذو صلة · %1$s</string>

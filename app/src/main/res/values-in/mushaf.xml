@@ -1,17 +1,22 @@
 <resources>
     <string name="offline_mushaf">Mushaf offline</string>
-    <string name="mushaf_count">%1$d dari 604 halaman tersimpan di perangkat ini.</string>
-    <string name="mushaf_all">Unduh semua · %1$d MB</string>
-    <string name="mushaf_resume_all">Unduh halaman tersisa · %1$d MB</string>
+    <string name="mushaf_count">Paket offline · %1$d/%2$d</string>
+    <string name="mushaf_all">Unduh semua</string>
+    <string name="mushaf_resume_all">Lanjutkan semua</string>
     <string name="mushaf_page">Halaman mushaf %1$d</string>
-    <string name="mushaf_pack">Unduh halaman %1$d–%2$d untuk dibaca secara offline · %3$d MB</string>
+    <string name="mushaf_pack">Juz %1$d–%2$d · Halaman mushaf dan kedua terjemahan</string>
     <string name="mushaf_progress">Halaman %1$d–%2$d · %3$d%%</string>
     <string name="mushaf_wifi">Hubungkan perangkat ke Wi-Fi yang memiliki akses internet untuk mengunduh halaman.</string>
     <string name="mushaf_interrupted">Unduhan terputus. Periksa koneksi, lalu lanjutkan unduhan.</string>
     <string name="mushaf_storage">Kosongkan sebagian ruang penyimpanan, lalu lanjutkan unduhan.</string>
     <string name="mushaf_invalid">Verifikasi halaman gagal. Unduh ulang paket ini.</string>
     <string name="mushaf_index_error">Daftar halaman tidak dapat dibaca. Perbarui atau pasang ulang aplikasi.</string>
-    <string name="mushaf_remove">Hapus unduhan</string>
-    <string name="mushaf_remove_hint">Hapus halaman mushaf yang diunduh dan unduhan yang belum selesai? Halaman 1–3, penanda, catatan, dan audio akan tetap tersimpan di perangkat ini.</string>
+    <string name="mushaf_remove">Hapus halaman unduhan</string>
+    <string name="mushaf_remove_hint">Hapus halaman unduhan dan hentikan unduhan otomatis? Halaman 1–3, terjemahan, penanda, catatan, dan audio tetap tersimpan.</string>
     <string name="mushaf_remove_failed">Sebagian paket halaman gagal dihapus. Silakan coba lagi.</string>
+    <string name="mushaf_auto">Unduh otomatis</string>
+    <string name="mushaf_hint">Simpan semua halaman beserta terjemahan Inggris dan Indonesia di latar belakang lewat Wi-Fi.</string>
+    <string name="mushaf_translating">Menyimpan terjemahan…</string>
+    <string name="mushaf_queued">Unduhan dalam antrean</string>
+    <string name="mushaf_priority">Dahulukan</string>
 </resources>

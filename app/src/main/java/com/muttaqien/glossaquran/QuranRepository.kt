@@ -233,20 +233,23 @@ class QuranRepository(private val context: Context) {
     }
 
     // Share the same validated files with search. A retry skips any successful edition.
-    internal suspend fun downloadTranslations() = withContext(Dispatchers.IO) {
+    internal suspend fun downloadTranslations(connect: (String) -> HttpURLConnection) = withContext(Dispatchers.IO) {
         searchLock.withLock {
             if (translationsReady()) return@withLock
             val chapters = surahs()
             translationIndex = coroutineScope {
-                val en = async { fetchEdition("en.sahih", chapters) }
-                val id = async { fetchEdition("id.indonesian", chapters) }
+                val en = async { fetchEdition("en.sahih", chapters, connect = connect) }
+                val id = async { fetchEdition("id.indonesian", chapters, connect = connect) }
                 SearchIndex(chapters, english = en.await(), indonesian = id.await())
             }
         }
     }
 
-    private suspend fun fetchEdition(identifier: String, chapters: List<Surah>, requireSaved: Boolean = true) =
-        translations.fetch("quran/$identifier", "search-$identifier.json",
+    private suspend fun fetchEdition(
+        identifier: String, chapters: List<Surah>, requireSaved: Boolean = true,
+        connect: ((String) -> HttpURLConnection)? = null
+    ) =
+        translations.fetch("quran/$identifier", "search-$identifier.json", download = connect,
             timeoutMillis = 30_000L, onUnsaved = { book, failure ->
                 // Search can use verified results in memory, but never promise offline access.
                 if (requireSaved) throw failure
@@ -278,8 +281,22 @@ class QuranRepository(private val context: Context) {
             indonesian = TranslationBook(source.translatorId, id, savedEdition = false))
     }
 
+    internal suspend fun savedTranslationSurahs(): Set<Int> = withContext(Dispatchers.IO) {
+        if (translationsReady()) return@withContext (1..114).toSet()
+        val saved = mutableSetOf<Int>()
+        for (chapter in surahs()) {
+            currentCoroutineContext().ensureActive()
+            val number = chapter.number
+            val numbers = verseNumbers(number)
+            if (translations.read("chapter-bilingual-$number.json") {
+                    chapterTranslations(it, number, numbers)
+                } != null) saved.add(number)
+        }
+        saved
+    }
+
     internal suspend fun prepareOfflineChapter(number: Int, connect: (String) -> HttpURLConnection) = withContext(Dispatchers.IO) {
-        if (savedTranslations() != null) return@withContext
+        if (translationsReady()) return@withContext
         fetchChapter(number, download = connect)
         Unit
     }

@@ -47,7 +47,7 @@
     <string name="about_body">Read the Madinah Mushaf, listen to recitations and explore the Qur’an with Glossa AI. Search by meaning, ask about an ayah and revisit insights in your Library.</string>
     <string name="github_unavailable">Cannot open GitHub. Check that a browser is available.</string>
     <string name="version">Version %1$s</string>
-    <string name="release_date">Released on 1 Ramadan 1448 H</string>
+    <string name="release_date">Released on 1 Ramadan 1448 H (Insha Allah)</string>
     <string name="tour_name">Glossa AI tour</string>
     <string name="tour_skip">Skip</string>
     <string name="tour_next">Next</string>
@@ -297,7 +297,7 @@
     <string name="notes_saved">Notes backed up · %1$d</string>
     <string name="notes_added">New notes added · %1$d</string>
     <string name="tafsir_context_title">Tafsir references</string>
-    <string name="tafsir_context">Ayah Chat and Ayah of the Day draw on six tafsir works, including Ibn Kathir and Al-Tabari. The model uses its own knowledge to explain and illustrate their insights. AI Search and personal API keys do not use this collection.</string>
+    <string name="tafsir_context">Ayah Chat and Ayah of the Day draw on six tafsir works, including Ibn Kathir and Al-Tabari. AI Search and personal API keys do not use this collection.</string>
     <string name="tafsir_sources">Sources for the last answer (%1$d)</string>
     <string name="original_sources">Original sources (%1$d)</string>
     <string name="parallel_passage">Related passage · %1$s</string>
