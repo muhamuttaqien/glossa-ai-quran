@@ -101,6 +101,12 @@ Google sign-in is optional. To build with Firebase Authentication, register the 
 
 Find the debug APK in `app/build/outputs/apk/debug/`.
 
+### Mushaf page packs
+
+The standard APK still includes all 604 pages for offline reading. To prepare the smaller asset set, run `python3 tools/mushaf_release.py build` with Python 3.10 or newer. Under `build/mushaf-delivery/`, `assets/` contains pages 1–3, the manifest, all reading maps and the other offline data. Only `release/` is intended for [GitHub Releases](https://github.com/muhamuttaqien/glossa-ai-quran/releases/tag/mushaf-2600-v1). It contains the manifest and 20 ZIP files for pages 4–604.
+
+To verify a download against the checksum in this checkout and the original artwork, run `python3 tools/mushaf_release.py verify --directory /path/to/downloads` in the repository. Use a directory containing just those 21 files. Future artwork or map changes require a new data version.
+
 ## Credits
 
 Thank you to the publishers, translators, reciters, researchers, and developers whose work makes Glossa AI possible.
