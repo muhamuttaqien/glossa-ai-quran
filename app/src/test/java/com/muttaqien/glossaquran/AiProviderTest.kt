@@ -61,9 +61,9 @@ class AiProviderTest {
         }
     }
 
-    @Test fun plannedLimitsAreSeparateForTheThreeGlossaFeatures() {
-        assertEquals(mapOf(R.string.glossa_search to 10, R.string.glossa_chat to 10, R.string.daily_ayah to 10),
-            GlossaFeature.entries.associate { it.title to it.limit })
+    @Test fun weeklyLimitsFollowPanelOrder() {
+        assertEquals(listOf(R.string.glossa_chat to 250, R.string.daily_ayah to 50, R.string.glossa_search to 50),
+            GlossaFeature.entries.map { it.title to it.limit })
     }
 
     @Test fun providerSelectionKeepsExistingOpenAiKeysAndRejectsOtherCredentials() {
@@ -95,7 +95,7 @@ class AiProviderTest {
         val calls = mutableListOf<FakeConnection>()
         val client = GlossaClient("https://example.invalid", { "test-token" }, { true }) { url ->
             val reply = when (url.path) {
-                "/v1/usage" -> """{"limits":{"search":10,"chat":10,"daily":10},"remaining":{"search":3,"chat":4,"daily":5},"serviceLimitReached":false,"zone":"Asia/Jakarta"}"""
+                "/v1/usage" -> """{"limits":{"search":50,"chat":250,"daily":50},"remaining":{"search":3,"chat":4,"daily":5},"serviceLimitReached":false,"zone":"Asia/Jakarta"}"""
                 "/v1/search" -> """{"result":{"matches":[{"ref":"2:153","cue":"استعينوا بالصبر والصلاة"}]}}"""
                 else -> """{"result":{"answer":"Patience brings peace.","follow_ups":["How?"]}}"""
             }
@@ -103,7 +103,8 @@ class AiProviderTest {
         }
         val usage = client.usage()
         assertEquals("Asia/Jakarta", usage.zone)
-        assertEquals(listOf(3, 4, 5), usage.remaining.values.toList())
+        assertEquals(listOf(4, 5, 3), usage.remaining.values.toList())
+        assertEquals(listOf(250, 50, 50), usage.limits.values.toList())
         assertEquals("GET", calls.single().requestMethod)
         assertNull(calls.single().getRequestProperty("Idempotency-Key"))
         assertEquals("2:153", client.findAyahs("patience").single().ref)

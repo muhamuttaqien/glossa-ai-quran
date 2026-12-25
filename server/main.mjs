@@ -5,12 +5,12 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { handler, openAI } from './api.mjs';
 import { loadBook } from './study.mjs';
 
-const { OPENAI_API_KEY, INVITED_EMAILS, SERVICE_DAILY_LIMIT, PORT } = process.env;
+const { OPENAI_API_KEY, INVITED_EMAILS, SERVICE_WEEKLY_LIMIT, PORT } = process.env;
 const invited = new Set((INVITED_EMAILS ?? '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean));
-const maxTotal = Number(SERVICE_DAILY_LIMIT);
+const maxTotal = Number(SERVICE_WEEKLY_LIMIT);
 if (!OPENAI_API_KEY?.trim() || !invited.size || !Number.isSafeInteger(maxTotal) || maxTotal < 1 ||
     process.env.FIREBASE_AUTH_EMULATOR_HOST || process.env.FIRESTORE_EMULATOR_HOST) {
-  throw new Error('Check service secrets, daily cap and Firebase settings');
+  throw new Error('Check service secrets, weekly cap and Firebase settings');
 }
 const book = loadBook(new URL('./assets/', import.meta.url));
 const app = initializeApp();

@@ -405,8 +405,8 @@ private fun GlossaLimits(access: LunaAccess) {
             GlossaFeature.entries.forEach { feature ->
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(ui(feature.title), Modifier.weight(1f).padding(end = 8.dp), style = type.bodyMedium)
-                    val count = if (balance == null) ui(R.string.glossa_limit, feature.limit)
-                        else ui(R.string.glossa_balance, balance.remaining.getValue(feature), balance.limits.getValue(feature))
+                    val limit = balance?.limits?.getValue(feature) ?: feature.limit
+                    val count = ui(R.string.glossa_balance, balance?.remaining?.getValue(feature) ?: limit, limit)
                     Text(count, style = type.labelLarge)
                 }
             }

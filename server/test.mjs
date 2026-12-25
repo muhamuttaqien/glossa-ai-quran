@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { handler, openAI } from './api.mjs';
 import { loadBook, prepare } from './study.mjs';
@@ -35,7 +35,7 @@ function fixture(options = {}) {
   };
   const calls = [];
   const serve = handler({
-    book, db, invited: new Set([account.email]), maxTotal: 100,
+    book, db, invited: new Set([account.email]), maxTotal: 350,
     verify: async token => {
       if (token === 'invalid') throw new Error('invalid');
       return { ...account, uid: token };
@@ -69,54 +69,55 @@ test('only an invited verified Google account can read or spend quota', async ()
   }
 });
 
-test('ten per feature per UID, including concurrent reservations for the last slot', async () => {
+test('weekly feature caps and 350 shared slots, including concurrent reservations for the last slot', async () => {
   const { run, rows, calls } = fixture();
   for (const [feature, body] of Object.entries({ search, chat, daily })) {
-    const results = await Promise.all(Array.from({ length: 12 }, () => run(feature, body)));
-    assert.equal(results.filter(x => x.status === 200).length, 10);
+    const limit = feature === 'chat' ? 250 : 50;
+    const results = await Promise.all(Array.from({ length: limit + 2 }, () => run(feature, body)));
+    assert.equal(results.filter(x => x.status === 200).length, limit);
     assert.equal(results.filter(x => x.body.error === 'feature_limit').length, 2);
   }
   assert.deepEqual((await run('usage')).body.remaining, { search: 0, chat: 0, daily: 0 });
-  assert.equal(calls.length, 30);
-  assert.equal((await run('search', search, 'another')).status, 200);
+  assert.equal(calls.length, 350);
+  assert.equal((await run('search', search, 'another')).body.error, 'service_limit');
   assert.doesNotMatch(JSON.stringify([...rows]), /patience|main message|@example/);
 });
 
-test('cap shared between accounts and features, reset at Tokyo midnight', async () => {
-  let clock = new Date('2026-12-25T14:59:59Z');
+test('cap shared between accounts and features, reset on Monday at Tokyo midnight', async () => {
+  let clock = new Date('2026-12-27T14:59:59Z');
   const { run, calls } = fixture({ maxTotal: 1, now: () => clock });
   assert.equal((await run('chat', chat)).body.usage.serviceLimitReached, true);
   assert.equal((await run('search', search, 'other')).body.error, 'service_limit');
-  clock = new Date('2026-12-25T15:00:00Z');
-  assert.equal((await run('usage')).body.day, '2026-12-26');
-  assert.equal((await run('chat', chat)).body.usage.remaining.chat, 9);
+  clock = new Date('2026-12-27T15:00:00Z');
+  assert.equal((await run('usage')).body.week, '2026-12-28');
+  assert.equal((await run('chat', chat)).body.usage.remaining.chat, 249);
   assert.equal(calls.length, 2);
 });
 
-test('local midnight resets only that account, independent of the shared Tokyo day', async () => {
-  let clock = new Date('2026-12-25T14:59:59Z');
-  const { run, rows } = fixture({ now: () => clock, maxTotal: 30 });
+test('local Monday resets only that account, independent of the shared Tokyo week', async () => {
+  let clock = new Date('2026-12-27T14:59:59Z');
+  const { run, rows } = fixture({ now: () => clock, maxTotal: 350 });
   const call = (uid, zone, route = 'usage') => run(route, search, uid, randomUUID(), zone);
   assert.equal((await call('a', 'Asia/Jakarta')).body.zone, 'Asia/Jakarta');
   assert.equal(rows.size, 0);
   for (const [uid, zone] of [['a', 'Asia/Jakarta'], ['b', 'Asia/Tokyo']]) {
-    for (let i = 0; i < 10; i++) assert.equal((await call(uid, zone, 'search')).status, 200);
+    for (let i = 0; i < 50; i++) assert.equal((await call(uid, zone, 'search')).status, 200);
   }
-  clock = new Date('2026-12-25T15:00:00Z');
-  assert.equal((await call('b', 'Asia/Tokyo')).body.remaining.search, 10);
+  clock = new Date('2026-12-27T15:00:00Z');
+  assert.equal((await call('b', 'Asia/Tokyo')).body.remaining.search, 50);
   assert.equal((await call('a', 'Asia/Tokyo')).body.zone, 'Asia/Jakarta');
   assert.equal((await call('a', 'Asia/Tokyo', 'search')).status, 429);
-  clock = new Date('2026-12-25T16:59:59Z');
+  clock = new Date('2026-12-27T16:59:59Z');
   assert.equal((await call('a', 'Asia/Jakarta')).body.remaining.search, 0);
-  clock = new Date('2026-12-25T17:00:00Z');
-  assert.equal((await call('a', 'Asia/Jakarta')).body.remaining.search, 10);
+  clock = new Date('2026-12-27T17:00:00Z');
+  assert.equal((await call('a', 'Asia/Jakarta')).body.remaining.search, 50);
   const race = await Promise.all([call('a', 'Asia/Jakarta', 'search'), call('a', 'Europe/Paris', 'search')]);
   assert.equal(race[0].body.usage.zone, race[1].body.usage.zone);
-  assert.equal((await call('a', 'UTC')).body.remaining.search, 8);
-  assert.equal(rows.get('glossaDays/2026-12-26').count, 2);
+  assert.equal((await call('a', 'UTC')).body.remaining.search, 48);
+  assert.equal(rows.get('glossaWeeks/2026-12-28').count, 2);
 });
 
-test('a short DST day, fixed offsets, invalid zones and service cap', async () => {
+test('a short DST week, fixed offsets, invalid zones and service cap', async () => {
   let clock = new Date('2026-03-08T05:00:00Z');
   const { run } = fixture({ now: () => clock, maxTotal: 2 });
   const ny = () => run('usage', {}, 'a', randomUUID(), 'America/New_York');
@@ -124,27 +125,24 @@ test('a short DST day, fixed offsets, invalid zones and service cap', async () =
   assert.equal((await run('usage', {}, 'c', randomUUID(), 'bad/zone')).body.zone, 'Asia/Tokyo');
   await run('chat', chat, 'a', randomUUID(), 'America/New_York');
   clock = new Date('2026-03-09T03:59:59Z');
-  assert.equal((await ny()).body.remaining.chat, 9);
+  assert.equal((await ny()).body.remaining.chat, 249);
   await run('chat', chat, 'b');
   await run('chat', chat, 'c');
   clock = new Date('2026-03-09T04:00:00Z');
-  assert.equal((await ny()).body.remaining.chat, 10);
+  assert.equal((await ny()).body.remaining.chat, 250);
   assert.equal((await ny()).body.serviceLimitReached, true);
   assert.equal((await run('chat', chat, 'a', randomUUID(), 'America/New_York')).body.error, 'service_limit');
 });
 
-test('the first upgrade preserves legacy reservations and duplicate protection', async () => {
-  let clock = new Date('2026-12-25T14:59:59Z');
-  const { run, rows } = fixture({ now: () => clock });
-  const key = createHash('sha256').update('test').digest('hex');
-  const id = randomUUID();
-  rows.set('glossaDays/2026-12-25/accounts/' + key, { search: 1, chat: 0, daily: 0, ids: [id] });
-  assert.equal((await run('search', search, 'test', id, 'Asia/Jakarta')).status, 409);
-  assert.equal((await run('search', search, 'test', randomUUID(), 'Asia/Jakarta')).body.usage.remaining.search, 8);
-  clock = new Date('2026-12-25T15:00:00Z');
-  const next = (await run('chat', chat, 'test', randomUUID(), 'Asia/Jakarta')).body.usage;
-  assert.equal(next.zone, 'Asia/Jakarta');
-  assert.equal(next.remaining.search, 10);
+test('no reset at an ordinary midnight or New Year within the same week', async () => {
+  let clock = new Date('2026-12-31T16:59:59Z');
+  const { run } = fixture({ now: () => clock });
+  const send = () => run('daily', daily, 'test', randomUUID(), 'Asia/Jakarta');
+  assert.equal((await send()).body.usage.remaining.daily, 49);
+  clock = new Date('2026-12-31T17:00:00Z');
+  assert.equal((await send()).body.usage.remaining.daily, 48);
+  clock = new Date('2027-01-03T17:00:00Z');
+  assert.equal((await send()).body.usage.remaining.daily, 49);
 });
 
 test('duplicate requests never invoke the provider twice, including after an upstream failure', async () => {
@@ -156,7 +154,7 @@ test('duplicate requests never invoke the provider twice, including after an ups
   assert.doesNotMatch(JSON.stringify(res.body), /private details/);
   assert.equal((await run('chat', chat, 'test', id)).status, 409);
   assert.equal(n, 1);
-  assert.equal((await run('usage')).body.remaining.chat, 9);
+  assert.equal((await run('usage')).body.remaining.chat, 249);
 });
 
 test('malformed requests and invalid daily topics never reserve a slot', async () => {
@@ -224,5 +222,5 @@ test('daily conversations require a real topic and can omit suggestions', async 
   const { run } = fixture({ generate });
   const result = await run('daily', { ...daily, suggest: false });
   assert.deepEqual(result.body.result, { answer: 'Example' });
-  assert.deepEqual(result.body.usage.remaining, { search: 10, chat: 10, daily: 9 });
+  assert.deepEqual(result.body.usage.remaining, { search: 50, chat: 250, daily: 49 });
 });
