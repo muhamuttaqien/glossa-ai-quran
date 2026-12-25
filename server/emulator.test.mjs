@@ -28,7 +28,9 @@ test('only the server can access quota records, even after sign-in', async t => 
   for (let i = 0; i < 9; i++) await reserve();
   const race = await Promise.allSettled([reserve(), reserve()]);
   assert.equal(race.filter(r => r.status === 'fulfilled').length, 1);
-  assert.equal(race.find(r => r.status === 'rejected').reason.code, 'feature_limit');
+  const rejection = race.find(r => r.status === 'rejected').reason;
+  assert.equal(rejection.status, 429);
+  assert.equal(rejection.message, 'feature_limit');
   const usage = await quota(db, uid, date, 100);
   assert.deepEqual(usage.remaining, { chat: 0, search: 10, daily: 10 });
   const day = db.doc('glossaDays/' + usage.day);
