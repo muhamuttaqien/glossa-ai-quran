@@ -21,6 +21,46 @@ internal data class StudyNote(
 )
 internal data class NoteGroup(val ref: VerseReference, val count: Int)
 
+// Match only the selected ayah at a title boundary. Keep original wording and
+// diacritics in the topic, even when an older provider included a citation.
+private val titleWord = Regex("""[\p{L}\p{M}\p{Nd}]+""")
+private val titleJoiner = Regex("""(?i)\s+(?:in|on|of|from|dalam|pada|dari|في|من)\s*$""")
+private val citationPrefix = Regex("""^(?:qs|quran|surat|surah|sura|سورة)""")
+private val verseLabel = Regex("""(?:verse|ayah|ayat|الاية|اية)$""")
+private val longVowel = Regex("""([aiu])\1""")
+
+private fun String.chapterKey() = replace(longVowel, "$1").removeSuffix("h")
+
+internal fun StudyNote.topic(surah: Surah): String {
+    if (title.none(Char::isDigit)) return title
+    val words = titleWord.findAll(title).toList()
+    val number = ref.ayah.toString()
+    val latin = surah.name.searchKey().filter(Char::isLetter).chapterKey()
+    val arabic = surah.arabicName.searchKey().filter(Char::isLetter).removePrefix("سورة")
+    fun citation(text: String): Boolean {
+        val key = text.searchKey().filter { it.isLetterOrDigit() || it == ':' || it == '：' }
+            .replace('：', ':').replaceFirst(citationPrefix, "")
+        if (key == "${ref.surah}:$number") return true
+        val name = key.takeWhile(Char::isLetter)
+        val label = name.replace(verseLabel, "").chapterKey()
+        val suffix = key.dropWhile(Char::isLetter).removePrefix(":")
+        if (label.isEmpty()) return verseLabel.matches(name) && suffix == number
+        return (label == latin || label == arabic) && (suffix == number || suffix == "${ref.surah}:$number")
+    }
+    if (citation(title)) return ""
+    for (i in 1 until words.size) {
+        val start = words[i].range.first
+        if (citation(title.substring(start))) {
+            return title.substring(0, words[i - 1].range.last + 1).replace(titleJoiner, "")
+        }
+    }
+    for (i in words.size - 2 downTo 0) {
+        val rest = title.substring(words[i + 1].range.first)
+        if (rest.first().isLetter() && citation(title.substring(0, words[i].range.last + 1))) return rest
+    }
+    return title
+}
+
 internal fun validNoteText(title: String, body: String) =
     title.length in 1..100 && title.isNotBlank() && title.none(Char::isISOControl) &&
         body.length in 1..16000 && body.isNotBlank() && '\u0000' !in body &&

@@ -64,7 +64,9 @@ internal fun LibraryPage(
             if (failed) NotesRetry { retry++ }
             else if (entries == null) LinearProgressIndicator(Modifier.fillMaxWidth())
             else LazyColumn(contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(entries.orEmpty(), key = { it.id }) { note -> NoteCard(note, notes) }
+                items(entries.orEmpty(), key = { it.id }) { note ->
+                    NoteCard(note, notes, surahs[ref.surah - 1])
+                }
             }
         }
         return
@@ -103,8 +105,10 @@ private fun NotesRetry(retry: () -> Unit) {
 }
 
 @Composable
-private fun NoteCard(note: StudyNote, notes: StudyNotes) {
+private fun NoteCard(note: StudyNote, notes: StudyNotes, surah: Surah) {
     val ui = LocalUi.current
+    val topic = remember(note.title, surah) { note.topic(surah) }
+    val heading = topic.ifBlank { ui(R.string.note_fallback) }
     val scope = rememberCoroutineScope()
     val type = MaterialTheme.typography
     val colors = MaterialTheme.colorScheme
@@ -112,7 +116,7 @@ private fun NoteCard(note: StudyNote, notes: StudyNotes) {
     var remove by remember { mutableStateOf(false) }
     Surface(shape = RoundedCornerShape(16.dp), color = colors.surfaceContainer) {
         Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 4.dp)) {
-            Text(note.title, style = type.titleMedium.copy(textDirection = TextDirection.Content),
+            Text(heading, style = type.titleMedium.copy(textDirection = TextDirection.Content),
                 fontWeight = FontWeight.SemiBold)
             HorizontalDivider(Modifier.padding(vertical = 12.dp), color = colors.outlineVariant)
             LunaAnswer(note.body)
@@ -123,7 +127,7 @@ private fun NoteCard(note: StudyNote, notes: StudyNotes) {
         }
     }
     if (edit || remove) {
-        var title by remember { mutableStateOf(note.title) }
+        var title by remember { mutableStateOf(heading) }
         var body by remember { mutableStateOf(note.body) }
         var busy by remember { mutableStateOf(false) }
         var failed by remember { mutableStateOf(false) }
@@ -133,7 +137,7 @@ private fun NoteCard(note: StudyNote, notes: StudyNotes) {
             title = { Text(ui(if (remove) R.string.note_confirm else R.string.note_edit)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (remove) Text(note.title) else {
+                    if (remove) Text(heading) else {
                         OutlinedTextField(title, { if (it.length <= 100) title = it },
                             label = { Text(ui(R.string.note_title)) }, singleLine = true, enabled = !busy)
                         OutlinedTextField(body, { if (it.length <= 16000) body = it },
@@ -148,7 +152,10 @@ private fun NoteCard(note: StudyNote, notes: StudyNotes) {
                     scope.launch {
                         try {
                             if (remove) notes.remove(note)
-                            else notes.update(note.copy(title = title.trim(), body = body.trim()))
+                            else {
+                                val savedTitle = if (title == heading) note.title else title.trim()
+                                notes.update(note.copy(title = savedTitle, body = body.trim()))
+                            }
                             close()
                         } catch (e: CancellationException) {
                             throw e

@@ -12,6 +12,22 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AiProviderTest {
+    @Test fun noteHeadingsHideOnlyTheSelectedVerseCitation() {
+        val surah = Surah(2, "Al-Baqara", "سُورَةُ البَقَرَةِ", 286, "")
+        fun topic(title: String) = StudyNote(VerseReference(2, 153), title, "Body").topic(surah)
+        assertEquals("Kesabaran", topic("Kesabaran dalam QS. Al-Baqarah [2]:153"))
+        assertEquals("Kesabaran", topic("Al-Baqara • Ayat 153 — Kesabaran"))
+        assertEquals("Patience", topic("Patience (2:153)"))
+        assertEquals("Patience", topic("Patience in Surah Al-Baqarah, Verse 153"))
+        assertEquals("الصبر", topic("الصبر في سورة البقرة الآية ١٥٣"))
+        assertEquals("", topic("Al-Baqara 2:153"))
+        assertEquals("Two lessons", topic("Two lessons"))
+        assertEquals("Patience", topic("Patience — Al-Baqarah: 2:153"))
+        assertEquals("2:153–155", topic("2:153–155"))
+        assertEquals("Patience (2:154)", topic("Patience (2:154)"))
+        assertEquals("3 ways to persevere", topic("3 ways to persevere"))
+    }
+
     @Test fun onlyCompleteRelevantAnswersAreEligibleForNotes() {
         val ref = VerseReference(2, 153)
         val question = "Why patience?"

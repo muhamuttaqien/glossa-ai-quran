@@ -265,6 +265,7 @@
     <string name="note_edit">Edit</string>
     <string name="note_delete">Delete</string>
     <string name="note_confirm">Delete this note?</string>
+    <string name="note_fallback">Reflection</string>
     <string name="note_title">Title</string>
     <string name="note_error">Could not access or save the note. Check for duplicates and available storage.</string>
     <string name="notes_backup">Back up notes</string>

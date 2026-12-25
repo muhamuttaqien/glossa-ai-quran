@@ -265,6 +265,7 @@
     <string name="note_edit">تعديل</string>
     <string name="note_delete">حذف</string>
     <string name="note_confirm">حذف هذه الملاحظة؟</string>
+    <string name="note_fallback">تأمّل</string>
     <string name="note_title">العنوان</string>
     <string name="note_error">تعذّر الوصول إلى الملاحظة أو حفظها. تحقّق من التكرار ومساحة التخزين.</string>
     <string name="notes_backup">نسخ الملاحظات احتياطيًا</string>

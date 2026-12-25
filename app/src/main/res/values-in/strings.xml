@@ -265,6 +265,7 @@
     <string name="note_edit">Sunting</string>
     <string name="note_delete">Hapus</string>
     <string name="note_confirm">Hapus catatan ini?</string>
+    <string name="note_fallback">Refleksi</string>
     <string name="note_title">Judul</string>
     <string name="note_error">Catatan tidak dapat diakses atau disimpan. Periksa duplikat dan ruang penyimpanan.</string>
     <string name="notes_backup">Cadangkan catatan</string>
