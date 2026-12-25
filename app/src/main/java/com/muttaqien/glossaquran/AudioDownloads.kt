@@ -35,6 +35,7 @@ private fun NetworkCapabilities.canDownload() = allowsAudioDownload(
 internal class AudioDownloads(app: Application) : AndroidViewModel(app) {
     private val manager = app.getSystemService(ConnectivityManager::class.java)
     val store = AudioStore(app.noBackupFilesDir.resolve("recitations"), ::openDownload)
+    val mushaf = MushafDownloads(app, viewModelScope, { wifiAvailable }, ::openDownload)
     var wifiAvailable by mutableStateOf(false)
         private set
     var interrupted by mutableStateOf<Reciter?>(null)
@@ -80,6 +81,7 @@ internal class AudioDownloads(app: Application) : AndroidViewModel(app) {
 
     private fun updateWifi(available: Boolean) {
         wifiAvailable = available
+        if (!available) mushaf.pause()
         val running = task ?: return
         if (!available && !running.deleting && running.done < running.total) {
             interrupted = running.reciter

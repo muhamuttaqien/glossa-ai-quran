@@ -186,6 +186,7 @@ internal fun AppTheme(theme: ReadingTheme, language: AppLanguage, content: @Comp
 internal fun AppSettingsPage(
     settings: AppPreferences, luna: LunaAccess, back: () -> Unit,
     repository: QuranRepository, onTranslationsReady: () -> Unit,
+    mushaf: MushafDownloads,
     openTour: () -> Unit,
     bookmarkActions: @Composable () -> Unit,
     audioPage: @Composable (close: () -> Unit) -> Unit
@@ -255,6 +256,8 @@ internal fun AppSettingsPage(
                     DailyTopicSetting(settings)
                     HorizontalDivider(color = colors.outlineVariant)
                     DailyReminderSetting(settings)
+                    HorizontalDivider(color = colors.outlineVariant)
+                    OfflineMushaf(mushaf)
                     HorizontalDivider(color = colors.outlineVariant)
                     OfflineTranslations(repository, onTranslationsReady)
                     HorizontalDivider(color = colors.outlineVariant)

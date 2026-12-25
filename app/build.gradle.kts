@@ -1,4 +1,5 @@
 import groovy.json.JsonSlurper
+import java.security.MessageDigest
 
 // A clean checkout builds the offline reader without Firebase credentials or plugins.
 buildscript {
@@ -35,6 +36,36 @@ if (withFirebase) {
     apply(plugin = "com.google.gms.google-services")
 }
 
+// Keep the original artwork in source control for reproducible data releases.
+// Generate a clean asset tree so even incremental builds omit the external PNGs.
+abstract class ReaderAssets : DefaultTask() {
+    @get:InputDirectory abstract val source: DirectoryProperty
+    @get:InputFile abstract val checksum: RegularFileProperty
+    @get:OutputDirectory abstract val output: DirectoryProperty
+    @get:Inject abstract val fs: FileSystemOperations
+
+    @TaskAction fun stage() {
+        val assets = source.get().asFile
+        val manifest = assets.resolve("mushaf/manifest.json")
+        fun hash(file: File) = MessageDigest.getInstance("SHA-256").digest(file.readBytes())
+            .joinToString("") { "%02x".format(it) }
+        check(hash(manifest) == checksum.get().asFile.readText().trim()) { "Unexpected Mushaf manifest" }
+        val index = JsonSlurper().parse(manifest) as Map<*, *>
+        (index["maps"] as Map<*, *>).forEach { (name, digest) ->
+            check(hash(assets.resolve("mushaf/$name")) == digest) { "Mushaf map mismatch: $name" }
+        }
+        val pages = index["pages"] as List<*>
+        for (page in 1..3) {
+            check(hash(assets.resolve("mushaf/$page.png")) == (pages[page - 1] as Map<*, *>)["sha256"])
+        }
+        fs.sync {
+            from(assets)
+            exclude((4..604).map { "mushaf/$it.png" })
+            into(output)
+        }
+    }
+}
+
 android {
     namespace = "com.muttaqien.glossaquran"
     compileSdk = 35
@@ -48,6 +79,7 @@ android {
         versionName = "1.8.5"
     }
 
+    sourceSets.getByName("main").assets.setSrcDirs(emptyList<String>())
     sourceSets.getByName("main").java.srcDir(
         if (withFirebase) "src/firebase/java" else "src/standalone/java"
     )
@@ -57,6 +89,14 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+}
+
+androidComponents.onVariants { variant ->
+    val readerAssets = tasks.register<ReaderAssets>("stage${variant.name.replaceFirstChar { it.uppercase() }}ReaderAssets") {
+        source.set(layout.projectDirectory.dir("src/main/assets"))
+        checksum.set(rootProject.layout.projectDirectory.file("tools/mushaf-2600-v1.sha256"))
+    }
+    variant.sources.assets?.addGeneratedSourceDirectory(readerAssets, ReaderAssets::output)
 }
 
 dependencies {

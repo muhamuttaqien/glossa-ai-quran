@@ -4,6 +4,10 @@ on:
     branches: [development]
     paths:
       - app/build.gradle.kts
+      - app/src/main/java/**/Mushaf*.kt
+      - app/src/test/java/**/MushafStoreTest.kt
+      - app/src/main/assets/mushaf/manifest.json
+      - tools/mushaf-2600-v1.sha256
       - app/src/firebase/**
       - app/src/standalone/**
       - app/src/main/java/**/GlossaAccount.kt
@@ -57,7 +61,25 @@ jobs:
           endpoint=https://glossa-api-123456789000.asia-southeast2.run.app
           echo "$endpoint" > glossa-api-url.local
           git check-ignore -q glossa-api-url.local
-          ./gradlew :app:testDebugUnitTest :app:assembleDebug
+          ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          from zipfile import ZipFile
+          source = Path("app/src/main/assets")
+          for variant in ("debug", "release"):
+              apk, = Path(f"app/build/outputs/apk/{variant}").glob("*.apk")
+              with ZipFile(apk) as archive:
+                  pages = {name for name in archive.namelist() if name.startswith("assets/mushaf/") and name.endswith(".png")}
+                  assert pages == {f"assets/mushaf/{n}.png" for n in (1, 2, 3)}, pages
+                  for file in source.rglob("*"):
+                      if not file.is_file():
+                          continue
+                      name = "assets/" + file.relative_to(source).as_posix()
+                      if name.startswith("assets/mushaf/") and name.endswith(".png") and name not in pages:
+                          continue
+                      assert archive.read(name) == file.read_bytes(), name
+              print(f"{apk.name}: {apk.stat().st_size} bytes. Verified opening pages and offline assets.")
+          PYTHON
           grep -RFq "$endpoint" app/build/generated/res/resValues/debug
           if ./gradlew -PglossaApiUrl=https://example.invalid :app:help > "$RUNNER_TEMP/endpoint.log" 2>&1; then
             exit 1
