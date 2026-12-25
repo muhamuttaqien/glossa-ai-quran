@@ -1,0 +1,57 @@
+name: Firebase integration checks
+on:
+  pull_request:
+    branches: [development]
+    paths:
+      - app/build.gradle.kts
+      - app/src/firebase/**
+      - app/src/standalone/**
+      - app/src/main/java/**/GlossaAccount.kt
+      - app/src/main/java/**/LunaSettings.kt
+      - server/**
+      - .github/workflows/firebase-checks.yml
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check standalone Android build
+        run: ./gradlew :app:testDebugUnitTest :app:compileDebugKotlin
+      - name: Build with synthetic Firebase resources
+        run: |
+          test ! -e app/google-services.json
+          cat > app/google-services.json <<'JSON'
+          {
+            "project_info": {"project_number":"123456789000","project_id":"glossa-ai-quran"},
+            "client": [{
+              "client_info": {
+                "mobilesdk_app_id":"1:123456789000:android:0000000000000000",
+                "android_client_info":{"package_name":"com.muttaqien.glossaquran"}
+              },
+              "oauth_client":[{"client_id":"123456789000-demo.apps.googleusercontent.com","client_type":3}],
+              "api_key":[{"current_key":"demo-only"}]
+            }],
+            "configuration_version":"1"
+          }
+          JSON
+          ./gradlew :app:testDebugUnitTest :app:assembleDebug
+      - name: Verify Auth and Firestore on localhost
+        working-directory: server
+        run: |
+          node test.mjs
+          npm install --ignore-scripts --no-audit --no-fund
+          npx --yes firebase-tools@14.22.0 emulators:exec --project demo-glossa --only auth,firestore "node emulator.test.mjs"

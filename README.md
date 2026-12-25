@@ -46,7 +46,7 @@ Choose English, Indonesian, or Arabic for the interface and a Light, Sepia, or D
 
 ## Choose an AI provider
 
-Open **Settings → Smart Assistant → Glossa AI**. New installations start with **Glossa AI API** marked **Coming soon**. It previews a daily limit of 10 requests per account for each of AI Search, Ayah Chat, and Ayah of the Day. This option keeps search local and sends no AI requests. Existing users keep their provider selection. See the [test service and quota policy](server/README.md) for backend preparation.
+Open **Settings → Smart Assistant → Glossa AI**. New installations start with **Glossa AI API** marked **Coming soon**. It previews a daily limit of 10 requests per account for each of AI Search, Ayah Chat, and Ayah of the Day. This option keeps search local and sends no AI requests. Existing users keep their provider selection. In Firebase test builds you can sign in with Google or sign out here. Signing in alone does not enable AI requests. See the [test service and quota policy](server/README.md).
 
 To use AI now, select a provider below, enter your own key, and tap **Test key**. Turn on Glossa AI and tap **Save**. The same selection applies to all three features.
 
@@ -78,6 +78,8 @@ Use Android Studio with JDK 17 and Android SDK 35. Run `app` in Android Studio o
 ```sh
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
+
+Google sign-in is optional. To build with Firebase Authentication, register the signing certificate’s SHA-1, enable Google sign-in and put the refreshed Android configuration for the Glossa project in `app/google-services.json` before Gradle sync. Keep that file local. Without it, the app builds without the Firebase SDK or Google sign-in. Firestore quota access stays on the server.
 
 Find the debug APK in `app/build/outputs/apk/debug/`.
 

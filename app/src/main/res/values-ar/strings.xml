@@ -20,6 +20,11 @@
     <string name="glossa_chat">محادثة حول الآية</string>
     <string name="glossa_limit">%1$d</string>
     <string name="glossa_invite">عند توفّر الخدمة، سجّل الدخول بحساب Google المدعوّ. لن تحتاج إلى مفتاح API شخصي.</string>
+    <string name="google_sign_in">تسجيل الدخول باستخدام Google</string>
+    <string name="google_sign_out">تسجيل الخروج</string>
+    <string name="google_sign_in_failed">تعذّر تسجيل الدخول. تحقّق من اتصالك وحساب Google، ثم حاول مجددًا.</string>
+    <string name="google_clear_failed">تم تسجيل الخروج من Glossa. تعذّر على Google مسح اختيار الحساب.</string>
+    <string name="glossa_account_hint">تسجيل الدخول متاح للتجربة. ستتاح طلبات الذكاء الاصطناعي للحسابات المدعوّة عند إطلاق الخدمة.</string>
     <string name="glossa_pending">ستتوفر خدمة Glossa AI API قريبًا. للمحادثة الآن، اختر مزوّدًا آخر من الإعدادات ← المساعد الذكي.</string>
     <string name="glossa_local">ستتوفر خدمة Glossa AI API قريبًا. يقتصر البحث حاليًا على البيانات الموجودة على جهازك.</string>
     <string name="cost_info">التكلفة التقديرية</string>

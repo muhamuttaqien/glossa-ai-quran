@@ -20,6 +20,11 @@
     <string name="glossa_chat">Ayah Chat</string>
     <string name="glossa_limit">%1$d</string>
     <string name="glossa_invite">Once available, sign in with an invited Google account. No personal API key needed.</string>
+    <string name="google_sign_in">Sign in with Google</string>
+    <string name="google_sign_out">Sign out</string>
+    <string name="google_sign_in_failed">Could not sign in. Check your connection and Google account, then try again.</string>
+    <string name="google_clear_failed">Signed out of Glossa. Google could not clear the account selection.</string>
+    <string name="glossa_account_hint">Sign-in is available for testing. AI requests will be available to invited accounts when the service launches.</string>
     <string name="glossa_pending">Glossa AI API is coming soon. To chat now, choose a different provider in Settings → Smart Assistant.</string>
     <string name="glossa_local">Glossa AI API is coming soon. Search uses local results for now.</string>
     <string name="cost_info">Cost Estimation</string>
