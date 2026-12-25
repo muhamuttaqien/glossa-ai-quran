@@ -155,40 +155,42 @@ internal fun ColumnScope.SurahSearch(
             pending = text
         }
     }
-    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        BackButton(ui(R.string.back)) { pending = null; focus.clearFocus(); close() }
-        OutlinedTextField(
-            field, onValueChange = ::edit, singleLine = true,
-            placeholder = {
-                Text(ui(if (ai) R.string.ask_ayah else R.string.search_quran),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-            },
-            leadingIcon = {
-                IconToggleButton(checked = ai, onCheckedChange = {
-                    pending = null
-                    restore = null
-                    list.requestScrollToItem(0)
-                    ai = it
-                }, modifier = Modifier.semantics { contentDescription = ui(R.string.ai_search) }) {
-                    GlossaGlyph(if (ai) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            },
-            trailingIcon = if (input.isEmpty()) null else ({
-                Row {
-                    IconButton(onClick = { edit(TextFieldValue()) }) {
-                        Icon(Icons.Filled.Close, ui(R.string.clear_search), Modifier.size(19.dp))
+    DarkHeader {
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            BackButton(ui(R.string.back)) { pending = null; focus.clearFocus(); close() }
+            OutlinedTextField(
+                field, onValueChange = ::edit, singleLine = true,
+                placeholder = {
+                    Text(ui(if (ai) R.string.ask_ayah else R.string.search_quran),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                },
+                leadingIcon = {
+                    IconToggleButton(checked = ai, onCheckedChange = {
+                        pending = null
+                        restore = null
+                        list.requestScrollToItem(0)
+                        ai = it
+                    }, modifier = Modifier.semantics { contentDescription = ui(R.string.ai_search) }) {
+                        GlossaGlyph(if (ai) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (ai) IconButton(onClick = ::submit, enabled = pending == null && input.isNotBlank()) {
-                        Icon(Icons.Filled.Search, ui(R.string.ai_search), Modifier.size(21.dp))
+                },
+                trailingIcon = if (input.isEmpty()) null else ({
+                    Row {
+                        IconButton(onClick = { edit(TextFieldValue()) }) {
+                            Icon(Icons.Filled.Close, ui(R.string.clear_search), Modifier.size(19.dp))
+                        }
+                        if (ai) IconButton(onClick = ::submit, enabled = pending == null && input.isNotBlank()) {
+                            Icon(Icons.Filled.Search, ui(R.string.ai_search), Modifier.size(21.dp))
+                        }
                     }
-                }
-            }),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { submit() }),
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.weight(1f).focusRequester(requester)
-        )
+                }),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { submit() }),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.weight(1f).focusRequester(requester)
+            )
+        }
     }
     if (ai) {
         val localOnly = if (luna.selection == AiSelection.Glossa && !luna.configured) {
@@ -248,11 +250,13 @@ internal fun ColumnScope.SurahSearch(
         return
     }
     if (query.kind == SearchKind.Translation) {
-        ReaderTabs(listOf(R.string.arabic, R.string.translation), if (literal) 1 else 0) { tab ->
-            if (literal != (tab == 1)) {
-                restore = null
-                list.requestScrollToItem(0)
-                literal = tab == 1
+        DarkHeader {
+            ReaderTabs(listOf(R.string.arabic, R.string.translation), if (literal) 1 else 0) { tab ->
+                if (literal != (tab == 1)) {
+                    restore = null
+                    list.requestScrollToItem(0)
+                    literal = tab == 1
+                }
             }
         }
     }

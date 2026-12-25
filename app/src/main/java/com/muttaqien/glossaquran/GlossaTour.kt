@@ -53,53 +53,51 @@ internal fun GlossaTour(onFinish: () -> Unit) {
         onDismissRequest = { if (current == 0) onFinish() else moveTo(current - 1) },
         properties = DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false)
     ) {
-        MaterialTheme(colorScheme = readerPalette(ReadingTheme.Dark)) {
-            val colors = MaterialTheme.colorScheme
-            Surface(
-                modifier = Modifier.padding(18.dp).widthIn(max = 420.dp).fillMaxWidth()
-                    .semantics { paneTitle = name },
-                shape = RoundedCornerShape(24.dp),
-                color = colors.surfaceContainer, contentColor = colors.onSurface
-            ) {
-                Column {
-                    // Measure all pages together. Keep the controls stationary on short screens.
-                    HorizontalPager(
-                        state = pager, beyondViewportPageCount = pages.lastIndex,
-                        verticalAlignment = Alignment.Top,
-                        modifier = Modifier.fillMaxWidth().weight(1f, fill = false)
-                    ) { index ->
-                        TourSlide(pages[index])
+        val colors = MaterialTheme.colorScheme
+        Surface(
+            modifier = Modifier.padding(18.dp).widthIn(max = 420.dp).fillMaxWidth()
+                .semantics { paneTitle = name },
+            shape = RoundedCornerShape(24.dp),
+            color = colors.surfaceContainer, contentColor = colors.onSurface
+        ) {
+            Column {
+                // Measure all pages together. Keep the controls stationary on short screens.
+                HorizontalPager(
+                    state = pager, beyondViewportPageCount = pages.lastIndex,
+                    verticalAlignment = Alignment.Top,
+                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false)
+                ) { index ->
+                    TourSlide(pages[index])
+                }
+                Row(
+                    Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
+                        .progressSemantics((current + 1).toFloat(), 1f..pages.size.toFloat(), pages.size - 2),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    pages.indices.forEach { index ->
+                        Spacer(Modifier.weight(1f).height(3.dp).background(
+                            if (index <= current) colors.primary else colors.outlineVariant,
+                            RoundedCornerShape(2.dp)
+                        ))
                     }
-                    Row(
-                        Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
-                            .progressSemantics((current + 1).toFloat(), 1f..pages.size.toFloat(), pages.size - 2),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        pages.indices.forEach { index ->
-                            Spacer(Modifier.weight(1f).height(3.dp).background(
-                                if (index <= current) colors.primary else colors.outlineVariant,
-                                RoundedCornerShape(2.dp)
-                            ))
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 12.dp, end = 16.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (!last) {
+                        TextButton(onClick = onFinish) {
+                            Text(ui(R.string.tour_skip), color = colors.onSurfaceVariant)
                         }
                     }
-                    Row(
-                        Modifier.fillMaxWidth().padding(start = 12.dp, end = 16.dp, bottom = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    Spacer(Modifier.weight(1f))
+                    if (current > 0) BackButton(ui(R.string.back)) { moveTo(current - 1) }
+                    Button(
+                        onClick = { if (last) onFinish() else moveTo(current + 1) },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFBC3540), contentColor = Color.White),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
                     ) {
-                        if (!last) {
-                            TextButton(onClick = onFinish) {
-                                Text(ui(R.string.tour_skip), color = colors.onSurfaceVariant)
-                            }
-                        }
-                        Spacer(Modifier.weight(1f))
-                        if (current > 0) BackButton(ui(R.string.back)) { moveTo(current - 1) }
-                        Button(
-                            onClick = { if (last) onFinish() else moveTo(current + 1) },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFBC3540), contentColor = Color.White),
-                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
-                        ) {
-                            Text(ui(if (last) R.string.tour_done else R.string.tour_next))
-                        }
+                        Text(ui(if (last) R.string.tour_done else R.string.tour_next))
                     }
                 }
             }

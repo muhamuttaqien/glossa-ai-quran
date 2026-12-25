@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -47,6 +48,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -116,8 +118,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -209,6 +209,22 @@ private fun ReaderChrome(containerColor: Color = CardsBlack, content: @Composabl
     }
 }
 
+// Keep system insets dark without overriding the selected palette inside the page.
+@Composable
+internal fun ThemedPage(modifier: Modifier = Modifier.safeDrawingPadding(), content: @Composable () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.background(Background).then(modifier).fillMaxSize(),
+        color = colors.background, contentColor = colors.onBackground,
+        content = content
+    )
+}
+
+@Composable
+internal fun DarkHeader(content: @Composable ColumnScope.() -> Unit) {
+    ReaderChrome(SurfaceBlack) { Column(Modifier.fillMaxWidth(), content = content) }
+}
+
 private val LightScheme = lightColorScheme(
     primary = Color(0xFFB32632), onPrimary = Color.White,
     primaryContainer = Color(0xFFFCE4E5), onPrimaryContainer = Ink,
@@ -218,6 +234,7 @@ private val LightScheme = lightColorScheme(
     surface = Paper, onSurface = Ink, surfaceTint = Color.Transparent,
     surfaceVariant = Color(0xFFEEEDE9), onSurfaceVariant = Color(0xFF555552),
     outline = Color(0xFF787773), outlineVariant = LightLine,
+    surfaceBright = Color.White,
     surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFFCFCFB),
     surfaceContainer = Paper, surfaceContainerHigh = Color(0xFFFAF9F6),
     surfaceContainerHighest = Color(0xFFEDECE8),
@@ -287,6 +304,13 @@ class MainActivity : ComponentActivity() {
         }
         // Keep the launch artwork out of the running activity, including during transitions.
         window.setBackgroundDrawableResource(android.R.color.black)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
         val repository = QuranRepository(applicationContext)
         setContent {
             val settings = remember { AppPreferences(applicationContext) }
@@ -306,25 +330,6 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         player.stop()
         super.onDestroy()
-    }
-}
-
-// Observe only the background fade here, so the reader does not recompose on each frame.
-@Composable
-private fun ReaderSystemBars(window: Window, opening: State<OpeningFrame>?, target: Color, dark: Boolean) {
-    val shade by remember(opening) { derivedStateOf { opening?.value?.backdrop ?: 0f } }
-    val barColor = Color.Black.copy(alpha = shade).compositeOver(target).toArgb()
-    val darkIcons = !dark && shade < .5f
-    SideEffect {
-        window.navigationBarColor = barColor
-        window.statusBarColor = barColor
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            window.isNavigationBarContrastEnforced = false
-        }
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightNavigationBars = darkIcons
-            isAppearanceLightStatusBars = darkIcons
-        }
     }
 }
 
@@ -774,10 +779,7 @@ private fun QuranApp(
             onDispose { volumeNavigation.turn = null }
         }
     }
-    val darkSystemBars = !showSettings || night
-    val systemBarColor = if (darkSystemBars) Background else MaterialTheme.colorScheme.background
     SideEffect { window.decorView.keepScreenOn = reading && settings.keepAwake }
-    ReaderSystemBars(window, opening, systemBarColor, darkSystemBars)
 
     Scaffold(
         modifier = if (opening != null || showSettings || focusedAyah != null) Modifier.clearAndSetSemantics { } else Modifier,
@@ -1319,18 +1321,18 @@ private fun IndexScreen(
     openJuz: (Int) -> Unit, openSettings: () -> Unit,
     indexTabState: SaveableStateHolder, openSectionPage: (Int) -> Unit,
     modifier: Modifier = Modifier
-) = ReaderChrome(containerColor = Background) {
+) = ThemedPage(modifier) {
     val ui = LocalUi.current
     val tabs = listOf(R.string.surah_tab, R.string.juz_tab, R.string.library_tab)
     val focus = LocalFocusManager.current
-    Column(modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize()) {
         if (searchInput != null && surahs.isNotEmpty()) {
             indexTabState.SaveableStateProvider("search") {
                 SurahSearch(repository, luna, surahs, settings.translation, searchInput, searchResults, changeSearch, closeSearch, open, openVerse)
             }
             return@Column
         }
-        Column(Modifier.background(SurfaceBlack)) {
+        DarkHeader {
             Row(Modifier.fillMaxWidth().padding(start = 22.dp, top = 19.dp, end = 4.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -1363,7 +1365,7 @@ private fun IndexScreen(
                     ReadingBanner(
                         title = ui(R.string.continue_reading),
                         subtitle = ui.verseLabel(lastSurah, ayah),
-                        containerColor = CardsBlack
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer
                     ) { open(lastSurah, ayah) }
                 }
             }
@@ -1470,7 +1472,7 @@ private fun JuzList(
                     enter = expandVertically(tween(280), expandFrom = Alignment.Top) + fadeIn(tween(200)),
                     exit = shrinkVertically(tween(220), shrinkTowards = Alignment.Top) + fadeOut(tween(150))
                 ) {
-                    Column(Modifier.fillMaxWidth().background(CardsBlack)) {
+                    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant)) {
                         parts.forEach { part ->
                             Row(
                                 Modifier.fillMaxWidth().clickable(enabled = expanded) { openPage(part.pages.first) }
