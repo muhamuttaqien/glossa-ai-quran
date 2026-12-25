@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
@@ -19,7 +20,7 @@ import java.util.UUID
 
 internal data class StudyNote(
     val ref: VerseReference, val title: String, val body: String,
-    val id: String = UUID.randomUUID().toString()
+    val id: String = UUID.randomUUID().toString(), val sources: List<TafsirSource> = emptyList()
 )
 // A legacy citation can be hidden in the heading. A body-only edit must preserve the stored title.
 internal fun StudyNote.edited(heading: String, newTitle: String, newBody: String): StudyNote {
@@ -93,7 +94,7 @@ private fun String.shortTopic(): String {
 
 internal fun LunaReply.toNote(surah: Surah, ayah: Int, enabled: Boolean, fallback: String): StudyNote? {
     if (!enabled || noteTitle == null || !validNoteText(noteTitle, answer)) return null
-    val note = StudyNote(VerseReference(surah.number, ayah), noteTitle, answer)
+    val note = StudyNote(VerseReference(surah.number, ayah), noteTitle, answer, sources = sources)
     val title = note.topic(surah).shortTopic().ifBlank { fallback }
     return note.copy(title = title)
 }
@@ -107,7 +108,8 @@ internal object NotesBackup {
         var count = 0
         for (note in notes) {
             writer.appendLine(JSONObject().put("id", note.id).put("surah", note.ref.surah)
-                .put("ayah", note.ref.ayah).put("title", note.title).put("body", note.body).toString())
+                .put("ayah", note.ref.ayah).put("title", note.title).put("body", note.body)
+                .put("references", note.sourcesJson()).toString())
             count++
         }
         writer.appendLine("End $count")
@@ -120,7 +122,7 @@ internal object NotesBackup {
         val reader = InputStreamReader(input, Charsets.UTF_8.newDecoder()).buffered()
         fun line(): String {
             val out = StringBuilder()
-            while (out.length <= 100_000) {
+            while (out.length <= 130_000) {
                 val c = reader.read()
                 require(c >= 0)
                 if (c == 10) return out.toString().removeSuffix("\r")
@@ -146,7 +148,9 @@ internal object NotesBackup {
             val title = (json.get("title") as String).trim()
             val body = (json.get("body") as String).trim()
             require(validNoteText(title, body))
-            accept(StudyNote(VerseReference(s, a), title, body, id))
+            val ref = VerseReference(s, a)
+            val sources = if (json.has("references")) sourcesFrom(json.getJSONArray("references"), ref) else emptyList()
+            accept(StudyNote(ref, title, body, id, sources))
             count++
         }
     }
@@ -165,6 +169,7 @@ internal class StudyNotes(context: Context) {
                     db.execSQL("""CREATE TABLE IF NOT EXISTS notes(
                         id TEXT NOT NULL UNIQUE, s INTEGER NOT NULL, a INTEGER NOT NULL,
                         title TEXT NOT NULL, body TEXT NOT NULL, UNIQUE(s,a,body))""")
+                    db.execSQL("CREATE TABLE IF NOT EXISTS note_sources(note_id TEXT PRIMARY KEY, payload TEXT NOT NULL)")
                     if (!write) return@use action(db)
                     db.beginTransaction()
                     val result = try {
@@ -182,7 +187,12 @@ internal class StudyNotes(context: Context) {
         require(validNoteText(note.title, note.body))
         db.execSQL("INSERT OR IGNORE INTO notes(id,s,a,title,body) VALUES(?,?,?,?,?)",
             arrayOf(note.id, note.ref.surah, note.ref.ayah, note.title, note.body))
-        return db.compileStatement("SELECT changes()").use { it.simpleQueryForLong() == 1L }
+        val added = db.compileStatement("SELECT changes()").use { it.simpleQueryForLong() == 1L }
+        if (added && note.sources.isNotEmpty()) {
+            db.execSQL("INSERT INTO note_sources(note_id,payload) VALUES(?,?)",
+                arrayOf(note.id, note.sourcesJson().toString()))
+        }
+        return added
     }
 
     suspend fun add(note: StudyNote) = db(true) { insert(it, note) }
@@ -197,7 +207,10 @@ internal class StudyNotes(context: Context) {
         }
     }
 
-    suspend fun remove(note: StudyNote) = db(true) { it.delete("notes", "id=?", arrayOf(note.id)) }
+    suspend fun remove(note: StudyNote) = db(true) {
+        it.delete("note_sources", "note_id=?", arrayOf(note.id))
+        it.delete("notes", "id=?", arrayOf(note.id))
+    }
 
     suspend fun groups() = db { db ->
         db.rawQuery("SELECT s,a,count(*) FROM notes GROUP BY s,a ORDER BY s,a", null).use {
@@ -210,10 +223,14 @@ internal class StudyNotes(context: Context) {
     private fun <T> records(db: SQLiteDatabase, ref: VerseReference?, consume: (Sequence<StudyNote>) -> T): T {
         val where = if (ref == null) "" else "WHERE s=? AND a=?"
         val args = ref?.let { arrayOf(it.surah.toString(), it.ayah.toString()) }
-        return db.rawQuery("SELECT s,a,title,body,id FROM notes $where ORDER BY rowid", args).use { c ->
+        return db.rawQuery("""SELECT s,a,title,body,id,payload FROM notes
+            LEFT JOIN note_sources ON note_id=id $where ORDER BY notes.rowid""", args).use { c ->
             consume(sequence {
-                while (c.moveToNext()) yield(StudyNote(VerseReference(c.getInt(0), c.getInt(1)),
-                    c.getString(2), c.getString(3), c.getString(4)))
+                while (c.moveToNext()) {
+                    val verse = VerseReference(c.getInt(0), c.getInt(1))
+                    val sources = if (c.isNull(5)) emptyList() else sourcesFrom(JSONArray(c.getString(5)), verse)
+                    yield(StudyNote(verse, c.getString(2), c.getString(3), c.getString(4), sources))
+                }
             })
         }
     }

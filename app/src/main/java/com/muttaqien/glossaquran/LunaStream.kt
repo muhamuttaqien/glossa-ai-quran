@@ -9,7 +9,7 @@ import org.json.JSONTokener
 
 internal data class LunaReply(
     val answer: String, val followUps: List<String> = emptyList(), val noteTitle: String? = null,
-    val legacyServer: Boolean = false
+    val legacyServer: Boolean = false, val sources: List<TafsirSource> = emptyList()
 )
 
 // Keep the answer first so it can be displayed while Luna predicts the questions.

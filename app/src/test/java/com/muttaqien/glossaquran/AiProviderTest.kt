@@ -105,6 +105,9 @@ class AiProviderTest {
         }
         val file = output.toString("UTF-8")
         assertEquals(notes, read(file))
+        val legacy = file.lines().toMutableList()
+        legacy[1] = JSONObject(legacy[1]).apply { remove("references") }.toString()
+        assertEquals(notes, read(legacy.joinToString("\n")))
         assertFalse(file.contains("question"))
         for (bad in listOf(file.substringBefore("End "), file.replace("End 1", "End 2"), file + "extra",
             file.replace("\"ayah\":2", "\"ayah\":8"), "Glossa AI Quran bookmarks v1\nEnd 0\n")) {
@@ -189,6 +192,41 @@ class AiProviderTest {
             CostExample.Question.amounts(AppLanguage.Indonesian, AiProvider.Gemini))
         assertEquals(CostExample.Search.amounts(AppLanguage.English),
             CostExample.Search.amounts(AppLanguage.English, AiProvider.Claude))
+    }
+
+    @Test fun hostedEvidenceSurvivesEditingAndBackupButNeverEntersTheNextPrompt() = runBlocking {
+        val chapter = Surah(1, "Al-Faatiha", "", 7, "")
+        val verse = Ayah(2, 2, 1, 1, "", "", "")
+        assertTrue(replyLines("نص تجريبي [T1, T2]").single().arabic)
+        assertFalse(replyLines("A test [T1]").single().arabic)
+        val reference = TafsirSource("T1", 60, "1:2", "1:2", "source", 0, "نص تجريبي")
+        val fixture = StudyNote(VerseReference(1, 2), "Reading", "This is a test. [T1]", sources = listOf(reference))
+        val result = JSONObject().put("answer", fixture.body).put("save_as_note", true)
+            .put("note_title", fixture.title).put("grounding", "tafsir").put("references", fixture.sourcesJson())
+        val calls = mutableListOf<FakeConnection>()
+        val client = GlossaClient("https://example.invalid", { "test-token" }, { true }) { url ->
+            FakeConnection(url, JSONObject().put("result", result).toString()).also { calls.add(it) }
+        }
+        suspend fun answer(history: List<LunaTurn> = emptyList()) =
+            client.answer(chapter, verse, LunaLanguage.English, history, "What does it mean?", false).toList().single()
+        val reply = answer()
+        assertEquals(listOf(reference), reply.sources)
+        val note = requireNotNull(reply.toNote(chapter, 2, true, "Fallback")).edited("Reading", "Title", "Updated")
+        val output = ByteArrayOutputStream()
+        NotesBackup.write(output, sequenceOf(note))
+        fun read(text: String) = buildList { NotesBackup.read(text.byteInputStream(), listOf(chapter)) { add(it) } }
+        val file = output.toString("UTF-8")
+        assertEquals(listOf(note), read(file))
+        assertEquals(listOf(reference), note.sources)
+        for (bad in listOf(file.replace("Al-Tabari", "Unknown"), file.replace("1:2", "1:3"), file.replace("T1", "T8"))) {
+            assertTrue(runCatching { read(bad) }.isFailure)
+        }
+        answer(listOf(LunaTurn("What?", reply.answer, reply.sources)))
+        assertFalse(calls.last().sent.toString("UTF-8").contains(reference.excerpt))
+        result.put("answer", "This is a test. [T2]")
+        assertTrue(runCatching { answer() }.isFailure)
+        result.put("answer", "I could not find enough support.").put("grounding", "insufficient")
+        assertNull(answer().noteTitle)
     }
 
     @Test fun hostedRoutesUseOnlyFirebaseAndKeepDailyFollowUpsSeparate() = runBlocking {

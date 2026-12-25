@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { openTafsir } from './tafsir.mjs';
 import { createServer } from 'node:http';
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
@@ -13,10 +15,13 @@ if (!OPENAI_API_KEY?.trim() || !invited.size || !Number.isSafeInteger(maxTotal) 
   throw new Error('Check service secrets, weekly cap and Firebase settings');
 }
 const book = loadBook(new URL('./assets/', import.meta.url));
+const file = new URL('./assets/tafsir.sqlite', import.meta.url);
+// Public smoke-test bundles contain no private texts. Keep Chat and Daily closed there.
+const index = existsSync(file) ? openTafsir(file) : null;
 const app = initializeApp();
 const auth = getAuth(app);
 createServer({ requestTimeout: 15000, headersTimeout: 10000 }, handler({
-  book, invited, maxTotal, db: getFirestore(app),
+  book, index, invited, maxTotal, db: getFirestore(app),
   verify: token => auth.verifyIdToken(token, true),
   generate: openAI(OPENAI_API_KEY, book)
 })).listen(Number(PORT || 8080), '0.0.0.0');

@@ -256,6 +256,7 @@ private fun NoteCard(
             Column(Modifier.padding(horizontal = 18.dp)) {
                 HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 12.dp), color = colors.outlineVariant)
                 LunaAnswer(note.body)
+                TafsirSources(note.sources, original = true)
             }
         }
     }
