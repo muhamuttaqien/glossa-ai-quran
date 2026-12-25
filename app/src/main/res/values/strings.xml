@@ -26,10 +26,10 @@
     <string name="glossa_invited">This Google account needs an invitation to use Glossa AI API.</string>
     <string name="glossa_duplicate">This request was already received. Check your remaining quota in Settings.</string>
     <string name="glossa_quota">Weekly limit reached. Check your balance in Glossa AI settings.</string>
-    <string name="glossa_service_limit">The shared weekly limit has been reached. It resets on Monday at 00:00 Tokyo time.</string>
+    <string name="glossa_service_limit">The shared weekly limit has been reached.</string>
     <string name="glossa_remaining">Remaining this week</string>
     <string name="glossa_balance">\u2066%1$d/%2$d\u2069</string>
-    <string name="glossa_privacy">Glossa forwards your query or ayah reference, question and recent chat to OpenAI. Your quota resets on Mondays at 00:00 (%1$s).</string>
+    <string name="glossa_privacy">Glossa forwards your query or ayah reference, question and recent chat to OpenAI.</string>
     <string name="google_sign_in">Sign in with Google</string>
     <string name="google_sign_out">Sign out</string>
     <string name="google_sign_in_failed">Could not sign in. Check your connection and Google account, then try again.</string>

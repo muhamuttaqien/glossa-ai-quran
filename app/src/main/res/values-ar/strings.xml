@@ -26,10 +26,10 @@
     <string name="glossa_invited">يحتاج حساب Google هذا إلى دعوة لاستخدام Glossa AI API.</string>
     <string name="glossa_duplicate">تم استلام هذا الطلب من قبل. راجع الحصة المتبقية في الإعدادات.</string>
     <string name="glossa_quota">بلغت الحد الأسبوعي. راجع الحصة المتبقية في إعدادات Glossa AI.</string>
-    <string name="glossa_service_limit">نفدت حصة الخدمة المشتركة لهذا الأسبوع. تتجدد يوم الاثنين عند الساعة 00:00 بتوقيت طوكيو.</string>
+    <string name="glossa_service_limit">نفدت حصة الخدمة المشتركة لهذا الأسبوع.</string>
     <string name="glossa_remaining">المتبقي هذا الأسبوع</string>
     <string name="glossa_balance">\u2066%1$d/%2$d\u2069</string>
-    <string name="glossa_privacy">ترسل Glossa بحثك أو مرجع الآية وسؤالك والمحادثة الأخيرة إلى OpenAI. تتجدد حصتك في بداية كل يوم اثنين عند الساعة 00:00 بتوقيت %1$s.</string>
+    <string name="glossa_privacy">ترسل Glossa بحثك أو مرجع الآية وسؤالك والمحادثة الأخيرة إلى OpenAI.</string>
     <string name="google_sign_in">تسجيل الدخول باستخدام Google</string>
     <string name="google_sign_out">تسجيل الخروج</string>
     <string name="google_sign_in_failed">تعذّر تسجيل الدخول. تحقّق من اتصالك وحساب Google، ثم حاول مجددًا.</string>
