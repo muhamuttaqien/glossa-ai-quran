@@ -31,12 +31,22 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
+// The text stays on the left in all locales. Lighten the paper beyond its edge.
+private val starterShade = Brush.horizontalGradient(
+    0f to Color.Black,
+    0.32f to Color(0xE6000000),
+    0.55f to Color(0xBD000000),
+    0.67f to Color(0x94000000),
+    0.83f to Color(0x59000000),
+    1f to Color(0x40000000)
+)
+
 @Composable
 internal fun ArabicStarterBanner(onClick: () -> Unit) {
     val ui = LocalUi.current
     val rtl = ui.language == AppLanguage.Arabic
-    val maxHeight = 108.dp
-    val aspectRatio = 3.5f
+    val maxHeight = 90.dp
+    val aspectRatio = 4.2f
     Surface(
         onClick = onClick, color = Color.Black, contentColor = Color.White,
         shape = RoundedCornerShape(14.dp),
@@ -49,19 +59,17 @@ internal fun ArabicStarterBanner(onClick: () -> Unit) {
                 Modifier.matchParentSize().wrapContentSize(AbsoluteAlignment.CenterRight)
                     .widthIn(max = maxHeight * aspectRatio).fillMaxSize()
             ) {
-                // Anchor the lettering three quarters across the image, including in RTL.
+                // Keep the pen tip and the bottom stroke of قلم inside the shallow crop.
                 Image(
                     painterResource(R.drawable.arabic_starter), contentDescription = null,
                     modifier = Modifier.matchParentSize(), contentScale = ContentScale.Crop,
-                    alignment = BiasAbsoluteAlignment(0.5f, 0f)
+                    alignment = BiasAbsoluteAlignment(0.6f, 0.65f)
                 )
-                // Fade into the black surface on wider screens.
-                val shade = Brush.horizontalGradient(listOf(Color.Black) + bannerShade)
-                Spacer(Modifier.matchParentSize().background(shade))
+                Spacer(Modifier.matchParentSize().background(starterShade))
             }
             Column(
                 Modifier.align(AbsoluteAlignment.CenterLeft).fillMaxWidth(0.68f)
-                    .absolutePadding(left = if (rtl) 44.dp else 16.dp, right = 6.dp, top = 12.dp, bottom = 12.dp),
+                    .absolutePadding(left = if (rtl) 44.dp else 16.dp, right = 6.dp, top = 8.dp, bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text(
