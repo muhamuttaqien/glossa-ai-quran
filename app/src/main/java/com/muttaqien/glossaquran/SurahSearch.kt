@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -86,6 +87,9 @@ internal fun ColumnScope.SurahSearch(
     var fetching by remember(kind, retry) { mutableStateOf(lookup) }
     var hits by remember(saved, kind) { mutableStateOf(retained) }
 
+    LaunchedEffect(repository, ai) {
+        if (!ai) repository.prepareLocalSearch()
+    }
     // Reuse the edition load while typing, and cancel the previous scan on each edit.
     LaunchedEffect(kind, retry) {
         if (!lookup) return@LaunchedEffect
@@ -102,7 +106,7 @@ internal fun ColumnScope.SurahSearch(
     LaunchedEffect(query, kind, book, language) {
         if (retained != null) return@LaunchedEffect
         val current = book ?: return@LaunchedEffect
-        val matches = withContext(Dispatchers.Default) { current.find(query, language) }
+        val matches = withContext(Dispatchers.Default) { current.find(query, language, coroutineContext.job) }
         saved.retain(kind, current, matches)
         hits = matches
         if (current.complete || !fetching) restore?.let { (index, offset) ->

@@ -153,7 +153,20 @@ class ReaderRegressionTest {
         val verses = Regex("\"([^\"]+)\"").findAll(text).map { it.groupValues[1] }.toList()
         init { assertEquals(6236, verses.size) }
         val concepts = ConceptIndex.read(assets.resolve("concepts.dat").inputStream(), chapters, verses)
-        fun finder(online: () -> Boolean = { true }) = AyahFinder(chapters, verses.map(::SearchText), { concepts }, online)
+        fun finder(online: () -> Boolean = { true }) = AyahFinder(chapters, { verses.map(::SearchText) }, { concepts }, online)
+    }
+
+    @Test fun aiSearchDispatchesBeforeLoadingTheCorpusAndStillVerifiesTheResult() = runBlocking {
+        var sent = false
+        val finder = AyahFinder(listOf(Surah(1, "", "", 1, "")), {
+            assertTrue(sent)
+            listOf(SearchText("بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ"))
+        }, { error("Unexpected concept scan") }, { true })
+        val result = finder.find("opening words", { error("Unexpected translation scan") }) {
+            sent = true
+            listOf(AyahCandidate("1:1", "بسم الله الرحمن"))
+        }
+        assertEquals(VerseReference(1, 1), result.destination)
     }
 
     @Test fun aiSearchUsesLocalParallelVersesAndReferencesWithoutApi() = runBlocking {
@@ -623,6 +636,20 @@ class ReaderRegressionTest {
         assertEquals("ID", both.source)
         assertTrue(index.find(SearchQuery(" "), TranslationLanguage.Both).isEmpty())
         assertTrue(index.find(SearchQuery("missing"), TranslationLanguage.Both).isEmpty())
+    }
+
+    @Test fun abandonedScansStopAndPreparedSearchKeepsTheSameHighlight() {
+        val text = SearchText("A  KIND\tword")
+        val index = SearchIndex(listOf(Surah(1, "", "", 1, "")),
+            english = TranslationBook("EN", listOf(text)))
+        val cancelled = kotlinx.coroutines.Job().apply { cancel() }
+        val query = SearchQuery("kind word")
+        assertThrows(CancellationException::class.java) {
+            index.find(query, TranslationLanguage.Both, cancelled)
+        }
+        text.prepare()
+        val result = index.find(query, TranslationLanguage.Both).single()
+        assertEquals("KIND\tword", result.text.substring(result.match))
     }
 
     @Test fun searchHighlightPreservesMarksAndWhitespace() {

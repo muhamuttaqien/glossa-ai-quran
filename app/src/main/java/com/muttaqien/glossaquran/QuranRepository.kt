@@ -7,8 +7,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.onEmpty
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.sync.Mutex
@@ -35,7 +39,6 @@ data class Ayah(
     val arabic: String,
     val translationId: String,
     val translationEn: String,
-    val morphology: List<MorphologyWord> = emptyList(),
     val precedingArabic: List<String> = emptyList(),
     val followingArabic: List<String> = emptyList()
 )
@@ -67,6 +70,11 @@ enum class Reciter(val label: String, val key: String, private val directory: St
 class QuranRepository(private val context: Context) {
     @Volatile private var index: List<Surah>? = null
     private val morphology = Morphology { context.assets.open(it) }
+    // Keep morphology off the translation path. Only the selected ayah needs word notes.
+    internal suspend fun studyWords(ref: VerseReference) = withContext(Dispatchers.IO) {
+        morphology.words(studyJuz(ref), ref)
+    }
+
     private val qpcHafsVerses: List<String> by lazy {
         val records = GZIPInputStream(context.assets.open("qpc_hafs_v22.dat")).bufferedReader().use {
             JSONArray(it.readText())
@@ -103,7 +111,7 @@ class QuranRepository(private val context: Context) {
 
     private val arabicIndex by lazy { qpcHafsVerses.map { SearchText(it) } }
     private val concepts by lazy {
-        // searchIndexes loads the chapter list before accessing this lazy value.
+        // Callers load the chapter list before accessing this lazy value.
         context.assets.open("concepts.dat").use { ConceptIndex.read(it, requireNotNull(index), qpcHafsVerses) }
     }
     // Each client is scoped to one provider or signed-in session. Never reuse a
@@ -124,14 +132,38 @@ class QuranRepository(private val context: Context) {
     internal suspend fun findAyahs(query: String, client: StudyClient?): AyahMatches = withContext(Dispatchers.IO) {
         val chapters = surahs()
         val finder = synchronized(finders) {
-            finders.getOrPut(client) { AyahFinder(chapters, arabicIndex, { concepts }, ::hasConnection) }
+            finders.getOrPut(client) { AyahFinder(chapters, { arabicIndex }, { concepts }, ::hasConnection) }
         }
         finder.find(query, ::savedTranslations, client?.let { it::findAyahs })
     }
 
     private val translations = TranslationCache(context.filesDir.resolve("quran-cache"), ::hasConnection)
+    private val recent = RecentChapters()
     private val searchLock = Mutex()
     @Volatile private var translationIndex: SearchIndex? = null
+
+    // Warm only local data while the search field opens. A missing optional index
+    // must not prevent the other tabs from working or start a network request.
+    internal suspend fun prepareLocalSearch() = withContext(Dispatchers.Default) {
+        surahs()
+        fun prepare(rows: List<SearchText?>?) {
+            rows?.forEachIndexed { i, row ->
+                if (i % 64 == 0) coroutineContext.ensureActive()
+                row?.prepare()
+            }
+        }
+        try {
+            concepts
+            prepare(arabicIndex)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Lookup reports an error only if the affected tab is requested.
+        }
+        val index = translationIndex
+        prepare(index?.english?.texts)
+        prepare(index?.indonesian?.texts)
+    }
 
     internal fun searchIndexes(kind: SearchKind): Flow<SearchIndex> = flow {
         val chapters = surahs()
@@ -145,25 +177,15 @@ class QuranRepository(private val context: Context) {
         }
         require(kind == SearchKind.Translation)
         searchLock.withLock {
-            translationIndex?.let {
+            savedTranslations()?.let {
                 emit(it)
                 return@withLock
             }
-            // Both editions start independently. Let the first one serve results while
-            // the other loads, but never retain a partial index as a complete download.
-            fun edition(id: String) = flow<TranslationBook?> {
-                emit(null)
-                emit(searchEdition(id, chapters))
-            }.flowOn(Dispatchers.IO)
-
-            combine(edition("en.sahih"), edition("id.indonesian")) { en, id ->
-                if (en == null && id == null) null
-                else SearchIndex(chapters, english = en, indonesian = id)
+            translationSearch(chapters, { savedChapters(chapters) }) { id ->
+                fetchEdition(id, chapters, requireSaved = false)
             }.collect { ready ->
-                if (ready != null) {
-                    if (ready.complete) translationIndex = ready
-                    emit(ready)
-                }
+                if (ready.complete) translationIndex = ready
+                emit(ready)
             }
         }
     }.flowOn(Dispatchers.IO)
@@ -231,30 +253,29 @@ class QuranRepository(private val context: Context) {
                 book.copy(savedEdition = false)
             }) { decodeEdition(it, identifier, chapters) }
 
-    // Fetch a fixed edition once. No query goes to the translation provider.
-    private suspend fun searchEdition(identifier: String, chapters: List<Surah>): TranslationBook {
-        try {
-            return fetchEdition(identifier, chapters, requireSaved = false)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            // Before a full edition is available, still search previously read chapters offline.
-            val texts = MutableList<SearchText?>(6236) { null }
-            var source = ""
-            var start = 1
-            for (chapter in chapters) {
-                translations.read("chapter-bilingual-${chapter.number}.json") { root ->
-                    val edition = root.getJSONArray("data").findEdition(identifier)
-                    val rows = edition.verifiedAyahs(chapter.number, start until start + chapter.ayahCount)
-                    val name = edition.getJSONObject("edition").translationName()
-                    val section = List(rows.length()) { SearchText(rows.translationAt(it)) }
-                    source = name
-                    section.forEachIndexed { i, row -> texts[start - 1 + i] = row }
-                }
-                start += chapter.ayahCount
+    private suspend fun savedChapters(chapters: List<Surah>): SearchIndex? {
+        val en = MutableList<SearchText?>(6236) { null }
+        val id = MutableList<SearchText?>(6236) { null }
+        var credits: ChapterTranslations? = null
+        var start = 1
+        for (chapter in chapters) {
+            currentCoroutineContext().ensureActive()
+            val range = start until start + chapter.ayahCount
+            val pair = translations.read("chapter-bilingual-${chapter.number}.json") {
+                chapterTranslations(it, chapter.number, range)
             }
-            return TranslationBook(source, texts, savedEdition = false)
+            if (pair != null) {
+                credits = pair
+                for (i in pair.english.indices) {
+                    en[start - 1 + i] = SearchText(pair.english[i])
+                    id[start - 1 + i] = SearchText(pair.indonesian[i])
+                }
+            }
+            start += chapter.ayahCount
         }
+        val source = credits ?: return null
+        return SearchIndex(chapters, english = TranslationBook(source.translatorEn, en, savedEdition = false),
+            indonesian = TranslationBook(source.translatorId, id, savedEdition = false))
     }
 
     internal suspend fun prepareOfflineChapter(number: Int, connect: (String) -> HttpURLConnection) = withContext(Dispatchers.IO) {
@@ -295,24 +316,25 @@ class QuranRepository(private val context: Context) {
     }
 
     suspend fun chapter(surah: Int): Chapter = withContext(Dispatchers.IO) {
-        indexedChapter(surah) ?: fetchChapter(surah)
+        require(surah in 1..114)
+        recent.get(surah) { localChapter(surah) ?: fetchChapter(surah) }
     }
 
     // A quick share may target another surah on the same page. Never start a
     // translation download for it. The bundled Arabic is always available.
     internal suspend fun cachedChapter(surah: Int): Chapter? = withContext(Dispatchers.IO) {
-        indexedChapter(surah) ?: run {
-            val numbers = verseNumbers(surah)
-            translations.read("chapter-bilingual-$surah.json") {
-                decodeChapter(it, surah, numbers)
-            }
-        }
+        recent.peek(surah) ?: localChapter(surah)
     }
 
-    private suspend fun indexedChapter(surah: Int): Chapter? {
-        val index = savedTranslations() ?: return null
-        // A completed search already has both translations, including for uncached surahs.
+    private suspend fun localChapter(surah: Int): Chapter? {
         val numbers = verseNumbers(surah)
+        // A small saved chapter can be used while full editions are still being restored.
+        if (translationIndex == null) {
+            translations.read("chapter-bilingual-$surah.json") {
+                decodeChapter(it, surah, numbers)
+            }?.let { return it }
+        }
+        val index = savedTranslations() ?: return null
         val en = checkNotNull(index.english)
         val id = checkNotNull(index.indonesian)
         val verses = numbers.mapIndexed { i, global ->
@@ -335,7 +357,6 @@ class QuranRepository(private val context: Context) {
         val i = ref.ayah - 1
         return Ayah(
             ref.ayah, global, page, juz, hafs[i], indonesian, english,
-            morphology.words(studyJuz(ref), ref),
             precedingArabic = hafs.subList(maxOf(0, i - 2), i),
             followingArabic = hafs.subList(i + 1, minOf(i + 3, hafs.size))
         )
@@ -360,6 +381,32 @@ class QuranRepository(private val context: Context) {
         }
         return Chapter(verses, pair.translatorId, pair.translatorEn)
     }
+}
+
+// Search cached chapters during the two full-edition downloads. Each language
+// replaces its partial results independently. A failed download stays retryable.
+internal fun translationSearch(
+    chapters: List<Surah>, cached: suspend () -> SearchIndex?, fetch: suspend (String) -> TranslationBook
+): Flow<SearchIndex> {
+    fun edition(id: String) = flow<TranslationBook?> {
+        emit(null)
+        val book = try {
+            fetch(id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return@flow
+        }
+        emit(book)
+    }.flowOn(Dispatchers.IO)
+    val local = flow<SearchIndex?> {
+        emit(null)
+        cached()?.let { emit(it) }
+    }.flowOn(Dispatchers.IO)
+    return combine(edition("en.sahih"), edition("id.indonesian"), local) { en, id, saved ->
+        if (en == null && id == null) saved
+        else SearchIndex(chapters, english = en ?: saved?.english, indonesian = id ?: saved?.indonesian)
+    }.filterNotNull().onEmpty { emit(SearchIndex(chapters)) }
 }
 
 internal data class ChapterTranslations(

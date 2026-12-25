@@ -100,6 +100,41 @@ class AiProviderTest {
         assertEquals(listOf("Reading"), replies.mapNotNull { it.noteTitle })
     }
 
+    @Test fun fixedLanguagePreviewWaitsForTheEntireAnswerAndNeverCreatesAPartialNote() = runBlocking {
+        val text = "The word \"peace\", in this verse, means peace."
+        val raw = JSONObject.quote(text)
+        val parts = listOf("{\"answer\":" + raw.substringBefore(",") + ",",
+            raw.substringAfter(","), ",\"save_as_note\":true,", "\"note_title\":\"Peace\"}")
+        val body = parts.joinToString("\n") { delta ->
+            "data: " + JSONObject().put("type", "response.output_text.delta").put("delta", delta)
+        }
+        val previews = mutableListOf<String>()
+        val replies = mutableListOf<LunaReply>()
+        try {
+            readLunaStream(body.reader().buffered(), emptyList(), { previews.add(it) }) { replies.add(it) }
+            fail("Expected an incomplete response")
+        } catch (_: LunaFailure) {
+            assertEquals(listOf(text), previews)
+            assertTrue(replies.isEmpty())
+        }
+    }
+
+    @Test fun wrongLanguageDoesNotFlashBeforeTheFinalCheck() = runBlocking {
+        val result = """{"answer":"Ini adalah pesan utama dalam ayat ini.","save_as_note":false,"note_title":""}"""
+        val client = LunaClient(AiProvider.OpenAI, { keys.getValue(AiProvider.OpenAI) }, { url ->
+            FakeConnection(url, response(AiProvider.OpenAI, result, true))
+        }, studyWords = { emptyList() }) { "" }
+        val seen = mutableListOf<LunaReply>()
+        try {
+            client.answer(Surah(2, "", "", 286, ""), Ayah(1, 8, 2, 1, "", "", ""),
+                LunaLanguage.English, emptyList(), "What does this mean?", false).toList(seen)
+            fail("Expected language mismatch")
+        } catch (error: LunaFailure) {
+            assertEquals(R.string.reply_mismatch, error.notice.id)
+            assertTrue(seen.isEmpty())
+        }
+    }
+
     @Test fun noteBackupPreservesUnicodeAndRejectsInvalidOrIncompleteFiles() {
         val chapters = listOf(Surah(1, "Al-Faatiha", "", 7, ""))
         val notes = listOf(StudyNote(VerseReference(1, 2), "Makna", "الحمد لله\nBaris kedua"))
@@ -410,6 +445,9 @@ class AiProviderTest {
                     else -> response(provider, reply, true)
                 }
                 FakeConnection(url, result).also { calls.add(it) }
+            }, studyWords = { ref ->
+                assertEquals(VerseReference(2, 21), ref)
+                listOf(MorphologyWord("لفظ", "selected gloss", "selected grammar"))
             }) { "glossary" }
             client.test(null)
             assertEquals(provider.modelUrl, calls.single().url.toString())
@@ -424,11 +462,15 @@ class AiProviderTest {
                 precedingArabic = listOf("before1", "before2"), followingArabic = listOf("after1", "after2"))
             val turns = listOf(LunaTurn("prior", "The main message is patience."))
             val responses = client.answer(chapter, ayah, LunaLanguage.English, turns, "What is the message?", true).toList()
-            assertEquals(LunaReply("Patience brings peace.", listOf("How does patience help?", "Why use this verb form?"), "Patience"), responses.single())
+            assertEquals(LunaReply("Patience brings peace.", listOf("How does patience help?", "Why use this verb form?"), "Patience"), responses.last())
+            if (provider == AiProvider.OpenAI) {
+                assertEquals(listOf(LunaReply("Patience brings peace.")), responses.dropLast(1))
+            } else assertEquals(1, responses.size)
             val chat = calls.last().sent.toString("UTF-8")
             for (term in listOf("selected", "2:19", "2:23", "before1", "after2", "prior", "translationEN", "follow_ups", "main_message", "arabic_wording")) {
                 assertTrue(term, chat.contains(term))
             }
+            assertTrue(chat.contains("selected gloss") && chat.contains("selected grammar"))
             assertFalse(chat.contains("translationID"))
             assertTrue(chat.contains("everyday language"))
             assertTrue(chat.contains("well-established general knowledge"))
@@ -448,8 +490,10 @@ class AiProviderTest {
             }
             val disabled = client.answer(chapter, ayah, LunaLanguage.English, turns,
                 "Explain the Arabic wording.", false).toList()
-            assertTrue(disabled.single().followUps.isEmpty())
+            assertTrue(disabled.isNotEmpty() && disabled.all { it.followUps.isEmpty() })
             val grammar = calls.last().sent.toString("UTF-8")
+            assertTrue(grammar.contains("selected grammar"))
+            assertFalse(grammar.contains("selected gloss"))
             assertFalse(grammar.contains("translationEN"))
             assertFalse(grammar.contains("The main message is patience."))
             assertFalse(grammar.contains("follow_ups"))
@@ -479,7 +523,7 @@ class AiProviderTest {
             val client = LunaClient(provider, { key }, { url ->
                 calls++
                 FakeConnection(url, "", 401)
-            }) { "" }
+            }, studyWords = { error("Unexpected morphology lookup") }) { "" }
             val failure = assertThrows(LunaFailure::class.java) { runBlocking { client.findAyahs("query") } }
             assertEquals(R.string.api_key_rejected, failure.notice.id)
             assertEquals(1, calls)

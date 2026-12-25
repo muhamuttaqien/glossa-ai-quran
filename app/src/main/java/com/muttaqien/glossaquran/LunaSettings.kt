@@ -57,7 +57,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-internal class LunaAccess(context: Context) {
+internal class LunaAccess(
+    context: Context, private val studyWords: suspend (VerseReference) -> List<MorphologyWord>
+) {
     val notes = StudyNotes(context)
     private val keys = AiProvider.entries.associateWith { LunaKeyStore(context, it) }
     private val prefs = context.getSharedPreferences("luna", Context.MODE_PRIVATE)
@@ -71,7 +73,8 @@ internal class LunaAccess(context: Context) {
     }
     // The repository keys its in-memory search cache by the client instance.
     // A replaced or deleted key must end that session, even for the same provider.
-    private fun personalClient(provider: AiProvider) = LunaClient(provider, keys.getValue(provider)::read) { terms }
+    private fun personalClient(provider: AiProvider) =
+        LunaClient(provider, keys.getValue(provider)::read, studyWords = studyWords) { terms }
     private val clients = AiProvider.entries.associateWith(::personalClient).toMutableMap()
     val account = googleAccount(context)
     val hasEndpoint get() = account?.endpoint != null

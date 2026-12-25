@@ -34,7 +34,12 @@ function fixture(options = {}) {
       const job = queue.then(async () => {
         const writes = new Map();
         const result = await fn({
-          get: async key => ({ data: () => structuredClone(rows.get(key)) }),
+          getAll: async (...keys) => {
+            assert.equal(keys.length, 2);
+            assert.match(keys[0], /^glossaAccounts\//);
+            assert.match(keys[1], /^glossaWeeks\//);
+            return keys.map(key => ({ data: () => structuredClone(rows.get(key)) }));
+          },
           set: (key, value) => writes.set(key, structuredClone(value))
         });
         for (const [key, value] of writes) rows.set(key, value);

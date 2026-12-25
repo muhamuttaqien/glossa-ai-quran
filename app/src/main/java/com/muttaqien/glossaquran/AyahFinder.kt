@@ -20,12 +20,14 @@ internal data class AyahMatches(
 // references and evidence spans, never navigation actions or display strings.
 internal class AyahFinder(
     private val chapters: List<Surah>,
-    private val arabic: List<SearchText>,
+    loadArabic: () -> List<SearchText>,
     private val concepts: () -> ConceptIndex,
     private val online: () -> Boolean
 ) {
     private val offsets = chapters.runningFold(0) { n, chapter -> n + chapter.ayahCount }
-    private val index = SearchIndex(chapters, arabic = arabic)
+    // An online search can start before the local corpus is needed for verification.
+    private val arabic by lazy(loadArabic)
+    private val index by lazy { SearchIndex(chapters, arabic = arabic) }
     private val cache = LinkedHashMap<String, AyahMatches>(32, 0.75f, true)
     private val lock = Mutex()
 

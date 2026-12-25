@@ -4,8 +4,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
-internal fun String.searchKey(): String = buildString {
+internal fun String.searchKey(): String = buildString(length) {
     for (c in this@searchKey.trim()) when {
+        c < '\u0080' -> append(c.lowercaseChar())
         c.isDigit() -> append(c.digitToInt())
         c == 'ـ' || c.category == CharCategory.NON_SPACING_MARK -> Unit
         c in "ٱأإآ" -> append('ا')

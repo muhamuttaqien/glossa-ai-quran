@@ -380,7 +380,7 @@ private fun QuranApp(
     val night = settings.theme == ReadingTheme.Dark
     val context = androidx.compose.ui.platform.LocalContext.current
     val preferences = remember { context.getSharedPreferences("reader", Context.MODE_PRIVATE) }
-    val luna = remember { LunaAccess(context.applicationContext) }
+    val luna = remember(repository) { LunaAccess(context.applicationContext, repository::studyWords) }
     DisposableEffect(luna) {
         val unsubscribe = luna.observeAccount()
         onDispose { unsubscribe?.invoke() }
@@ -572,6 +572,10 @@ private fun QuranApp(
             listError = UiMessage(R.string.surahs_error)
         }
     }
+    // Restore saved editions during the opening, off the UI thread and without network access.
+    LaunchedEffect(repository, surahs) {
+        if (surahs.isNotEmpty()) repository.translationsReady()
+    }
     LaunchedEffect(selected?.number, openRevision, chapterRetry, surahs) {
         val surah = selected ?: return@LaunchedEffect
         if (surahs.isEmpty()) return@LaunchedEffect
@@ -590,15 +594,17 @@ private fun QuranApp(
         }
         if (audioError != null) chromeVisible = true
     }
-    LaunchedEffect(mode, currentPage, selected?.number, chapter, chapterError, pageTranslationRetry, surahs) {
+    LaunchedEffect(mode, currentPage, selected?.number, openRevision, chapterRetry, pageTranslationRetry, surahs) {
         if (mode != 1 || surahs.isEmpty() || pageTranslations.isNotEmpty()) return@LaunchedEffect
         val selectedSurah = selected ?: return@LaunchedEffect
-        val selectedChapter = chapter
-        if (selectedChapter == null && chapterError == null) return@LaunchedEffect
         pageTranslationError = null
         val references = hitMap.versesOn(currentPage)
         val chapters = availablePageChapters(references) { number ->
-            if (number == selectedSurah.number) selectedChapter else repository.chapter(number)
+            // Start other surahs immediately, while the reader loads its selected chapter.
+            if (number != selectedSurah.number) repository.chapter(number)
+            else snapshotFlow { chapter to chapterError }.first { (ready, error) ->
+                ready != null || error != null
+            }.first
         }
         val cards = references.mapNotNull { reference ->
             val source = chapters[reference.surah] ?: return@mapNotNull null
@@ -1256,13 +1262,17 @@ private fun QuranApp(
                     Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                     fontWeight = FontWeight.Bold
                 )
+                var words by remember { mutableStateOf<List<MorphologyWord>?>(null) }
+                LaunchedEffect(reference) { words = repository.studyWords(reference) }
                 AyahStudyPanel(
-                    ayah.morphology,
+                    words,
                     Modifier.weight(1f, fill = false),
                     panelSize = panelSize,
                     onOpenWord = { index ->
                         val title = "${surah.displayName(ui.language)} · $referenceLabel · ${ui(R.string.word, index + 1)}"
-                        context.startActivity(GrammarActivity.intent(context, title, ayah.morphology[index]))
+                        words?.getOrNull(index)?.let { word ->
+                            context.startActivity(GrammarActivity.intent(context, title, word))
+                        }
                     },
                     lunaPage = { active, viewport ->
                         key(luna.keyVersion) { LunaChat(luna, surah, ayah, active, viewport) }

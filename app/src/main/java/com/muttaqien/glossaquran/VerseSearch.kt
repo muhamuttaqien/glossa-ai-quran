@@ -1,6 +1,8 @@
 package com.muttaqien.glossaquran
 
 import java.text.Normalizer
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 
 internal enum class SearchKind { Names, Reference, Arabic, Concept, Translation }
 
@@ -68,14 +70,25 @@ internal class SearchResults {
     }
 }
 
+private fun String.normalizedKey(): String {
+    val key = searchKey()
+    // Most verses contain only single ASCII spaces. Skip the regex in that case.
+    return if ("  " in key || key.any { it != ' ' && it.isWhitespace() }) key.replace(WHITESPACE, " ") else key
+}
+
 internal class SearchText(val text: String) {
-    private val normalized = text.searchKey().replace(WHITESPACE, " ")
+    // Reading a saved edition or verifying an AI reference only needs the original text.
+    // Build the search form once, when actually indexing or matching.
+    private val normalized by lazy { text.normalizedKey() }
+
+    fun prepare() { normalized }
 
     // Hafs uses a superscript alif on waw in words such as الصلاة and الزكاة.
     // Keep the normalized length identical so highlights use original offsets.
-    private val alternate = if ("وٰة" in text) text.replace("وٰة", "اة").searchKey().replace(WHITESPACE, " ") else null
+    private val alternate = if ("وٰة" in text) text.replace("وٰة", "اة").normalizedKey() else null
 
     fun match(key: String): IntRange? {
+        val normalized = this.normalized
         val literal = normalized.indexOf(key)
         val at = if (literal >= 0) literal else alternate?.indexOf(key) ?: return null
         if (at < 0) return null
@@ -110,26 +123,28 @@ internal class SearchIndex(
 ) {
     val complete = concepts != null || arabic != null || (english?.complete == true && indonesian?.complete == true)
 
-    fun find(query: SearchQuery, preferred: TranslationLanguage): List<VerseHit> {
+    fun find(query: SearchQuery, preferred: TranslationLanguage, job: Job? = null): List<VerseHit> {
         val key = query.key
         if (key.isBlank()) return emptyList()
         if (concepts != null) return concepts.find(key)
-        val languages = if (preferred == TranslationLanguage.Indonesian)
-            listOf(TranslationLanguage.Indonesian, TranslationLanguage.English)
-        else listOf(TranslationLanguage.English, TranslationLanguage.Indonesian)
+        val idFirst = preferred == TranslationLanguage.Indonesian
+        val first = if (idFirst) indonesian else english
+        val second = if (idFirst) english else indonesian
         return buildList {
             var index = 0
             for (surah in surahs) for (ayah in 1..surah.ayahCount) {
                 val i = index++
+                if (i % 64 == 0) job?.ensureActive()
                 if (arabic != null) {
                     val text = arabic[i]
                     val range = text.match(key) ?: continue
                     add(VerseHit(VerseReference(surah.number, ayah), text.text, range))
                 } else {
-                    for (language in languages) {
-                        val book = (if (language == TranslationLanguage.English) english else indonesian) ?: continue
+                    for (pass in 0..1) {
+                        val book = (if (pass == 0) first else second) ?: continue
                         val text = book.texts[i] ?: continue
                         val range = text.match(key) ?: continue
+                        val language = if ((pass == 0) == idFirst) TranslationLanguage.Indonesian else TranslationLanguage.English
                         add(VerseHit(VerseReference(surah.number, ayah), text.text, range, language, book.source))
                         break
                     }

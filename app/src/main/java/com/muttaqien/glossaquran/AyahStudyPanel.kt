@@ -60,7 +60,7 @@ internal enum class StudyTab(val label: Int) {
 
 @Composable
 internal fun AyahStudyPanel(
-    words: List<MorphologyWord>,
+    words: List<MorphologyWord>?,
     modifier: Modifier,
     panelSize: AyahPanelSize,
     onOpenWord: (Int) -> Unit,
@@ -105,7 +105,7 @@ internal fun AyahStudyPanel(
         }
     }
 
-    val tabs = StudyTab.forAyah(words.isNotEmpty())
+    val tabs = StudyTab.forAyah(words == null || words.isNotEmpty())
     var translationHeightPx by remember { mutableIntStateOf(0) }
     val pager = rememberPagerState(pageCount = { tabs.size })
     val scope = rememberCoroutineScope()
@@ -125,7 +125,9 @@ internal fun AyahStudyPanel(
             val viewport = Modifier.height(with(LocalDensity.current) { translationHeightPx.toDp() })
             when (tab) {
                 StudyTab.Translation -> translationPage(Modifier.onSizeChanged { translationHeightPx = it.height })
-                StudyTab.Morphology -> MorphologyList(words, viewport, onOpenWord)
+                StudyTab.Morphology -> if (words == null) {
+                    Text(LocalUi.current(R.string.loading), viewport.padding(24.dp))
+                } else MorphologyList(words, viewport, onOpenWord)
                 StudyTab.GlossaAI -> lunaPage(pager.currentPage == page, viewport)
             }
         }

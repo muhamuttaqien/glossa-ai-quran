@@ -8,6 +8,8 @@ import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -64,6 +66,64 @@ class TranslationCacheTest {
         fetch("surah/2/editions/id.indonesian,en.sahih", "chapter-bilingual-2.json", timeoutMillis = timeout) {
             chapterTranslations(it, 2, 8..8)
         }
+
+    @Test fun recentChaptersReuseOneLoadWithoutBlockingOtherSurahs() = runBlocking {
+        val recent = RecentChapters()
+        val ready = CompletableDeferred<Chapter>()
+        val chapter = Chapter(emptyList(), "ID", "EN")
+        val first = async { recent.get(2) { ready.await() } }
+        val second = async { recent.get(2) { error("Duplicate chapter request") } }
+        withTimeout(2_000) {
+            kotlinx.coroutines.yield()
+            assertNull(recent.peek(2))
+            assertSame(chapter, recent.get(3) { chapter })
+            ready.complete(chapter)
+            assertSame(first.await(), second.await())
+            for (number in 4..9) recent.get(number) { chapter }
+            assertSame(chapter, recent.get(2) { error("Unexpected reload") })
+            recent.get(10) { chapter }
+            assertNull(recent.peek(3))
+            assertSame(chapter, recent.peek(2))
+        }
+    }
+
+    @Test fun failedOrCancelledChapterLoadsCanRetry() = runBlocking {
+        val recent = RecentChapters()
+        val pending = CompletableDeferred<Chapter>()
+        val started = CompletableDeferred<Unit>()
+        val load = launch { recent.get(2) { started.complete(Unit); pending.await() } }
+        started.await()
+        load.cancelAndJoin()
+        try { recent.get(2) { throw IOException() }; fail("Expected failure") } catch (_: IOException) {}
+        assertNull(recent.peek(2))
+        val chapter = Chapter(emptyList(), "ID", "EN")
+        assertSame(chapter, recent.get(2) { chapter })
+    }
+
+    @Test fun cachedHitsAppearBeforeDownloadsAndSurviveAPartialFailure() = runBlocking {
+        val chapters = listOf(Surah(1, "", "", 2, ""))
+        val saved = SearchIndex(chapters,
+            english = TranslationBook("EN", listOf(SearchText("peace"), null), false),
+            indonesian = TranslationBook("ID", listOf(SearchText("damai"), null), false))
+        val release = CompletableDeferred<Unit>()
+        val indexes = mutableListOf<SearchIndex>()
+        withTimeout(3_000) {
+            translationSearch(chapters, { saved }) { id ->
+                release.await()
+                if (id == "id.indonesian") throw IOException()
+                TranslationBook("EN", listOf(SearchText("peace"), SearchText("peace")))
+            }.collect { result ->
+                indexes.add(result)
+                release.complete(Unit)
+            }
+        }
+        assertSame(saved, indexes.first())
+        assertEquals(listOf(1, 2), indexes.map { it.find(SearchQuery("peace"), TranslationLanguage.Both).size })
+        assertEquals(1, indexes.last().find(SearchQuery("damai"), TranslationLanguage.Both).size)
+        assertFalse(indexes.last().complete)
+        val offline = translationSearch(chapters, { null }) { throw IOException() }.toList()
+        assertFalse(offline.single().complete)
+    }
 
     @Test fun validCacheWorksAfterRestartWithoutCheckingTheNetwork() = withCache { dir ->
         val online = TranslationCache(dir, { true }) { Stub(pair.toString()) }
