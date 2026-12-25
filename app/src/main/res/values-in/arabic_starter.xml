@@ -2,6 +2,7 @@
     <string name="starter_title">Dasar Bahasa Arab</string>
     <string name="starter_subtitle">Kenali susunan kata bahasa Arab</string>
 
+    <string name="starter_progress">Materi %1$d dari %2$d</string>
     <string name="starter_why">Kenapa Bahasa Arab?</string>
     <string name="starter_why_intro">Al-Qur’an diturunkan dalam bahasa Arab. Terjemahan membantu kita memahami isi ayat. Dengan mengenal bahasa Arab, kita juga bisa melihat bagaimana sebuah kata menyampaikan makna itu.</string>
     <string name="starter_fatiha">Al-Fatihah · Ayat 5</string>

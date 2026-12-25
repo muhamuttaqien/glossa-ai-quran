@@ -1,16 +1,22 @@
 package com.muttaqien.glossaquran
 
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAbsoluteAlignment
@@ -18,7 +24,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
@@ -26,19 +35,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.launch
 
 // The text stays on the left in all locales. Lighten the paper beyond its edge.
 private val starterShade = Brush.horizontalGradient(
     0f to Color.Black,
-    0.32f to Color(0xE6000000),
-    0.55f to Color(0xBD000000),
-    0.67f to Color(0x94000000),
-    0.83f to Color(0x59000000),
-    1f to Color(0x40000000)
+    0.32f to Color(0xF2000000),
+    0.55f to Color(0xD6000000),
+    0.67f to Color(0xB3000000),
+    0.83f to Color(0x85000000),
+    1f to Color(0x6B000000)
 )
 
 @Composable
@@ -91,7 +102,8 @@ internal fun ArabicStarterBanner(onClick: () -> Unit) {
 }
 
 @Composable
-internal fun ArabicStarterPanel(scroll: LazyListState, onDismiss: () -> Unit) {
+internal fun ArabicStarterPanel(onDismiss: () -> Unit) {
+    val pager = rememberPagerState { starterLessons.size }
     val ui = LocalUi.current
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
@@ -106,7 +118,7 @@ internal fun ArabicStarterPanel(scroll: LazyListState, onDismiss: () -> Unit) {
     ) {
         Surface(
             modifier = Modifier.safeDrawingPadding().padding(12.dp)
-                .widthIn(max = 560.dp).fillMaxWidth().fillMaxHeight(0.72f),
+                .widthIn(max = 560.dp).fillMaxWidth().heightIn(min = 320.dp).fillMaxHeight(0.72f),
             shape = RoundedCornerShape(22.dp), color = colors.surface, contentColor = colors.onSurface
         ) {
             Column {
@@ -123,41 +135,83 @@ internal fun ArabicStarterPanel(scroll: LazyListState, onDismiss: () -> Unit) {
                     }
                 }
                 HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = colors.outlineVariant)
-                StarterLessons(scroll, Modifier.fillMaxWidth().weight(1f))
+                HorizontalPager(
+                    state = pager,
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    verticalAlignment = Alignment.Top,
+                    reverseLayout = LocalLayoutDirection.current == LayoutDirection.Rtl
+                ) { index ->
+                    StarterLessonPage(starterLessons[index])
+                }
+                HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = colors.outlineVariant)
+                StarterNavigation(pager)
             }
         }
     }
 }
 
 @Composable
-private fun StarterLessons(scroll: LazyListState, modifier: Modifier) {
+private fun StarterNavigation(pager: PagerState) {
     val ui = LocalUi.current
     val colors = MaterialTheme.colorScheme
-    val type = MaterialTheme.typography
-    LazyColumn(
-        modifier, state = scroll,
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp)
-    ) {
-        items(starterLessons, key = { it.title }) { lesson ->
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(ui(lesson.title), Modifier.semantics { heading() },
-                    style = type.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(ui(lesson.intro), lineHeight = 25.sp)
-                Surface(
-                    shape = RoundedCornerShape(14.dp), color = colors.surfaceVariant,
-                    contentColor = colors.onSurface
-                ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        lesson.examples.forEachIndexed { i, example ->
-                            if (i > 0) HorizontalDivider(color = colors.onSurface.copy(alpha = 0.12f))
-                            StarterExampleRow(example)
-                        }
-                    }
-                }
-                Text(ui(lesson.tip), lineHeight = 25.sp)
+    val scope = rememberCoroutineScope()
+    val current = pager.settledPage
+    val count = pager.pageCount
+    val progress = ui(R.string.starter_progress, current + 1, count)
+    fun goTo(index: Int) {
+        if (index !in 0 until count || pager.isScrollInProgress) return
+        scope.launch { pager.animateScrollToPage(index, animationSpec = tween(200)) }
+    }
+
+    // Keep progress on the left and navigation on the right in every language.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "${current + 1}/$count", Modifier.clearAndSetSemantics { contentDescription = progress },
+                style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant
+            )
+            Spacer(Modifier.weight(1f))
+            IconButton(enabled = current > 0, onClick = { goTo(current - 1) }) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, ui(R.string.previous_page), Modifier.size(21.dp))
+            }
+            Spacer(Modifier.width(4.dp))
+            Button(
+                enabled = current < count - 1, onClick = { goTo(current + 1) },
+                colors = ButtonDefaults.buttonColors(containerColor = colors.actionFill),
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
+            ) {
+                Text(ui(R.string.tour_next))
             }
         }
+    }
+}
+
+@Composable
+private fun StarterLessonPage(lesson: StarterLesson) {
+    val ui = LocalUi.current
+    val colors = MaterialTheme.colorScheme
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(ui(lesson.title), Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(ui(lesson.intro), lineHeight = 25.sp)
+        Surface(
+            shape = RoundedCornerShape(14.dp), color = colors.surfaceVariant,
+            contentColor = colors.onSurface
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                lesson.examples.forEachIndexed { i, example ->
+                    if (i > 0) HorizontalDivider(color = colors.onSurface.copy(alpha = 0.12f))
+                    StarterExampleRow(example)
+                }
+            }
+        }
+        Text(ui(lesson.tip), lineHeight = 25.sp)
     }
 }
 
