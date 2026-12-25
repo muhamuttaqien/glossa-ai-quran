@@ -71,7 +71,7 @@ These figures show each model’s capacity. Google lists its input limit separat
 
 ### Tafsir-driven answers
 
-For Ayah Chat and Ayah of the Day, the hosted Glossa AI API uses retrieval-augmented generation (RAG). The server ranks passages from six tafsir works for the selected ayah using keyword matches and vector similarity. These passages guide the answer, and the model draws on its own knowledge to clarify wording and give examples. Retrieval runs locally on the server, with at most one GPT call per question.
+For Ayah Chat and Ayah of the Day, the hosted Glossa AI API uses retrieval-augmented generation (RAG). The server ranks passages from six tafsir works for the selected ayah using keyword matches and vector similarity. These passages guide the answer, and the model draws on its own knowledge to clarify wording and give examples. Retrieval runs locally on the server, with at most one GPT call per question. If a source check fails, Glossa can still show a self-contained explanation of the ayah without attaching unverified references.
 
 **Planned improvements** include matching passages to the question’s intent, expanding multilingual queries, and removing redundant excerpts. We plan to test multilingual embeddings and local reranking against a benchmark of answer accuracy, source relevance, latency, and token use.
 
