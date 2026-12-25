@@ -69,10 +69,16 @@ To use a personal key, select a provider below, enter your key, and tap **Test k
 
 These figures show each model’s capacity. Google lists its input limit separately from its output limit. Glossa sends only the context needed for each request. **Cost Estimation** shows sample charges in USD and IDR.
 
+### Tafsir-driven answers
+
+For Ayah Chat and Ayah of the Day, the hosted Glossa AI API uses retrieval-augmented generation (RAG). The server ranks passages from six tafsir works for the selected ayah using keyword matches and vector similarity. These passages guide the answer, and the model draws on its own knowledge to clarify wording and give examples. Retrieval runs locally on the server, with at most one GPT call per question.
+
+**Planned improvements** include matching passages to the question’s intent, expanding multilingual queries, and removing redundant excerpts. We plan to test multilingual embeddings and local reranking against a benchmark of answer accuracy, source relevance, latency, and token use.
+
 ### What context does Glossa AI use?
 
 - **Ayah Chat** uses your question, up to four recent exchanges, and the Arabic text and reference of the selected ayah. It includes up to two ayahs on each side within the same surah. For example, a question about **2:22** uses **2:20–24**. Personal providers also receive available translations and word notes.
-- **Tafsir sources** are available in Ayah Chat and Ayah of the Day when the hosted service runs with the private research index. Relevant tafsir guides the answer. The model also draws on its own knowledge to explain the wording, make connections and give examples. The main Glossa AI settings explain **Tafsir references**. In chat settings, expand **Sources for the last answer** to read the passages used. Personal API connections and AI Search do not use this index.
+- **Tafsir sources** are described under **Tafsir references** in the main Glossa AI settings. In chat settings, expand **Sources for the last answer** to read the passages used. Personal API connections and AI Search do not use this index.
 - **Explain the Arabic wording** uses the Arabic verses without translations, word meanings or chat history. Personal providers also receive grammar notes.
 - **Ayah of the Day** uses the same context as Ayah Chat and starts with a question about the daily topic. Starter questions follow the selected reply language. In **Auto**, they use the app language.
 - **AI Search** sends a description of up to 240 characters without chat history or verse notes. The app resolves verse references locally and reuses up to 32 cached results per provider during the session.
