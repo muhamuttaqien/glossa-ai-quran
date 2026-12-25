@@ -36,7 +36,7 @@ internal fun MorphologyWord.labels(language: AppLanguage): String? =
     if (language == AppLanguage.Arabic && terms.isNotEmpty()) terms.joinToString("؛ ") { it.arabic }
     else grammar
 
-// Read on the chapter IO dispatcher. Keep recent juz without retaining the entire corpus.
+// Read on the study IO dispatcher. Keep recent juz without retaining the entire corpus.
 internal class Morphology(private val open: (String) -> InputStream) {
     // Stable keys avoid shifting the remaining glosses if an optional row is missing.
     private fun notes(path: String, count: Int): Map<String, List<String>> = try {

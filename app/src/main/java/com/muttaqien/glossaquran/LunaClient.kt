@@ -46,6 +46,7 @@ internal fun questionInstructions(suggest: Boolean): String =
 internal class LunaClient(
     val provider: AiProvider, private val readKey: () -> String,
     private val open: (URL) -> HttpsURLConnection = { it.openConnection() as HttpsURLConnection },
+    private val studyWords: suspend (VerseReference) -> List<MorphologyWord>,
     glossary: () -> String
 ) : StudyClient {
     private val terms by lazy(glossary)
@@ -88,7 +89,7 @@ internal class LunaClient(
 
     private fun request(
         surah: Surah, ayah: Ayah, language: LunaLanguage, history: List<LunaTurn>, question: String,
-        suggestQuestions: Boolean
+        suggestQuestions: Boolean, words: List<MorphologyWord>
     ): ByteArray {
         val wording = isWordingQuestion(question)
         val instructions = """
@@ -144,9 +145,9 @@ internal class LunaClient(
             if (language != LunaLanguage.Indonesian && ayah.translationEn.isNotBlank()) context.put("en.sahih", ayah.translationEn)
             if (language != LunaLanguage.English && ayah.translationId.isNotBlank()) context.put("id.indonesian", ayah.translationId)
         }
-        if (ayah.morphology.isNotEmpty()) {
+        if (words.isNotEmpty()) {
             context.put("word_notes", JSONArray().apply {
-                ayah.morphology.forEach { word ->
+                words.forEach { word ->
                     val note = JSONObject().put("word", word.arabic).put("grammar", word.grammar)
                     if (!wording) note.put("gloss", if (language == LunaLanguage.Indonesian) word.indonesian else word.gloss)
                     put(note)
@@ -171,7 +172,8 @@ internal class LunaClient(
         surah: Surah, ayah: Ayah, language: LunaLanguage, history: List<LunaTurn>, question: String,
         suggestQuestions: Boolean, dailyTopic: DailyTopic?
     ) = channelFlow {
-        val body = request(surah, ayah, language, history, question, suggestQuestions)
+        val words = studyWords(VerseReference(surah.number, ayah.number))
+        val body = request(surah, ayah, language, history, question, suggestQuestions, words)
         val connection = connect()
         try {
             // Keep the parent free to disconnect a blocking read on Stop or sheet dismissal.
@@ -179,7 +181,10 @@ internal class LunaClient(
                 try {
                     // Never flash unchecked language in a fixed-language conversation.
                     var final: LunaReply? = null
-                    stream(connection, body, history.map { it.question } + question) {
+                    val preview: (suspend (String) -> Unit)? = if (language == LunaLanguage.Auto) null else { text ->
+                        if (language.acceptsProse(text)) send(LunaReply(text))
+                    }
+                    stream(connection, body, history.map { it.question } + question, preview) {
                         if (language == LunaLanguage.Auto) {
                             send(if (suggestQuestions) it else it.copy(followUps = emptyList()))
                         } else final = it
@@ -240,7 +245,8 @@ internal class LunaClient(
     }
 
     private suspend fun stream(
-        connection: HttpsURLConnection, body: ByteArray, asked: List<String>, emit: suspend (LunaReply) -> Unit
+        connection: HttpsURLConnection, body: ByteArray, asked: List<String>,
+        preview: (suspend (String) -> Unit)?, emit: suspend (LunaReply) -> Unit
     ) {
         if (provider != AiProvider.OpenAI) {
             post(connection, body, "application/json")
@@ -250,7 +256,7 @@ internal class LunaClient(
         }
         post(connection, body, "text/event-stream")
         connection.inputStream.bufferedReader().use { reader ->
-            readLunaStream(reader, asked, emit)
+            readLunaStream(reader, asked, preview, emit)
         }
     }
 }
