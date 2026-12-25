@@ -30,7 +30,7 @@ Long-press an ayah and open **Glossa AI**. Ask “What is the main message of th
 
 Choose one of nine topics or keep **All topics**. Open the daily ayah to listen, then tap **Glossa AI** to ask how the ayah relates to its topic. For example, Ar-Rahmaan 55:5 invites a question about the sun, the moon, and the patterns we observe in nature. Your place in **Continue reading** stays unchanged.
 
-Turn on **Daily reminder** in **Settings → Reading** and choose a local time (default 05:00). Tap the notification to open the daily preview. Android may delay delivery to save battery.
+Turn on **Daily reminder** in **Settings → Reading** and choose a local time (default 05:00). Use **Pop-up settings** to allow banners and **Send test** to check delivery. Tap the notification to open the daily preview. Android may delay delivery to save battery.
 
 <p align="center">
   <a href="preview/glossa-quran-v1.5.2-daily.png"><img src="preview/glossa-quran-v1.5.2-daily.png" width="620" alt="Example Science conversation about Ar-Rahmaan 55:5 with three follow-up questions"></a>
