@@ -258,7 +258,7 @@ class AiProviderTest {
         assertTrue(independent.sources.isEmpty())
         assertEquals("Here is a related point.", independent.answer)
         assertEquals("Reading", independent.noteTitle)
-        result.put("answer", "Legacy response.").put("grounding", "insufficient")
+        result.put("answer", "This is a reply from the previous server.").put("grounding", "insufficient")
         assertNull(answer().noteTitle)
     }
 
