@@ -95,7 +95,9 @@ internal class SearchText(val text: String) {
     }
 }
 
-internal data class TranslationBook(val source: String, val texts: List<SearchText?>) {
+internal data class TranslationBook(
+    val source: String, val texts: List<SearchText?>, val savedEdition: Boolean = true
+) {
     val complete = texts.none { it == null }
 }
 

@@ -20,6 +20,46 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ReaderRegressionTest {
+    @Test fun onlyAnIntentionalPullChangesTheAyahPanelHeight() {
+        val drag = AyahHandleDrag(AyahAnchor.Compact, 400, 300, 72f)
+        assertEquals(-0.1f, drag.move(-30f), 0.001f)
+        assertEquals(AyahAnchor.Compact, drag.target())
+        assertEquals(-0.3f, drag.move(-60f), 0.001f)
+        assertEquals(AyahAnchor.Expanded, drag.target())
+        assertEquals(-1f, drag.move(-900f), 0f)
+        assertEquals(AyahAnchor.Expanded, drag.target())
+        assertEquals(0f, drag.move(300f), 0f)
+        assertEquals(AyahAnchor.Compact, drag.target())
+        assertEquals(0.2f, drag.move(80f), 0.001f)
+        assertEquals(AyahAnchor.Closed, drag.target())
+    }
+
+    @Test fun theExpandedHandleCanCollapseOrCloseInOneContinuousDrag() {
+        val drag = AyahHandleDrag(AyahAnchor.Expanded, 700, 300, 72f)
+        assertEquals(-1f, drag.move(-80f), 0f)
+        drag.move(50f)
+        assertEquals(AyahAnchor.Expanded, drag.target())
+        drag.move(30f)
+        assertEquals(AyahAnchor.Compact, drag.target())
+        assertEquals(0.1f, drag.move(260f), 0.001f)
+        assertEquals(AyahAnchor.Compact, drag.target())
+        assertEquals(1f, drag.move(500f), 0f)
+        assertEquals(AyahAnchor.Closed, drag.target())
+    }
+
+    @Test fun aShortWindowNeverOverflowsAndStillAllowsHandleDismissal() {
+        val small = AyahHandleDrag(AyahAnchor.Compact, 216, 28, 72f)
+        small.move(-16f)
+        assertEquals(AyahAnchor.Expanded, small.target())
+        for (anchor in listOf(AyahAnchor.Compact, AyahAnchor.Expanded)) {
+            val full = AyahHandleDrag(anchor, 240, 0, 72f)
+            assertEquals(0f, full.move(-70f), 0f)
+            assertEquals(anchor, full.target())
+            full.move(60f)
+            assertEquals(AyahAnchor.Closed, full.target())
+        }
+    }
+
     @Test fun pageSurfacesFollowTheThemeAndKeepBothTextLevelsReadable() {
         fun contrast(a: Color, b: Color): Float {
             val high = maxOf(a.luminance(), b.luminance())
@@ -427,7 +467,33 @@ class ReaderRegressionTest {
         assertEquals(listOf(1, -1), directions)
     }
 
+    @Test fun volumePressKeepsItsOwnerAcrossAudioAndPanelChanges() {
+        val nav = VolumeNavigation()
+        val steps = mutableListOf<Int>()
+        val down = KeyEvent.KEYCODE_VOLUME_DOWN
+        val up = KeyEvent.KEYCODE_VOLUME_UP
+        // A hold started while audio was active must not turn a page when the audio ends.
+        assertFalse(nav.handle(down, KeyEvent.ACTION_DOWN, 0))
+        nav.turn = { steps.add(it) }
+        assertFalse(nav.handle(down, KeyEvent.ACTION_DOWN, 1))
+        assertFalse(nav.handle(down, KeyEvent.ACTION_UP, 0))
+        // A reader hold must not adjust volume when a panel opens mid-press.
+        assertTrue(nav.handle(up, KeyEvent.ACTION_DOWN, 0))
+        nav.turn = null
+        assertTrue(nav.handle(up, KeyEvent.ACTION_DOWN, 1))
+        assertTrue(nav.handle(up, KeyEvent.ACTION_UP, 0))
+        assertFalse(nav.handle(up, KeyEvent.ACTION_DOWN, 0))
+        assertFalse(nav.handle(up, KeyEvent.ACTION_UP, 0))
+        nav.turn = { steps.add(it) }
+        for (key in listOf(down, down, up, down)) {
+            assertTrue(nav.handle(key, KeyEvent.ACTION_DOWN, 0))
+            assertTrue(nav.handle(key, KeyEvent.ACTION_UP, 0))
+        }
+        assertEquals(listOf(-1, 1, 1, -1, 1), steps)
+    }
+
     @Test fun volumeSwipesRespectReadingOrderAndStopAtTheMushafEdges() {
+        assertEquals(200, PageSwipeMillis)
         assertNull(volumeDestination(1, -1))
         assertNull(volumeDestination(604, 1))
         for (page in 1 until 604) {

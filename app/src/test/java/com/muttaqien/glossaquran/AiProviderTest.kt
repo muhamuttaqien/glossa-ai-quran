@@ -21,6 +21,11 @@ class AiProviderTest {
         assertThrows(IllegalArgumentException::class.java) { original.edited("Patience", "", "Updated") }
         assertThrows(IllegalArgumentException::class.java) { original.edited("Patience", "Title", "  ") }
         assertEquals("Original", original.body)
+        val legacy = original.copy(body = "Original [T1]", sources = listOf(
+            TafsirSource("T1", 30, "2:153", "2:153", "source", 0, "Excerpt")
+        ))
+        assertEquals(legacy.copy(title = "New title"), legacy.edited("Patience", "New title", "Original"))
+        assertEquals("Revised", legacy.edited("Patience", "Patience", "Revised").body)
     }
 
     @Test fun noteHeadingsHideOnlyTheSelectedVerseCitation() {
@@ -372,9 +377,20 @@ class AiProviderTest {
         }
     }
 
+    @Test fun twoQuestionTopicsKeepTheirOrderAndLegacyArraysCannotShowAThirdOption() {
+        fun suggestions(data: String) = completedReply(
+            """{"answer":"Answer","follow_ups":$data}""", listOf("Asked?")).followUps
+        assertEquals(listOf("Apa pesan utamanya?", "Mengapa bentuk kata ini?"),
+            suggestions("""{"arabic_wording":"Mengapa bentuk kata ini?","main_message":"Apa pesan utamanya?"}"""))
+        assertEquals(listOf("What lesson?", "Why this verb?"),
+            suggestions("""["What lesson?", "Why this verb?", "Another?"]"""))
+        assertEquals(listOf("Why?"), suggestions("""["Asked?", "Why?", "Why?"]"""))
+        assertTrue(suggestions("""{"main_message":"Asked?", "arabic_wording":false}""").isEmpty())
+    }
+
     @Test fun eachProviderTestsTheKeySearchesAndAnswersWithTheSameContext() = runBlocking {
         val data = """{"matches":[{"ref":"2:153","cue":"استعينوا بالصبر والصلاة"}]}"""
-        val reply = """{"answer":"Patience brings peace.","follow_ups":["Why?","Why?","How?"],"save_as_note":true,"note_title":"Patience"}"""
+        val reply = """{"answer":"Patience brings peace.","follow_ups":{"arabic_wording":"Why use this verb form?","main_message":"How does patience help?"},"save_as_note":true,"note_title":"Patience"}"""
         for ((provider, key) in keys) {
             val calls = mutableListOf<FakeConnection>()
             val client = LunaClient(provider, { key }, { url ->
@@ -398,9 +414,9 @@ class AiProviderTest {
                 precedingArabic = listOf("before1", "before2"), followingArabic = listOf("after1", "after2"))
             val turns = listOf(LunaTurn("prior", "The main message is patience."))
             val responses = client.answer(chapter, ayah, LunaLanguage.English, turns, "What is the message?", true).toList()
-            assertEquals(LunaReply("Patience brings peace.", listOf("Why?", "How?"), "Patience"), responses.single())
+            assertEquals(LunaReply("Patience brings peace.", listOf("How does patience help?", "Why use this verb form?"), "Patience"), responses.single())
             val chat = calls.last().sent.toString("UTF-8")
-            for (term in listOf("selected", "2:19", "2:23", "before1", "after2", "prior", "translationEN", "follow_ups")) {
+            for (term in listOf("selected", "2:19", "2:23", "before1", "after2", "prior", "translationEN", "follow_ups", "main_message", "arabic_wording")) {
                 assertTrue(term, chat.contains(term))
             }
             assertFalse(chat.contains("translationID"))
@@ -418,7 +434,9 @@ class AiProviderTest {
                     assertEquals("application/json", body.getJSONObject("generationConfig").getString("responseMimeType"))
                 }
             }
-            client.answer(chapter, ayah, LunaLanguage.English, turns, "Explain the Arabic wording.", false).toList()
+            val disabled = client.answer(chapter, ayah, LunaLanguage.English, turns,
+                "Explain the Arabic wording.", false).toList()
+            assertTrue(disabled.single().followUps.isEmpty())
             val grammar = calls.last().sent.toString("UTF-8")
             assertFalse(grammar.contains("translationEN"))
             assertFalse(grammar.contains("The main message is patience."))

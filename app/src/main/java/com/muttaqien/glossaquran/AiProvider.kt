@@ -57,9 +57,8 @@ internal fun AiProvider.payload(
             .put("max_output_tokens", if (search) 384 else 1600)
             .put("text", JSONObject().put("format", format))
         AiProvider.Claude -> {
-            // Anthropic accepts a subset of array constraints. Enforce counts
-            // in the shared parser and keep the requested counts in the prompt.
-            val array = schema.getJSONObject("properties").optJSONObject(if (search) "matches" else "follow_ups")
+            // Only the search results are an array. Chat uses two named question fields.
+            val array = schema.getJSONObject("properties").optJSONObject("matches")
             array?.remove("minItems")
             array?.remove("maxItems")
             val output = JSONObject().put("type", "json_schema").put("schema", schema)

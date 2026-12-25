@@ -96,6 +96,12 @@
     <string name="unverified_ayah">Ayat yang disarankan belum dapat diverifikasi. Coba gunakan kata lain.</string>
     <string name="search_quran">Cari dalam Al-Qur\'an</string>
     <string name="clear_search">Hapus pencarian</string>
+    <string name="offline_translations">Terjemahan offline</string>
+    <string name="translation_download_hint">Simpan terjemahan Inggris dan Indonesia untuk 114 surah.</string>
+    <string name="all_translations_saved">Kedua terjemahan tersedia offline.</string>
+    <string name="translation_download_failed">Periksa koneksi dan ruang penyimpanan, lalu coba lagi.</string>
+    <string name="loading_translation">Memuat terjemahan…</string>
+    <string name="translation_missing">Terjemahan belum tersedia. Periksa koneksi lalu coba lagi.</string>
     <string name="loading_translations">Memuat terjemahan Inggris dan Indonesia…</string>
     <string name="searching_verses">Mencari ayat…</string>
     <string name="search_incomplete">Hasil belum lengkap. Hubungkan ke internet untuk memuat semua ayat.</string>
@@ -169,7 +175,8 @@
     <string name="translation_credit">Terjemahan: %1$s</string>
     <string name="english_heading">INGGRIS</string>
     <string name="indonesian_heading">INDONESIA</string>
-    <string name="ayah_handle">Geser ke bawah di sini untuk menutup panel ayat</string>
+    <string name="ayah_handle">Geser ke atas untuk memperbesar panel ayat atau ke bawah untuk menutupnya</string>
+    <string name="ayah_handle_expanded">Geser ke bawah untuk memperkecil panel ayat atau tarik lebih jauh untuk menutupnya</string>
     <string name="morphology">Morfologi</string>
     <string name="word">Kata ke-%1$d</string>
     <string name="open_word">Buka kata ke-%1$d</string>

@@ -44,10 +44,13 @@ internal fun lunaSchema(suggest: Boolean): String = if (!suggest) {
             "properties": {
                 "answer": {"type": "string"},
                 "follow_ups": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                    "minItems": 3,
-                    "maxItems": 3
+                    "type": "object",
+                    "properties": {
+                        "main_message": {"type": "string"},
+                        "arabic_wording": {"type": "string"}
+                    },
+                    "required": ["main_message", "arabic_wording"],
+                    "additionalProperties": false
                 },
                 "save_as_note": {"type": "boolean"},
                 "note_title": {"type": "string"}
@@ -87,15 +90,23 @@ internal fun completedReply(raw: String, asked: List<String>): LunaReply {
         result.opt("save_as_note") == true && validNoteText(it, answer) &&
             !it.endsWith('?') && !it.endsWith('؟') && asked.none { q -> questionKey(q) == questionKey(it) }
     }
-    val questions = result.optJSONArray("follow_ups") ?: return LunaReply(answer, noteTitle = title)
+    // Named provider fields enforce the two topics regardless of JSON key order.
+    // The hosted v1 API keeps its ordered list for previously installed readers.
+    val pair = result.optJSONObject("follow_ups")
+    val array = result.optJSONArray("follow_ups")
+    val questions = when {
+        pair != null -> listOf(pair.opt("main_message"), pair.opt("arabic_wording"))
+        array != null -> List(minOf(array.length(), 3)) { array.opt(it) }
+        else -> emptyList()
+    }
     val seen = asked.mapTo(mutableSetOf(), ::questionKey)
     val followUps = buildList {
-        for (i in 0 until questions.length()) {
-            val text = (questions.opt(i) as? String)?.trim()?.replace(spaces, " ") ?: continue
+        for (candidate in questions) {
+            val text = (candidate as? String)?.trim()?.replace(spaces, " ") ?: continue
             if (text.length !in 2..160 || !text.any(Char::isLetter) || looksLikeApiKey(text)) continue
             if (text.last() !in "?؟？" || !seen.add(questionKey(text))) continue
             add(text)
-            if (size == 3) break
+            if (size == 2) break
         }
     }
     return LunaReply(answer, followUps, title)

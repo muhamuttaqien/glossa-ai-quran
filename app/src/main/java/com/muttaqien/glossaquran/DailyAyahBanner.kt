@@ -187,7 +187,7 @@ private fun DailyAyahDialog(
     val label = ui.verseLabel(surah, ayah)
     val loadingOrRetry: @Composable () -> Unit = {
         if (failed) {
-            Text(ui(R.string.translation_error))
+            Text(ui(R.string.translation_missing))
             TextButton(onClick = { retry++ }) { Text(ui(R.string.retry)) }
         } else {
             Text(ui(R.string.loading))
