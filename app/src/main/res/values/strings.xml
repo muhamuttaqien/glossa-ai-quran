@@ -56,9 +56,6 @@
     <string name="daily_reminder">Daily reminder</string>
     <string name="daily_reminder_hint">Get a notification for the Ayah of the Day.</string>
     <string name="daily_allow">Allow notifications in device settings</string>
-    <string name="daily_popup">Pop-up settings</string>
-    <string name="daily_test">Send test</string>
-    <string name="daily_test_failed">Could not send the test notification.</string>
     <string name="daily_time">Reminder time</string>
     <string name="daily_choose">Choose a topic</string>
     <string name="daily_close">Close</string>

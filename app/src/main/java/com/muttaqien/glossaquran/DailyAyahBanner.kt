@@ -19,6 +19,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -136,7 +138,7 @@ internal fun rememberDailyAyahBanner(
         else ui(if (failed) R.string.retry else R.string.loading)
     if (openedDay != null && surah != null) {
         val previewPlayer = remember(downloads) { downloads.newPlayer() }
-        DailyAyahDialog(repository, settings, surah, daily.first, daily.second, previewPlayer, reciter, luna) {
+        DailyAyahDialog(repository, settings, surah, daily.first, daily.second, title, previewPlayer, reciter, luna) {
             openedDay = null
         }
     }
@@ -150,7 +152,7 @@ internal fun rememberDailyAyahBanner(
 @Composable
 private fun DailyAyahDialog(
     repository: QuranRepository, settings: AppPreferences, surah: Surah, pick: DailyPick,
-    arabic: String, player: VersePlayer, reciter: Reciter, luna: LunaAccess, close: () -> Unit
+    arabic: String, title: String, player: VersePlayer, reciter: Reciter, luna: LunaAccess, close: () -> Unit
 ) {
     val ui = LocalUi.current
     val ayah = pick.ref.ayah
@@ -204,33 +206,25 @@ private fun DailyAyahDialog(
             }
         }
         val studyAyah = loaded?.verses?.get(ayah - 1) ?: local
-        Dialog(
-            onDismissRequest = { chat = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            Surface(
-                Modifier.padding(12.dp).widthIn(max = 560.dp).fillMaxWidth().fillMaxHeight(.85f).imePadding(),
-                shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface
-            ) {
-                Column(Modifier.padding(vertical = 8.dp)) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(label, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                        TextButton(onClick = close) { Text(ui(R.string.daily_close)) }
+        DailyPanel({ chat = false }, Modifier.fillMaxHeight(.85f).imePadding()) {
+            Column(Modifier.padding(vertical = 8.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(label, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                    TextButton(onClick = close) { Text(ui(R.string.daily_close)) }
+                }
+                HorizontalDivider()
+                if (studyAyah != null) {
+                    key(luna.keyVersion) {
+                        LunaChat(
+                            luna, surah, studyAyah, true, Modifier.weight(1f),
+                            dailyTopic = pick.topic, initialQuestion = question, onQuestionStarted = { question = null }
+                        )
                     }
-                    HorizontalDivider()
-                    if (studyAyah != null) {
-                        key(luna.keyVersion) {
-                            LunaChat(
-                                luna, surah, studyAyah, true, Modifier.weight(1f),
-                                dailyTopic = pick.topic, initialQuestion = question, onQuestionStarted = { question = null }
-                            )
-                        }
-                    } else {
-                        Column(Modifier.padding(20.dp)) { loadingOrRetry() }
-                    }
+                } else {
+                    Column(Modifier.padding(20.dp)) { loadingOrRetry() }
                 }
             }
         }
@@ -241,15 +235,14 @@ private fun DailyAyahDialog(
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
     val maxPanelHeight = (screenHeight * .62f).coerceIn(360.dp, 600.dp)
     val minBodyHeight = (screenHeight * .25f).coerceIn(156.dp, 240.dp)
-    AlertDialog(
-        onDismissRequest = close,
-        modifier = Modifier.heightIn(max = maxPanelHeight),
-        title = {
-            Text(ui(R.string.daily_ayah), fontSize = 21.sp, fontFamily = FontFamily.Serif)
-        },
-        text = {
+    DailyPanel(close, Modifier.heightIn(max = maxPanelHeight)) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+            Text(
+                title, Modifier.padding(top = 8.dp, bottom = 14.dp).semantics { heading() },
+                fontSize = 21.sp, lineHeight = 27.sp, fontFamily = FontFamily.Serif
+            )
             Column(
-                Modifier.fillMaxWidth().heightIn(min = minBodyHeight)
+                Modifier.weight(1f, fill = false).fillMaxWidth().heightIn(min = minBodyHeight)
                     .verticalScroll(rememberScrollState())
             ) {
                 Text(label, fontWeight = FontWeight.SemiBold)
@@ -263,14 +256,31 @@ private fun DailyAyahDialog(
                     )
                 } else loadingOrRetry()
             }
-        },
-        dismissButton = { TextButton(onClick = close) { Text(ui(R.string.daily_close)) } },
-        confirmButton = {
-            TextButton(onClick = {
-                player.stop()
-                question = pick.question
-                chat = true
-            }) { Text(ui(R.string.ai_name)) }
+            Row(
+                Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+            ) {
+                TextButton(onClick = close) { Text(ui(R.string.daily_close)) }
+                TextButton(onClick = {
+                    player.stop()
+                    question = pick.question
+                    chat = true
+                }) { Text(ui(R.string.ai_name)) }
+            }
         }
-    )
+    }
+}
+
+@Composable
+private fun DailyPanel(onDismiss: () -> Unit, modifier: Modifier, content: @Composable () -> Unit) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.padding(12.dp).widthIn(max = 560.dp).fillMaxWidth().then(modifier),
+            shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface,
+            content = content
+        )
+    }
 }

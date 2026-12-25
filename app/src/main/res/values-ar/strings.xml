@@ -56,9 +56,6 @@
     <string name="daily_reminder">تذكير يومي</string>
     <string name="daily_reminder_hint">تلقَّ إشعارًا بآية اليوم.</string>
     <string name="daily_allow">السماح بالإشعارات في إعدادات الجهاز</string>
-    <string name="daily_popup">ضبط التنبيهات المنبثقة</string>
-    <string name="daily_test">إرسال تجريبي</string>
-    <string name="daily_test_failed">تعذّر إرسال الإشعار التجريبي.</string>
     <string name="daily_time">وقت التذكير</string>
     <string name="daily_choose">اختر موضوعًا</string>
     <string name="daily_close">إغلاق</string>
