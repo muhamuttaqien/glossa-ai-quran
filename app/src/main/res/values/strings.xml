@@ -257,7 +257,7 @@
     <string name="suggest_questions">Suggest questions</string>
     <string name="library">Library</string>
     <string name="notes">Notes</string>
-    <string name="tour_notes">Browse your notes by ayah in Library. Read and edit them offline.</string>
+    <string name="tour_notes">In Library, select Notes and choose an ayah. Tap ⋮ on a card to edit or delete the note, or read the ayah.</string>
     <string name="auto_notes">Automatically save notes</string>
     <string name="no_notes">No notes yet.</string>
     <string name="notes_legacy">This server does not support saving notes yet.</string>

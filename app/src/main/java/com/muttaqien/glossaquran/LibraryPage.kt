@@ -1,8 +1,10 @@
 package com.muttaqien.glossaquran
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -14,11 +16,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -38,7 +43,7 @@ internal fun LibraryPage(
     val header: @Composable () -> Unit = {
         Column {
             readingHeader()
-            ReaderTabs(listOf(R.string.bookmark_settings, R.string.notes), tab) { tab = it }
+            LibraryFilter(tab) { tab = it }
         }
     }
     val revision by notes.revision.collectAsState()
@@ -79,20 +84,17 @@ internal fun LibraryPage(
     }
     lists.SaveableStateProvider(tab) {
         if (tab == 0) BookmarkList(bookmarks, surahs, modifier, header, open)
-        else LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 16.dp)) {
+        else LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 12.dp)) {
             item("readingHeader") { header() }
             if (failed) item { NotesRetry { retry++ } }
             else if (groups == null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             else if (groups.isNullOrEmpty()) item {
-                Text(ui(R.string.no_notes), Modifier.padding(22.dp), color = colors.onSurfaceVariant)
+                Text(ui(R.string.no_notes), Modifier.padding(horizontal = 22.dp, vertical = 16.dp),
+                    color = colors.onSurfaceVariant)
             }
             items(groups.orEmpty(), key = { it.ref.surah * 1000 + it.ref.ayah }) { group ->
                 val verse = group.ref
-                Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { selected = verse }
-                    .heightIn(min = 68.dp).padding(horizontal = 22.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(ui.verseLabel(surahs[verse.surah - 1], verse.ayah), Modifier.weight(1f).padding(end = 8.dp),
-                        fontWeight = FontWeight.SemiBold)
+                LibraryVerseRow(surahs[verse.surah - 1], verse.ayah, onClick = { selected = verse }) {
                     Text(
                         String.format(Locale.forLanguageTag(ui.language.tag), "%d", group.count),
                         Modifier.clearAndSetSemantics { text = AnnotatedString(ui(R.string.notes_count, group.count)) },
@@ -100,8 +102,33 @@ internal fun LibraryPage(
                     )
                     NextChevron()
                 }
-                HorizontalDivider(Modifier.padding(horizontal = 22.dp), color = colors.outlineVariant)
             }
+        }
+    }
+}
+
+@Composable
+private fun LibraryFilter(selected: Int, onSelect: (Int) -> Unit) {
+    val ui = LocalUi.current
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(50)
+    Row(
+        Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 6.dp)
+            .background(colors.surfaceVariant, shape).padding(3.dp).selectableGroup(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        listOf(R.string.bookmark_settings, R.string.notes).forEachIndexed { index, label ->
+            val active = selected == index
+            Text(
+                ui(label),
+                Modifier.weight(1f).clip(shape)
+                    .background(if (active) colors.surfaceBright else Color.Transparent)
+                    .selectable(active, role = Role.RadioButton) { onSelect(index) }
+                    .heightIn(min = 48.dp).wrapContentHeight().padding(horizontal = 8.dp, vertical = 6.dp),
+                color = if (active) colors.onSurface else colors.onSurfaceVariant,
+                style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center
+            )
         }
     }
 }
