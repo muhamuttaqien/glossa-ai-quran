@@ -27,6 +27,18 @@ class ReaderRegressionTest {
         assertEquals(6500L, OPENING_DURATION_MS)
     }
 
+    @Test fun openingSettlesBeforeTheDashboardAppears() {
+        assertEquals(OpeningFrame(0f, 0f, 0f, 0f, 1f, 1f), openingFrame(0))
+        assertTrue(openingFrame(850).lift > .5f)
+        assertTrue(openingFrame(1100).title > openingFrame(1100).tagline)
+        assertTrue(openingFrame(1800).tagline > openingFrame(1800).release)
+        assertEquals(OpeningFrame(1f, 1f, 1f, 1f, 1f, 1f), openingFrame(2350))
+        assertEquals(openingFrame(2350), openingFrame(5300))
+        assertTrue(openingFrame(5900).artwork < openingFrame(5900).backdrop)
+        assertEquals(OpeningFrame(1f, 1f, 1f, 1f, 0f, 0f), openingFrame(OPENING_DURATION_MS))
+        assertEquals(openingFrame(OPENING_DURATION_MS), openingFrame(6600))
+    }
+
     @Test fun costExamplesShowSmallUsdAmountsAndRoundedRupiah() {
         assertEquals("USD\u00a00.00013  ·  IDR\u00a02.40", CostExample.Search.amounts(AppLanguage.English))
         assertEquals("USD\u00a00,00050  ·  IDR\u00a09,22", CostExample.Question.amounts(AppLanguage.Indonesian))
