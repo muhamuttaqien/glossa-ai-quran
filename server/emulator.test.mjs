@@ -34,7 +34,7 @@ test('only the server can access quota records, even after sign-in', async t => 
   const usage = await quota(db, uid, date, 100);
   assert.deepEqual(usage.remaining, { chat: 0, search: 10, daily: 10 });
   const day = db.doc('glossaDays/' + usage.day);
-  const accounts = await day.collection('accounts').get();
+  const accounts = await db.collection('glossaAccounts').get();
   assert.equal(accounts.size, 1);
   for (const path of [day.path, accounts.docs[0].ref.path]) {
     const url = 'http://' + dbHost + '/v1/projects/' + projectId + '/databases/(default)/documents/' + path;

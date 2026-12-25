@@ -24,10 +24,11 @@
     <string name="glossa_login">Masuk dengan Google di pengaturan Glossa AI untuk menggunakan layanan ini.</string>
     <string name="glossa_invited">Akun Google ini memerlukan undangan untuk menggunakan Glossa AI API.</string>
     <string name="glossa_duplicate">Permintaan ini sudah diterima. Periksa sisa kuota di Pengaturan.</string>
-    <string name="glossa_quota">Batas harian tercapai. Kuota diperbarui pukul 00.00 waktu Tokyo.</string>
-    <string name="glossa_remaining">Sisa kuota hari ini · Tokyo</string>
+    <string name="glossa_quota">Batas harian tercapai. Cek sisa kuota di pengaturan Glossa AI.</string>
+    <string name="glossa_service_limit">Batas harian layanan tercapai. Kuota bersama diperbarui pukul 00.00 waktu Tokyo.</string>
+    <string name="glossa_remaining">Sisa kuota hari ini</string>
     <string name="glossa_balance">%1$d / %2$d</string>
-    <string name="glossa_privacy">Glossa meneruskan pencarian atau rujukan ayat, pertanyaan, dan percakapan terbaru ke OpenAI. Kuota diperbarui pukul 00.00 waktu Tokyo.</string>
+    <string name="glossa_privacy">Glossa meneruskan pencarian atau rujukan ayat, pertanyaan, dan percakapan terbaru ke OpenAI. Kuota Anda diperbarui pukul 00.00 (%1$s).</string>
     <string name="google_sign_in">Masuk dengan Google</string>
     <string name="google_sign_out">Keluar</string>
     <string name="google_sign_in_failed">Gagal masuk. Periksa koneksi dan akun Google Anda, lalu coba lagi.</string>

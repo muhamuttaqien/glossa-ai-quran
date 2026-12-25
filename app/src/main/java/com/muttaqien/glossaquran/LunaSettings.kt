@@ -411,13 +411,13 @@ private fun GlossaLimits(access: LunaAccess) {
                 }
             }
             val hint = when {
-                balance?.capped == true -> R.string.glossa_quota
-                balance != null -> R.string.glossa_privacy
-                access.hasEndpoint -> R.string.glossa_login
-                access.account != null -> R.string.glossa_account_hint
-                else -> R.string.glossa_invite
+                balance?.capped == true -> ui(R.string.glossa_service_limit)
+                balance != null -> ui(R.string.glossa_privacy, "\u2066${balance.zone}\u2069")
+                access.hasEndpoint -> ui(R.string.glossa_login)
+                access.account != null -> ui(R.string.glossa_account_hint)
+                else -> ui(R.string.glossa_invite)
             }
-            Text(ui(hint), Modifier.padding(top = 10.dp),
+            Text(hint, Modifier.padding(top = 10.dp),
                 style = type.bodySmall, color = colors.onSurfaceVariant)
         }
     }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { handler, openAI } from './api.mjs';
 import { loadBook, prepare } from './study.mjs';
@@ -43,11 +43,12 @@ function fixture(options = {}) {
     now: () => new Date('2026-12-25T10:00:00Z'),
     generate: async (...args) => { calls.push(args); return {}; }, ...options
   });
-  async function run(feature, body = {}, token = 'test', id = randomUUID()) {
+  async function run(feature, body = {}, token = 'test', id = randomUUID(), zone) {
     const req = Readable.from([Buffer.from(JSON.stringify(body))]);
     req.url = '/v1/' + feature;
     req.method = feature === 'usage' ? 'GET' : 'POST';
     req.headers = { authorization: token && 'Bearer ' + token, 'content-type': 'application/json', 'idempotency-key': id };
+    if (zone) req.headers['x-time-zone'] = zone;
     const reply = {};
     await serve(req, {
       writeHead(status, headers) { reply.status = status; assert.equal(headers['cache-control'], 'no-store'); },
@@ -90,6 +91,60 @@ test('cap shared between accounts and features, reset at Tokyo midnight', async 
   assert.equal((await run('usage')).body.day, '2026-12-26');
   assert.equal((await run('chat', chat)).body.usage.remaining.chat, 9);
   assert.equal(calls.length, 2);
+});
+
+test('local midnight resets only that account, independent of the shared Tokyo day', async () => {
+  let clock = new Date('2026-12-25T14:59:59Z');
+  const { run, rows } = fixture({ now: () => clock, maxTotal: 30 });
+  const call = (uid, zone, route = 'usage') => run(route, search, uid, randomUUID(), zone);
+  assert.equal((await call('a', 'Asia/Jakarta')).body.zone, 'Asia/Jakarta');
+  assert.equal(rows.size, 0);
+  for (const [uid, zone] of [['a', 'Asia/Jakarta'], ['b', 'Asia/Tokyo']]) {
+    for (let i = 0; i < 10; i++) assert.equal((await call(uid, zone, 'search')).status, 200);
+  }
+  clock = new Date('2026-12-25T15:00:00Z');
+  assert.equal((await call('b', 'Asia/Tokyo')).body.remaining.search, 10);
+  assert.equal((await call('a', 'Asia/Tokyo')).body.zone, 'Asia/Jakarta');
+  assert.equal((await call('a', 'Asia/Tokyo', 'search')).status, 429);
+  clock = new Date('2026-12-25T16:59:59Z');
+  assert.equal((await call('a', 'Asia/Jakarta')).body.remaining.search, 0);
+  clock = new Date('2026-12-25T17:00:00Z');
+  assert.equal((await call('a', 'Asia/Jakarta')).body.remaining.search, 10);
+  const race = await Promise.all([call('a', 'Asia/Jakarta', 'search'), call('a', 'Europe/Paris', 'search')]);
+  assert.equal(race[0].body.usage.zone, race[1].body.usage.zone);
+  assert.equal((await call('a', 'UTC')).body.remaining.search, 8);
+  assert.equal(rows.get('glossaDays/2026-12-26').count, 2);
+});
+
+test('a short DST day, fixed offsets, invalid zones and service cap', async () => {
+  let clock = new Date('2026-03-08T05:00:00Z');
+  const { run } = fixture({ now: () => clock, maxTotal: 2 });
+  const ny = () => run('usage', {}, 'a', randomUUID(), 'America/New_York');
+  assert.equal((await run('usage', {}, 'b', randomUUID(), 'GMT+07:00')).body.zone, '+07:00');
+  assert.equal((await run('usage', {}, 'c', randomUUID(), 'bad/zone')).body.zone, 'Asia/Tokyo');
+  await run('chat', chat, 'a', randomUUID(), 'America/New_York');
+  clock = new Date('2026-03-09T03:59:59Z');
+  assert.equal((await ny()).body.remaining.chat, 9);
+  await run('chat', chat, 'b');
+  await run('chat', chat, 'c');
+  clock = new Date('2026-03-09T04:00:00Z');
+  assert.equal((await ny()).body.remaining.chat, 10);
+  assert.equal((await ny()).body.serviceLimitReached, true);
+  assert.equal((await run('chat', chat, 'a', randomUUID(), 'America/New_York')).body.error, 'service_limit');
+});
+
+test('the first upgrade preserves legacy reservations and duplicate protection', async () => {
+  let clock = new Date('2026-12-25T14:59:59Z');
+  const { run, rows } = fixture({ now: () => clock });
+  const key = createHash('sha256').update('test').digest('hex');
+  const id = randomUUID();
+  rows.set('glossaDays/2026-12-25/accounts/' + key, { search: 1, chat: 0, daily: 0, ids: [id] });
+  assert.equal((await run('search', search, 'test', id, 'Asia/Jakarta')).status, 409);
+  assert.equal((await run('search', search, 'test', randomUUID(), 'Asia/Jakarta')).body.usage.remaining.search, 8);
+  clock = new Date('2026-12-25T15:00:00Z');
+  const next = (await run('chat', chat, 'test', randomUUID(), 'Asia/Jakarta')).body.usage;
+  assert.equal(next.zone, 'Asia/Jakarta');
+  assert.equal(next.remaining.search, 10);
 });
 
 test('duplicate requests never invoke the provider twice, including after an upstream failure', async () => {

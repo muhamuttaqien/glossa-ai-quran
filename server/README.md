@@ -16,7 +16,7 @@ The tests use the Android edition and daily topics with simulated identity, tran
 
 ## Firebase test setup
 
-The Cloud Run test service targets Jakarta (`asia-southeast2`). The existing default Standard Firestore database stays in Tokyo (`asia-northeast1`). Allow for cross-region latency and data transfer costs when testing. Quotas still reset at midnight Tokyo time. Firebase sign-in testing works on Spark. Cloud Run requires a linked billing account and Blaze.
+The Cloud Run test service targets Jakarta (`asia-southeast2`). The existing default Standard Firestore database stays in Tokyo (`asia-northeast1`). Allow for cross-region latency and data transfer costs when testing. The shared service limit resets at midnight Tokyo time. Firebase sign-in testing works on Spark. Cloud Run requires a linked billing account and Blaze.
 
 The Android app uses Credential Manager and Firebase Auth. The Admin SDK in `main.mjs` owns all database access. Keep the default database rules consistent with [firestore.rules](firestore.rules), including for signed-in users. No client may write a quota or grant an invitation.
 
@@ -48,7 +48,9 @@ Send a Firebase ID token in the HTTPS `Authorization: Bearer` header. Only verif
 
 Chat and daily accept optional `language` (auto, en, id), `suggest` (default true), `wording` (default false), and up to four `history` entries with question and answer strings. Use the daily route throughout a daily conversation. The server reads the selected verse and up to two neighbors on either side from the same surah. The current server omits translation and morphology notes. Search results still need the reader’s Arabic cue verification before navigation.
 
-A successful POST returns `result` and `usage`. Each account has 10 calls per route per calendar day, starting at midnight in Asia/Tokyo. Firestore records a daily count across the service and a per-account document under `glossaDays/{day}/accounts/{hashedUid}` with counts and request IDs. It stores no chat text or search phrases. Plan retention for these documents before wider testing.
+A successful POST returns `result` and `usage`. Each account gets 10 calls per feature per local calendar day. Android sends the device time zone in `X-Time-Zone` on usage checks and requests. The server uses its own clock. The first reservation fixes the account zone until the next midnight there, across devices. Missing or unsupported zones default to Asia/Tokyo. Existing Tokyo-day reservations retain their original reset time through the transition.
+
+Firestore stores the active day, zone, counts and request IDs in `glossaAccounts/{hashedUid}`. A separate counter in `glossaDays/{day}` enforces the service-wide cap on the Tokyo calendar. It stores no chat text or search phrases. Plan retention for these documents before wider testing.
 
 The transaction reserves one slot before dispatch. Invalid input, rejected accounts, usage checks and duplicate IDs spend nothing. An upstream failure or interruption after reservation still counts because the provider may already have received the request. Never automatically retry or switch to a personal key. On 409 (duplicate) or 429 (feature or service limit), refresh usage. Handle 401 by signing in and 403 by checking the invitation. A 502 indicates a failed generation. A 503 means the service could not safely handle the request.
 

@@ -95,13 +95,15 @@ class AiProviderTest {
         val calls = mutableListOf<FakeConnection>()
         val client = GlossaClient("https://example.invalid", { "test-token" }, { true }) { url ->
             val reply = when (url.path) {
-                "/v1/usage" -> """{"limits":{"search":10,"chat":10,"daily":10},"remaining":{"search":3,"chat":4,"daily":5},"serviceLimitReached":false}"""
+                "/v1/usage" -> """{"limits":{"search":10,"chat":10,"daily":10},"remaining":{"search":3,"chat":4,"daily":5},"serviceLimitReached":false,"zone":"Asia/Jakarta"}"""
                 "/v1/search" -> """{"result":{"matches":[{"ref":"2:153","cue":"استعينوا بالصبر والصلاة"}]}}"""
                 else -> """{"result":{"answer":"Patience brings peace.","follow_ups":["How?"]}}"""
             }
             FakeConnection(url, reply).also { calls.add(it) }
         }
-        assertEquals(listOf(3, 4, 5), client.usage().remaining.values.toList())
+        val usage = client.usage()
+        assertEquals("Asia/Jakarta", usage.zone)
+        assertEquals(listOf(3, 4, 5), usage.remaining.values.toList())
         assertEquals("GET", calls.single().requestMethod)
         assertNull(calls.single().getRequestProperty("Idempotency-Key"))
         assertEquals("2:153", client.findAyahs("patience").single().ref)
@@ -131,6 +133,7 @@ class AiProviderTest {
             assertTrue(call.closed)
             assertFalse(call.instanceFollowRedirects)
             assertEquals("Bearer test-token", call.getRequestProperty("Authorization"))
+            assertEquals(java.util.TimeZone.getDefault().id, call.getRequestProperty("X-Time-Zone"))
         }
         assertEquals(3, calls.drop(1).map {
             assertEquals("POST", it.requestMethod)

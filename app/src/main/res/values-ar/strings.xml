@@ -24,10 +24,11 @@
     <string name="glossa_login">سجّل الدخول باستخدام Google في إعدادات Glossa AI لاستخدام الخدمة.</string>
     <string name="glossa_invited">يحتاج حساب Google هذا إلى دعوة لاستخدام Glossa AI API.</string>
     <string name="glossa_duplicate">تم استلام هذا الطلب من قبل. راجع الحصة المتبقية في الإعدادات.</string>
-    <string name="glossa_quota">بلغت الحد اليومي. تتجدد الحصة عند منتصف الليل بتوقيت طوكيو.</string>
-    <string name="glossa_remaining">المتبقي اليوم · طوكيو</string>
+    <string name="glossa_quota">بلغت الحد اليومي. راجع الحصة المتبقية في إعدادات Glossa AI.</string>
+    <string name="glossa_service_limit">بلغت الخدمة حدها اليومي المشترك. تتجدد الحصة المشتركة عند منتصف الليل بتوقيت طوكيو.</string>
+    <string name="glossa_remaining">المتبقي اليوم</string>
     <string name="glossa_balance">%1$d / %2$d</string>
-    <string name="glossa_privacy">ترسل Glossa بحثك أو مرجع الآية وسؤالك والمحادثة الأخيرة إلى OpenAI. تتجدد الحصة عند منتصف الليل بتوقيت طوكيو.</string>
+    <string name="glossa_privacy">ترسل Glossa بحثك أو مرجع الآية وسؤالك والمحادثة الأخيرة إلى OpenAI. تتجدد حصتك عند منتصف الليل بتوقيت %1$s.</string>
     <string name="google_sign_in">تسجيل الدخول باستخدام Google</string>
     <string name="google_sign_out">تسجيل الخروج</string>
     <string name="google_sign_in_failed">تعذّر تسجيل الدخول. تحقّق من اتصالك وحساب Google، ثم حاول مجددًا.</string>
