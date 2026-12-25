@@ -19,7 +19,7 @@ const daily = { ...chat, topic: 'theology' };
 const example = { id: 'T1', workId: 60, work: 'Al-Tabari', source: '2:255', anchor: '2:255',
   offset: 0, excerpt: '﴿عبارة للاختبار﴾ نص تجريبي للمراجعة.', rule: 'source', note: null };
 const index = { retrieve: () => [example] };
-const claims = [{ statement: 'Example', citations: [{ id: 'T1', quote: 'نص تجريبي' }] }];
+const claims = [{ statement: 'Example', citations: ['T1.1'] }];
 
 // Serialize the fake transactions and clone snapshots, as the production code
 // must never rely on mutating a shared object to persist a write.
@@ -317,7 +317,7 @@ test('grounded responses come from one call, cached only for the same user and f
   assert.equal(first.body.result.follow_ups.length, 3);
   assert.equal(first.body.result.note_title, 'Topic');
   assert.equal(JSON.parse(requests[0].input[0].content).evidence[0].id, 'T1');
-  assert.deepEqual(requests[0].text.format.schema.properties.claims.items.properties.citations.items.properties.id.enum, ['T1']);
+  assert.deepEqual(requests[0].text.format.schema.properties.claims.items.properties.citations.items.enum, ['T1.1']);
   assert.equal((await run('chat', chat, 'test', id)).status, 409);
   assert.deepEqual((await run('chat', chat)).body, first.body);
   assert.equal(requests.length, 1);
@@ -339,8 +339,12 @@ test('false citations and incomplete split evidence never reach the reader', asy
   const resolve = (citations, statement = 'Example', request = req) =>
     resolveClaims({ claims: [{ statement, citations }] }, request);
   const citation = claims[0].citations[0];
-  for (const bad of [{ ...citation, id: 'T2' }, { ...citation, quote: 'عبارة للاختبار' },
-    { ...citation, quote: 'نص غير موجود' }]) assert.throws(() => resolve([bad]));
+  for (const bad of ['T2.1', 'T1.0', 'T1.2', 'T1', { id: 'T1', quote: 'عبارة للاختبار' },
+    { id: 'T1', quote: 'نص غير موجود' }]) assert.throws(() => resolve([bad]));
+  for (const quote of ['عبارة للاختبار', 'نص غير موجود']) {
+    const spans = new Map([[citation, { id: 'T1', quote }]]);
+    assert.throws(() => resolve([citation], 'Example', { ...req, spans }));
+  }
   assert.throws(() => resolve([citation], 'Forged [T1]'));
   assert.throws(() => resolve([citation], 'According to Ibn Kathir'));
   assert.throws(() => resolve([citation], 'https://invalid.example'));
@@ -349,15 +353,42 @@ test('false citations and incomplete split evidence never reach the reader', asy
   assert.throws(() => resolveClaims({ claims, reflection: 'Additional content' }, { ...req, wording: true }));
   assert.equal(resolveClaims({ claims: [], save_as_note: true }, req).save_as_note, false);
   const lexical = { ...example, rule: 'lexical', excerpt: 'كَلِمَةٌ﴾ شرح' };
-  assert.equal(resolve([{ id: 'T1', quote: lexical.excerpt }], 'A gloss',
-    { ...req, evidence: [lexical] }).references[0].rule, 'lexical');
+  const gloss = ground(prepare(book, 'chat', chat), chat, { retrieve: () => [lexical] });
+  assert.equal(resolve(['T1.1'], 'A gloss', gloss).references[0].rule, 'lexical');
   let calls = 0;
   const generate = openAI('dummy', book, async () => {
     calls++;
     return Response.json({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text',
-      text: JSON.stringify({ claims: [{ statement: 'Example', citations: [{ ...citation, id: 'T2' }] }] }) }] }] });
+      text: JSON.stringify({ claims: [{ statement: 'Example', citations: ['T2.1'] }] }) }] }] });
   });
   const f = fixture({ generate });
   assert.equal((await f.run('chat', chat)).status, 502);
   assert.equal(calls, 1);
+});
+
+test('daily citations select exact marked commentary without reproducing or exposing model quotes', () => {
+  const excerpt = 'بداية﴾ ﴿عبارة للاختبار﴾ ' + 'شَرْحٌ تَجْرِيبِيٌّ، '.repeat(14) + '﴿نهاية';
+  const req = ground(prepare(book, 'daily', daily), daily, { retrieve: () => [{ ...example, excerpt }] });
+  const [{ parts }] = JSON.parse(req.input[0].content).evidence;
+  assert.equal(parts.map(p => p.text ?? p).join(''), excerpt);
+  const keys = req.schema.properties.claims.items.properties.citations.items.enum;
+  assert.ok(keys.length >= 2);
+  assert.deepEqual(keys, parts.filter(p => p.key).map(p => p.key));
+  for (const key of keys) {
+    const { quote } = req.spans.get(key);
+    assert.ok(excerpt.includes(quote) && quote.length <= 180);
+    assert.doesNotMatch(quote, /بداية|عبارة|نهاية/);
+    const answer = resolveClaims({ claims: [{ statement: 'Example', citations: [key] }] }, req);
+    assert.equal(answer.answer, 'Example [T1]');
+    assert.equal(answer.references[0].excerpt, excerpt);
+  }
+});
+
+test('non-citable fragments never cause a billed call or an empty enum', async () => {
+  for (const excerpt of ['﴿عبارة للاختبار﴾', 'داخل﴾ قصر ﴿كلمة', '123456789']) {
+    const f = fixture({ index: { retrieve: () => [{ ...example, excerpt }] } });
+    const response = await f.run('daily', daily);
+    assert.equal(response.body.result.grounding, 'insufficient');
+    assert.equal(f.calls.length + f.rows.size, 0);
+  }
 });
