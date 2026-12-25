@@ -1007,11 +1007,11 @@ private fun QuranApp(
 
             // Retain the current small preview when switching to Translation.
             // The full bitmap and adjacent previews still leave with Read Arabic.
-            val previews = rememberPagePreviews(currentPage, visible = mode == 0)
+            val previews = rememberPagePreviews(downloads.mushaf, currentPage, visible = mode == 0)
             Box(Modifier.fillMaxSize().padding(padding)) {
                 if (mode == 0) {
                     MushafPage(
-                        currentPage, night, hitMap, previews, volumeKeys,
+                        currentPage, night, hitMap, previews, volumeKeys, downloads.mushaf,
                         bookmarks = bookmarks,
                         selectedAyah = quickAction?.ref
                             ?: sharingTarget
@@ -1150,7 +1150,7 @@ private fun QuranApp(
     // Settings overlays the Library. Its back action takes priority over an open note.
     BackHandler(showSettings) { showSettings = false }
     if (showSettings) AppSettingsPage(settings, luna, back = { showSettings = false },
-        repository = repository, onTranslationsReady = {
+        repository = repository, mushaf = downloads.mushaf, onTranslationsReady = {
             if (selected != null) {
                 if (chapter == null) chapterRetry++
                 if (pageTranslationError != null) pageTranslationRetry++
@@ -1729,24 +1729,40 @@ private fun ReaderHeader(
 private val mushafDecoder = Dispatchers.IO.limitedParallelism(1)
 
 @Composable
-private fun rememberMushafBitmap(context: Context, page: Int, sample: Int, load: Boolean = true): Bitmap? =
-    key(context, page, sample) {
+private fun rememberMushafBitmap(
+    downloads: MushafDownloads, page: Int, sample: Int, load: Boolean = true
+): Bitmap? {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    if (!downloads.available(page)) return null
+    return key(context, page, sample) {
         var bitmap by remember { mutableStateOf<Bitmap?>(null) }
         if (load && bitmap == null) LaunchedEffect(Unit) {
-            bitmap = withContext(mushafDecoder) {
+            val files = downloads.store
+            val result = withContext(mushafDecoder) {
                 val options = BitmapFactory.Options().apply { inSampleSize = sample }
-                context.assets.open("mushaf/$page.png").use { BitmapFactory.decodeStream(it, null, options) }
+                try {
+                    if (page <= BundledPages) {
+                        context.assets.open("mushaf/$page.png").use { BitmapFactory.decodeStream(it, null, options) }
+                    } else {
+                        val bytes = checkNotNull(files).read(page)
+                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+                    }
+                } catch (_: java.io.IOException) {
+                    null
+                }
             }
+            if (result == null && page > BundledPages) downloads.unreadable(page)
+            bitmap = result
         }
         bitmap
     }
+}
 
 @Composable
-private fun rememberPagePreviews(page: Int, visible: Boolean): Map<Int, Bitmap?> {
-    val context = androidx.compose.ui.platform.LocalContext.current
+private fun rememberPagePreviews(downloads: MushafDownloads, page: Int, visible: Boolean): Map<Int, Bitmap?> {
     val pages = if (visible) listOf(page, page - 1, page + 1) else listOf(page)
     return pages.filter { it in 1..604 }.associateWith { number ->
-        key(number) { rememberMushafBitmap(context, number, sample = 4, load = visible) }
+        key(number) { rememberMushafBitmap(downloads, number, sample = 4, load = visible) }
     }
 }
 
@@ -1754,6 +1770,7 @@ private fun rememberPagePreviews(page: Int, visible: Boolean): Map<Int, Bitmap?>
 private fun MushafPage(
     page: Int, night: Boolean,
     hitMap: MushafHitMap, previews: Map<Int, Bitmap?>, volumeKeys: VolumeNavigation?,
+    downloads: MushafDownloads,
     bookmarks: Set<String>, selectedAyah: VerseReference?,
     chromeVisible: Boolean, onToggleControls: () -> Unit,
     onPrevious: () -> Unit, onNext: () -> Unit,
@@ -1761,8 +1778,9 @@ private fun MushafPage(
     modifier: Modifier = Modifier
 ) {
     val ui = LocalUi.current
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val fullPage = rememberMushafBitmap(context, page, sample = 1)
+    val available = downloads.available(page)
+    LaunchedEffect(page, downloads.store) { downloads.prioritize(page) }
+    val fullPage = rememberMushafBitmap(downloads, page, sample = 1)
     val bitmap = fullPage ?: previews[page]
     val image = remember(bitmap) { bitmap?.asImageBitmap() }
     val previousImage = previews[page - 1]?.asImageBitmap()
@@ -1797,7 +1815,7 @@ private fun MushafPage(
         }
     }
     VolumePageTurns(volumeKeys, page, busy = dragging || settling || pageWidth == 0,
-        ready = { image != null && previews[it] != null }
+        ready = { !available || !downloads.available(it) || (image != null && previews[it] != null) }
     ) { destination ->
         settle((destination - page) * pageWidth.toFloat(), fromKey = true)
     }
@@ -1858,7 +1876,7 @@ private fun MushafPage(
                 Box(
                     Modifier.fillMaxWidth().weight(1f)
                         .semantics {
-                            contentDescription = ui(R.string.page_description, page)
+                            contentDescription = if (available) ui(R.string.page_description, page) else ui(R.string.mushaf_page, page)
                             customActions = listOf(
                                 CustomAccessibilityAction(if (chromeVisible) ui(R.string.hide_controls) else ui(R.string.show_controls)) {
                                     onToggleControls()
@@ -1872,10 +1890,11 @@ private fun MushafPage(
                                 }
                             )
                         }
-                        .pointerInput(page) {
+                        .pointerInput(page, image != null) {
                             detectTapGestures(
                                 onTap = { latestToggleControls() },
                                 onLongPress = { tap ->
+                                    if (image == null) return@detectTapGestures
                                     val fit = MushafPageFit(size.width, size.height, layout)
                                     val y = fit.sourceY(tap.y) ?: return@detectTapGestures
                                     val x = fit.sourceX(tap.x)
@@ -1887,8 +1906,11 @@ private fun MushafPage(
                             )
                         }
                 ) {
-                    if (image == null) Loading()
-                    else MushafArtwork(image, layout, night, Modifier.matchParentSize(), highlights, selectedAyah)
+                    when {
+                        !available -> MissingMushafPage(downloads, page)
+                        image == null -> Loading()
+                        else -> MushafArtwork(image, layout, night, Modifier.matchParentSize(), highlights, selectedAyah)
+                    }
                 }
             }
         }

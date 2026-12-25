@@ -2,7 +2,7 @@
 
 **v1.8.5 · Android 8.0+ · Kotlin and Jetpack Compose**
 
-Read the 604-page Madinah Mushaf in Uthmani script, following the Hafs reading from Asim. Search for an ayah from memory, explore its Arabic grammar, or reflect on a daily verse. The reader works offline. You can also connect your preferred AI provider.
+Read the 604-page Madinah Mushaf in Uthmani script, following the Hafs reading from Asim. Search for an ayah from memory, explore its Arabic grammar, or reflect on a daily verse. The first three pages are included. Save the rest over Wi-Fi in **Settings → Reading → Offline Mushaf** or download a group of pages as you read. You can also connect your preferred AI provider.
 
 [Reader guide](docs/reader.md) · [AI setup](#choose-an-ai-provider) · [v1.8.5 preview](preview/glossa-quran-v1.8.5-preview.png) · [Credits](#credits) · [Build and test](#build-and-test)
 
@@ -103,7 +103,9 @@ Find the debug APK in `app/build/outputs/apk/debug/`.
 
 ### Mushaf page packs
 
-The standard APK still includes all 604 pages for offline reading. To prepare the smaller asset set, run `python3 tools/mushaf_release.py build` with Python 3.10 or newer. Under `build/mushaf-delivery/`, `assets/` contains pages 1–3, the manifest, all reading maps and the other offline data. Only `release/` is intended for [GitHub Releases](https://github.com/muhamuttaqien/glossa-ai-quran/releases/tag/mushaf-2600-v1). It contains the manifest and 20 ZIP files for pages 4–604.
+Gradle bundles the first three pages and a pinned manifest. The reader downloads the remaining 601 pages from [GitHub Releases](https://github.com/muhamuttaqien/glossa-ai-quran/releases/tag/mushaf-2600-v1) in 20 packs (about 218 MB total). Updates from the full APK also need this download. The app checks SHA-256 before saving each pack and verifies each PNG when opening it. Pages are read directly from the ZIPs in private storage.
+
+To reproduce the release locally, run `python3 tools/mushaf_release.py build` with Python 3.10 or newer. Under `build/mushaf-delivery/`, `assets/` contains pages 1–3, the manifest, all reading maps and the other offline data. Only `release/` is intended for [GitHub Releases](https://github.com/muhamuttaqien/glossa-ai-quran/releases/tag/mushaf-2600-v1). It contains the manifest and 20 ZIP files for pages 4–604.
 
 To verify a download against the checksum in this checkout and the original artwork, run `python3 tools/mushaf_release.py verify --directory /path/to/downloads` in the repository. Use a directory containing just those 21 files. Future artwork or map changes require a new data version.
 
