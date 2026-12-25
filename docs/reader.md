@@ -45,7 +45,7 @@ The app checks suggested references and Arabic excerpts against the bundled Hafs
 
 ## Bookmarks
 
-- Library opens with **Notes** on the left and **Bookmarks** on the right. Switching between them keeps the banners in place and remembers each list’s scroll position.
+- Library opens with **Notes** on the left and **Bookmarks** on the right. The banners and selector scroll with the list, just as the banners do in Surah and Juz. Switching between Notes and Bookmarks keeps the visible header in place.
 - In **Library → Bookmarks**, each row shows the surah name above the verse number, with a solid ribbon that contrasts with the page. Tap the row to open the saved ayah in the Mushaf.
 - **Settings → Library** can back up verse references to a local text file and restore them without replacing existing bookmarks. Only references are exported.
 - Save verse bookmarks, resume from the last selected or played verse or the last swiped Mushaf page, share a verse, and switch between Light, Sepia and Dark. Each translation card’s ⋮ menu lists Bookmark, Share and Listen in that order. Listen is red when available and plays only that card’s ayah once, even if a repeating range was playing. Light is the default.

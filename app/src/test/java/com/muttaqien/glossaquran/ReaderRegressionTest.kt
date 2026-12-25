@@ -436,6 +436,21 @@ class ReaderRegressionTest {
         }
     }
 
+    @Test fun librarySwitchPreservesPartialScrollWithoutForcingSpaceAtTheTop() {
+        val viewport = 620
+        val header = 250
+        assertEquals(0, libraryBodyMinimumPx(viewport, 0, header))
+        assertEquals(0, libraryBodyMinimumPx(150, -50, header))
+        for (scroll in listOf(1, 75, 190, 230)) {
+            val minimum = libraryBodyMinimumPx(viewport, -scroll, header)
+            for (height in listOf(0, 68, 204, 1400)) {
+                val maxScroll = header + maxOf(minimum, height) - viewport
+                assertEquals(scroll, minOf(scroll, maxScroll))
+                if (height < minimum) assertEquals(scroll, maxScroll)
+            }
+        }
+    }
+
     @Test fun libraryJuzFollowsTheVerseWithinTheSameSurah() {
         val baqara = Surah(2, "Al-Baqara", "", 286, "")
         val rows = bookmarkEntries(setOf("2:253", "2:142", "2:10", "2:141"), listOf(baqara))

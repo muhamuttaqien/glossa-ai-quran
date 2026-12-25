@@ -2,13 +2,10 @@ package com.muttaqien.glossaquran
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -32,24 +29,7 @@ internal fun bookmarkEntries(keys: Set<String>, surahs: List<Surah>): List<Pair<
 internal fun canonicalBookmarks(keys: Set<String>, surahs: List<Surah>): Set<String> =
     bookmarkEntries(keys, surahs).mapTo(linkedSetOf()) { (surah, ayah) -> "${surah.number}:$ayah" }
 
-@Composable
-internal fun BookmarkList(
-    bookmarks: Set<String>, surahs: List<Surah>, modifier: Modifier,
-    open: (Surah, Int) -> Unit
-) {
-    val ui = LocalUi.current
-    val colors = MaterialTheme.colorScheme
-    val entries = remember(bookmarks, surahs) { bookmarkEntries(bookmarks, surahs) }
-    LazyColumn(modifier, contentPadding = PaddingValues(bottom = 12.dp)) {
-        if (entries.isEmpty()) item {
-            Text(ui(R.string.no_bookmarks), Modifier.padding(horizontal = 22.dp, vertical = 16.dp),
-                color = colors.onSurfaceVariant)
-        }
-        items(entries, key = { "${it.first.number}:${it.second}" }) { (surah, ayah) ->
-            LibraryVerseRow(surah, ayah, onClick = { open(surah, ayah) }) { BookmarkRibbon() }
-        }
-    }
-}
+internal val LibraryRowMinHeight = 68.dp
 
 @Composable
 internal fun LibraryVerseRow(
@@ -59,7 +39,7 @@ internal fun LibraryVerseRow(
     val colors = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 68.dp).padding(horizontal = 22.dp, vertical = 14.dp),
+            .heightIn(min = LibraryRowMinHeight).padding(horizontal = 22.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f).padding(end = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -75,7 +55,7 @@ internal fun LibraryVerseRow(
 }
 
 @Composable
-private fun BookmarkRibbon() {
+internal fun BookmarkRibbon() {
     val colors = MaterialTheme.colorScheme
     val tint = if (colors.background == Color.Black) Color.White else colors.onSurface
     Spacer(Modifier.size(20.dp).drawWithCache {

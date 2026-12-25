@@ -2,12 +2,11 @@ package com.muttaqien.glossaquran
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -16,10 +15,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -29,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import java.util.Locale
@@ -38,6 +38,11 @@ import kotlinx.coroutines.launch
 private enum class LibrarySection(val label: Int) {
     Notes(R.string.notes), Bookmarks(R.string.bookmark_settings)
 }
+
+// Only reserve space when a partially scrolled header would otherwise jump
+// as a longer section gives way to a shorter one.
+internal fun libraryBodyMinimumPx(availableHeight: Int, headerOffset: Int, headerHeight: Int): Int =
+    if (headerOffset >= 0) 0 else (availableHeight - (headerHeight + headerOffset)).coerceAtLeast(0)
 
 private val selectedVerseSaver = listSaver<VerseReference?, Int>(
     save = { if (it == null) emptyList() else listOf(it.surah, it.ayah) },
@@ -57,8 +62,8 @@ internal fun LibraryPage(
     readingHeader: @Composable () -> Unit, open: (Surah, Int) -> Unit
 ) {
     var section by rememberSaveable { mutableStateOf(LibrarySection.Notes) }
-    val lists = rememberSaveableStateHolder()
-    val bannerScroll = rememberScrollState()
+    val listState = rememberLazyListState()
+    var minimumBody by remember { mutableStateOf(0.dp) }
     val revision by notes.revision.collectAsState()
     var selected by rememberSaveable(stateSaver = selectedVerseSaver) { mutableStateOf<VerseReference?>(null) }
     val ref = selected
@@ -131,56 +136,88 @@ internal fun LibraryPage(
         }
         return
     }
-    // Keep both banners and the selector mounted when switching lists. On short
-    // screens the banners can scroll without pushing the selector or list offscreen.
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val headerLimit = maxHeight * .65f
-        Column(Modifier.fillMaxSize()) {
-            Column(Modifier.heightIn(max = headerLimit)) {
-                Box(Modifier.weight(1f, fill = false).verticalScroll(bannerScroll)) { readingHeader() }
-                LibraryFilter(section) { section = it }
-            }
-            val listModifier = Modifier.weight(1f).fillMaxWidth()
-            lists.SaveableStateProvider(section.name) {
-                when (section) {
-                    LibrarySection.Notes -> NoteGroupList(
-                        groups, failed, surahs, listModifier, retry = { retry++ }, select = { selected = it }
-                    )
-                    LibrarySection.Bookmarks -> BookmarkList(bookmarks, surahs, listModifier, open)
+    // Measuring just a header and a loading row would discard a restored list position.
+    if (section == LibrarySection.Notes && groups == null && !failed &&
+        listState.layoutInfo.totalItemsCount == 0 &&
+        (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0)) {
+        Box(modifier.fillMaxWidth()) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+        return
+    }
+    val ui = LocalUi.current
+    val density = LocalDensity.current
+    val saved = remember(bookmarks, surahs) { bookmarkEntries(bookmarks, surahs) }
+    val noteGroups = groups
+    // Both sections share the same scrolling header, just like Surah and Juz.
+    LazyColumn(modifier.fillMaxWidth(), state = listState, contentPadding = PaddingValues(bottom = 12.dp)) {
+        item("readingHeader") {
+            Column {
+                readingHeader()
+                LibraryFilter(section) { next ->
+                    if (next != section) {
+                        val layout = listState.layoutInfo
+                        val header = layout.visibleItemsInfo.firstOrNull { it.key == "readingHeader" }
+                        minimumBody = if (header == null) 0.dp else with(density) {
+                            libraryBodyMinimumPx(
+                                layout.viewportEndOffset - layout.afterContentPadding, header.offset, header.size
+                            ).toDp()
+                        }
+                        section = next
+                    }
                 }
+            }
+        }
+        when (section) {
+            LibrarySection.Notes -> libraryRows(
+                if (failed) emptyList() else noteGroups.orEmpty(), minimumBody,
+                key = { it.ref.surah * 1000 + it.ref.ayah },
+                empty = {
+                    when {
+                        failed -> NotesRetry { retry++ }
+                        noteGroups == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                        else -> EmptyLibrary(ui(R.string.no_notes))
+                    }
+                }
+            ) { group ->
+                val verse = group.ref
+                LibraryVerseRow(surahs[verse.surah - 1], verse.ayah, onClick = { selected = verse }) {
+                    Text(
+                        String.format(Locale.forLanguageTag(ui.language.tag), "%d", group.count),
+                        Modifier.clearAndSetSemantics { text = AnnotatedString(ui(R.string.notes_count, group.count)) },
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    NextChevron()
+                }
+            }
+            LibrarySection.Bookmarks -> libraryRows(
+                saved, minimumBody, key = { "${it.first.number}:${it.second}" },
+                empty = { EmptyLibrary(ui(R.string.no_bookmarks)) }
+            ) { (surah, ayah) ->
+                LibraryVerseRow(surah, ayah, onClick = { open(surah, ayah) }) { BookmarkRibbon() }
             }
         }
     }
 }
 
-@Composable
-private fun NoteGroupList(
-    groups: List<NoteGroup>?, failed: Boolean, surahs: List<Surah>, modifier: Modifier,
-    retry: () -> Unit, select: (VerseReference) -> Unit
+// Only group rows that fit within one viewport. Long lists stay lazy.
+private fun <T> LazyListScope.libraryRows(
+    rows: List<T>, minimumBody: Dp, key: (T) -> Any,
+    empty: @Composable () -> Unit, row: @Composable (T) -> Unit
 ) {
-    val ui = LocalUi.current
-    val colors = MaterialTheme.colorScheme
-    LazyColumn(modifier, contentPadding = PaddingValues(bottom = 12.dp)) {
-        when {
-            failed -> item { NotesRetry(retry) }
-            groups == null -> item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-            groups.isEmpty() -> item {
-                Text(ui(R.string.no_notes), Modifier.padding(horizontal = 22.dp, vertical = 16.dp),
-                    color = colors.onSurfaceVariant)
-            }
-            else -> items(groups, key = { it.ref.surah * 1000 + it.ref.ayah }) { group ->
-                val verse = group.ref
-                LibraryVerseRow(surahs[verse.surah - 1], verse.ayah, onClick = { select(verse) }) {
-                    Text(
-                        String.format(Locale.forLanguageTag(ui.language.tag), "%d", group.count),
-                        Modifier.clearAndSetSemantics { text = AnnotatedString(ui(R.string.notes_count, group.count)) },
-                        style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
-                    )
-                    NextChevron()
-                }
+    if (rows.isEmpty() || LibraryRowMinHeight * rows.size < minimumBody) {
+        item {
+            Column(Modifier.fillMaxWidth().heightIn(min = minimumBody)) {
+                if (rows.isEmpty()) empty() else rows.forEach { row(it) }
             }
         }
+    } else {
+        items(rows, key = key) { row(it) }
     }
+}
+
+@Composable
+private fun EmptyLibrary(message: String) {
+    Text(message, Modifier.padding(horizontal = 22.dp, vertical = 16.dp),
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
