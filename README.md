@@ -1,4 +1,4 @@
-# Glossa AI — Discover, Understand, and Reflect on the Qur’an through Prompting.
+# Glossa AI Qur'an — Discover, Understand, and Reflect on the Qur'an through Prompting.
 
 **v1.5.3 · Android 8.0+ · Kotlin and Jetpack Compose**
 
