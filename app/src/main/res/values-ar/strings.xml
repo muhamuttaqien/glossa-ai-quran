@@ -48,6 +48,13 @@
     <string name="github_unavailable">تعذّر فتح GitHub. تأكد من توفر متصفح.</string>
     <string name="version">الإصدار %1$s</string>
     <string name="release_date">صدر في ١ رمضان ١٤٤٨ هـ</string>
+    <string name="tour_name">جولة في Glossa AI</string>
+    <string name="tour_skip">تخطّي</string>
+    <string name="tour_next">التالي</string>
+    <string name="tour_done">تم</string>
+    <string name="tour_daily">اضغط على بطاقة آية اليوم للاستماع إلى الآية وقراءة ترجمتها. اختر Glossa AI لاستكشاف صلتها بموضوع اليوم.</string>
+    <string name="tour_search">افتح البحث واضغط على ⁦G.⁩ للبحث بالمعنى. جرّب كتابة «%1$s» ثم اضغط على زر البحث.</string>
+    <string name="tour_chat">اضغط مطولًا على آية في المصحف، ثم افتح تبويب Glossa AI واسأل «ما الرسالة الأساسية لهذه الآية؟»</string>
     <string name="index_caption">إصدار القرآن الكريم</string>
     <string name="surah_tab">السور</string>
     <string name="juz_tab">الأجزاء</string>

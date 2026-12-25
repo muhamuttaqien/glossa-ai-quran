@@ -155,9 +155,11 @@ internal fun AppTheme(theme: ReadingTheme, language: AppLanguage, content: @Comp
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AppSettingsPage(
     settings: AppPreferences, luna: LunaAccess, back: () -> Unit,
+    openTour: () -> Unit,
     bookmarkActions: @Composable () -> Unit,
     audioPage: @Composable (close: () -> Unit) -> Unit
 ) {
@@ -256,11 +258,25 @@ internal fun AppSettingsPage(
                 SettingsGroup(ui(R.string.bookmark_settings)) { bookmarkActions() }
                 SettingsGroup(ui(R.string.about)) {
                     Text(ui(R.string.about_body), style = type.bodyMedium, lineHeight = 22.sp)
-                    Text(ui(R.string.version, version), Modifier.padding(top = 10.dp),
-                        style = type.bodySmall, color = colors.onSurfaceVariant)
-                    Text(ui(R.string.release_date), Modifier.padding(top = 2.dp),
-                        style = type.bodySmall, color = colors.onSurfaceVariant)
+                    FlowRow(
+                        Modifier.fillMaxWidth().padding(top = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(ui(R.string.version, version), Modifier.padding(end = 8.dp),
+                            style = type.bodySmall, color = colors.onSurfaceVariant)
+                        Text(ui(R.string.release_date), style = type.bodySmall, color = colors.onSurfaceVariant)
+                    }
                     HorizontalDivider(Modifier.padding(top = 12.dp), color = colors.outlineVariant)
+                    Row(
+                        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = openTour)
+                            .heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(ui(R.string.tour_name), Modifier.weight(1f), style = type.titleSmall)
+                        NextChevron()
+                    }
+                    HorizontalDivider(color = colors.outlineVariant)
                     Row(
                         Modifier.fillMaxWidth().clickable(role = Role.Button) {
                             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(REPOSITORY_URL))
