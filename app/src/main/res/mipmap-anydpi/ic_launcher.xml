@@ -1,0 +1,26 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="192"
+    android:viewportHeight="192">
+
+    <!-- 120° linear gradient projected across the square icon. -->
+    <path android:pathData="M42,0 H150 C173.2,0 192,18.8 192,42 V150 C192,173.2 173.2,192 150,192 H42 C18.8,192 0,173.2 0,150 V42 C0,18.8 18.8,0 42,0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="-17.57"
+                android:startY="30.43"
+                android:endX="209.57"
+                android:endY="161.57"
+                android:startColor="#BE3844"
+                android:endColor="#E84D4D" />
+        </aapt:attr>
+    </path>
+
+    <!-- Glossa wordmark, traced at the original xxxhdpi size. -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M115.8,134.8 C104.8,141.1 91.6,144.1 76.3,144.1 C42.5,144.1 22,124.8 22,93.2 C22,61.7 42.8,42 77.1,42 C90.3,42 102.4,44.6 112.4,49.7 V69.9 C101.8,63.6 91.8,60.5 80,60.5 C59.7,60.5 48.3,72.1 48.3,93.2 C48.3,114.1 59.4,125.7 79,125.7 C84.1,125.7 88.2,125 91.8,123.5 V104.9 H76.4 V87.6 H115.8 Z M139.2,116.9 H163.1 V142.2 H139.2 Z" />
+</vector>
