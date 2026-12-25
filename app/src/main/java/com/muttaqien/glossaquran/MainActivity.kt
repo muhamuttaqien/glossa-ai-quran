@@ -10,7 +10,9 @@ import android.view.KeyEvent
 import android.view.Window
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -47,7 +49,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -56,8 +57,11 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -85,7 +89,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -118,11 +121,11 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -130,7 +133,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -384,6 +390,16 @@ private fun QuranApp(
     var pendingListen by remember { mutableStateOf<VerseReference?>(null) }
     var pendingPlay by remember { mutableStateOf<PendingPlayback?>(null) }
     var currentPage by rememberSaveable { mutableIntStateOf(1) }
+    var quickAction by remember(currentPage, mode, selected?.number, openRevision) {
+        mutableStateOf<AyahActionTarget?>(null)
+    }
+    // The system chooser outlives the quick-action popup.
+    var sharingTarget by remember(currentPage, mode, selected?.number, openRevision) {
+        mutableStateOf<VerseReference?>(null)
+    }
+    val shareLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        sharingTarget = null
+    }
     var pageTranslationRetry by remember { mutableIntStateOf(0) }
     // A shared page keeps its cards and scroll position when Listen changes surah.
     var pageTranslations by remember(currentPage, selected != null, pageTranslationRetry) {
@@ -453,7 +469,9 @@ private fun QuranApp(
     fun openPageAyah(reference: VerseReference) {
         val surah = surahs.firstOrNull { it.number == reference.surah } ?: return
         if (selected?.number != reference.surah) {
+            val page = currentPage
             openReadArabic(surah, reference.ayah)
+            if (reference in hitMap.versesOn(page)) currentPage = page
             pendingFocusedAyah = reference
         } else {
             bookmarkedTarget = null
@@ -467,6 +485,7 @@ private fun QuranApp(
     fun toggleBookmark(surah: Int, ayah: Int) {
         val key = "$surah:$ayah"
         bookmarks = if (key in bookmarks) bookmarks - key else bookmarks + key
+        if (bookmarkedTarget == VerseReference(surah, ayah) && key !in bookmarks) bookmarkedTarget = null
         preferences.edit { putStringSet("bookmarks", bookmarks) }
     }
 
@@ -481,7 +500,17 @@ private fun QuranApp(
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, text)
         }
-        context.startActivity(Intent.createChooser(intent, ui(R.string.share)))
+        fun unavailable() {
+            sharingTarget = null
+            android.widget.Toast.makeText(context, ui(R.string.share_failed), android.widget.Toast.LENGTH_SHORT).show()
+        }
+        try {
+            shareLauncher.launch(Intent.createChooser(intent, ui(R.string.share)))
+        } catch (_: android.content.ActivityNotFoundException) {
+            unavailable()
+        } catch (_: SecurityException) {
+            unavailable()
+        }
     }
 
     LaunchedEffect(listRetry) {
@@ -514,7 +543,7 @@ private fun QuranApp(
     }
     LaunchedEffect(audioError, player.error) {
         if (selected != null && player.error != null && player.listenOptions == null) {
-            activeRange = null
+            // Retrying a failed recording must still stop at the chosen end of the range.
             listening = false
             chromeVisible = true
         }
@@ -541,7 +570,10 @@ private fun QuranApp(
         pageTranslations = cards
     }
     LaunchedEffect(currentPage, pageTranslations) {
-        if (pageTranslations.isNotEmpty()) verseListState.scrollToItem(0)
+        if (pageTranslations.isNotEmpty()) {
+            val index = pageTranslations.map { it.reference }.translationStart(lastRead, pageTranslationError != null)
+            verseListState.scrollToItem(index)
+        }
     }
     LaunchedEffect(chapter, selected?.number, pendingFocusedAyah, currentPage) {
         val reference = pendingFocusedAyah ?: return@LaunchedEffect
@@ -718,12 +750,8 @@ private fun QuranApp(
         searchInput = null
         indexTabState.removeState("search")
     }
-    BackHandler(showSettings || selected != null || searchInput != null) {
-        when {
-            showSettings -> showSettings = false
-            selected != null -> backToIndex()
-            else -> closeSearch()
-        }
+    BackHandler(selected != null || searchInput != null) {
+        if (selected != null) backToIndex() else closeSearch()
     }
 
     val dailyBanner: @Composable () -> Unit = if (surahs.isEmpty()) ({}) else
@@ -737,7 +765,7 @@ private fun QuranApp(
     // Retain complete results only for the current search, including a visit to the reader.
     val searchResults = remember(searchInput, language, luna.keyVersion, luna.enabled) { SearchResults() }
     val reading = selected != null && !showSettings
-    if (reading && settings.volumeNavigation && focusedAyah == null && rangeSurah == null &&
+    if (reading && settings.volumeNavigation && quickAction == null && focusedAyah == null && rangeSurah == null &&
         pendingFocusedAyah == null && pendingListen == null && pendingPlay == null && !player.active
     ) {
         val turn by rememberUpdatedState(::turnPage)
@@ -931,7 +959,10 @@ private fun QuranApp(
                 if (mode == 0) {
                     MushafPage(
                         currentPage, night, hitMap, previews,
-                        selectedAyah = focusedAyah?.let { VerseReference(readerSurah.number, it.number) }
+                        bookmarks = bookmarks,
+                        selectedAyah = quickAction?.ref
+                            ?: sharingTarget
+                            ?: focusedAyah?.let { VerseReference(readerSurah.number, it.number) }
                             ?: pendingFocusedAyah
                             ?: playbackRef?.takeIf { player.active }
                             ?: bookmarkedTarget,
@@ -939,12 +970,47 @@ private fun QuranApp(
                         onToggleControls = { chromeVisible = !chromeVisible },
                         onPrevious = { turnPage(currentPage - 1) },
                         onNext = { turnPage(currentPage + 1) },
-                        onLongPressAt = { x, y, width, height ->
-                            hitMap.verseAt(currentPage, x, y, width, height)
-                                ?.let(::openPageAyah)
-                        },
+                        onLongPressAt = { quickAction = it },
                         modifier = Modifier.fillMaxSize()
                     )
+                    quickAction?.let { target ->
+                        val ref = target.ref
+                        val targetSurah = surahs.getOrNull(ref.surah - 1) ?: return@let
+                        var sharing by remember(target) { mutableStateOf(false) }
+                        if (sharing) LaunchedEffect(target) {
+                            // A page may contain several surahs. Never share a verse
+                            // from the current audio chapter just because its number matches.
+                            val (verse, source) = try {
+                                val cached = chapter?.takeIf { readerSurah.number == ref.surah }
+                                    ?: translations.firstOrNull { it.reference == ref }?.chapter
+                                    ?: repository.cachedChapter(ref.surah)
+                                val ayah = cached?.verses?.getOrNull(ref.ayah - 1) ?: repository.localStudyAyah(ref)
+                                ayah to cached
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                android.widget.Toast.makeText(context, ui(R.string.chapter_error), android.widget.Toast.LENGTH_SHORT).show()
+                                quickAction = null
+                                return@LaunchedEffect
+                            }
+                            sharingTarget = ref
+                            quickAction = null
+                            shareAyah(targetSurah, verse, source)
+                        }
+                        AyahQuickActions(
+                            target, "${ref.surah}:${ref.ayah}" in bookmarks,
+                            dismiss = { quickAction = null },
+                            bookmark = {
+                                toggleBookmark(ref.surah, ref.ayah)
+                                quickAction = null
+                            },
+                            share = { sharing = true },
+                            showPanel = {
+                                quickAction = null
+                                openPageAyah(ref)
+                            }
+                        )
+                    }
                 } else {
                     // Loading and retry must be readable in every theme and still let
                     // the reader reveal the tabs without waiting for a network response.
@@ -1023,6 +1089,8 @@ private fun QuranApp(
             showTour = false
         }
     }
+    // Settings overlays the Library. Its back action takes priority over an open note.
+    BackHandler(showSettings) { showSettings = false }
     if (showSettings) AppSettingsPage(settings, luna, back = { showSettings = false },
         openTour = { showTour = true },
         bookmarkActions = {
@@ -1035,6 +1103,8 @@ private fun QuranApp(
                 }
                 added
             }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            NoteBackupActions(repository, luna.notes)
         }
     ) { close ->
         AudioDownloadsPage(
@@ -1152,30 +1222,21 @@ private fun QuranApp(
                         key(luna.keyVersion) { LunaChat(luna, surah, ayah, active, viewport) }
                     },
                     arabic = { maxHeight ->
-                        ArabicDisclosure(ayah, night, maxHeight, showArabic) { showArabic = !showArabic }
+                        ArabicDisclosure(
+                            ayah, night, maxHeight, showArabic,
+                            toggle = { showArabic = !showArabic },
+                            audioReady = audioUrls.containsKey(ayah.number),
+                            listening = isListeningTo(reference),
+                            listen = { toggleListen(reference) }
+                        )
                     },
                     translationActions = {
-                        val showControls = isListeningTo(reference)
-                        if (!showControls) {
-                            HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                        }
                         player.error?.takeIf { currentVerse == ayah.number - 1 }?.let { message ->
                             Text(ui(message, ayah.number), Modifier.padding(horizontal = 20.dp),
                                 color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                         }
-                        // Keep Listen within reach of the right thumb in either layout direction.
                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                            if (showControls) {
-                                ListenControls(player) { stopListen(reference) }
-                            } else {
-                                AyahActions(
-                                    isBookmarked = "${surah.number}:${ayah.number}" in bookmarks,
-                                    audioReady = audioUrls.containsKey(ayah.number),
-                                    bookmark = { toggleBookmark(surah.number, ayah.number) },
-                                    share = { shareAyah(surah, ayah, chapter, panelLanguage) },
-                                    listen = { toggleListen(reference) }
-                                )
-                            }
+                            ListenControlsSlot(player, isListeningTo(reference)) { stopListen(reference) }
                         }
                     }
                 ) {
@@ -1199,55 +1260,6 @@ private fun QuranApp(
             }
         }
     }
-}
-
-@Composable
-private fun AyahActions(
-    isBookmarked: Boolean, audioReady: Boolean,
-    bookmark: () -> Unit, share: () -> Unit, listen: () -> Unit
-) {
-    val ui = LocalUi.current
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        val action = Modifier.weight(1f)
-        AyahActionText(
-            label = if (isBookmarked) ui(R.string.bookmarked) else ui(R.string.bookmark),
-            modifier = action.semantics {
-                stateDescription = if (isBookmarked) ui(R.string.bookmarked) else ui(R.string.not_bookmarked)
-            },
-            onClick = bookmark
-        )
-        AyahActionText(ui(R.string.share), action, onClick = share)
-        AyahActionText(
-            ui(R.string.listen), action,
-            color = MaterialTheme.colorScheme.primary, enabled = audioReady, onClick = listen
-        )
-    }
-}
-
-@Composable
-private fun AyahActionText(
-    label: String,
-    modifier: Modifier,
-    color: Color = MaterialTheme.colorScheme.onSurface,
-    enabled: Boolean = true,
-    onClick: () -> Unit
-) {
-    Text(
-        label,
-        modifier.clip(RoundedCornerShape(12.dp)).clickable(
-            interactionSource = remember { MutableInteractionSource() },
-            indication = ripple(bounded = true, color = color),
-            role = Role.Button,
-            enabled = enabled,
-            onClick = onClick
-        ).heightIn(min = 56.dp).wrapContentHeight(),
-        color = if (enabled) color else Color.Gray,
-        textAlign = TextAlign.Center,
-        style = MaterialTheme.typography.bodyMedium
-    )
 }
 
 @Composable
@@ -1309,7 +1321,7 @@ private fun IndexScreen(
     modifier: Modifier = Modifier
 ) = ReaderChrome(containerColor = Background) {
     val ui = LocalUi.current
-    val tabs = listOf(R.string.surah_tab, R.string.juz_tab, R.string.bookmarks_tab)
+    val tabs = listOf(R.string.surah_tab, R.string.juz_tab, R.string.library_tab)
     val focus = LocalFocusManager.current
     Column(modifier.fillMaxSize()) {
         if (searchInput != null && surahs.isNotEmpty()) {
@@ -1365,7 +1377,7 @@ private fun IndexScreen(
                 1 -> {
                     JuzList(openJuz, openSectionPage, Modifier.weight(1f), readingHeader)
                 }
-                else -> BookmarkList(bookmarks, surahs, Modifier.weight(1f), readingHeader, openBookmarked)
+                else -> LibraryPage(luna.notes, bookmarks, surahs, Modifier.weight(1f), readingHeader, openBookmarked)
             }
         }
     }
@@ -1651,10 +1663,10 @@ private fun rememberPagePreviews(page: Int, visible: Boolean): Map<Int, Bitmap?>
 @Composable
 private fun MushafPage(
     page: Int, night: Boolean,
-    hitMap: MushafHitMap, previews: Map<Int, Bitmap?>, selectedAyah: VerseReference?,
+    hitMap: MushafHitMap, previews: Map<Int, Bitmap?>, bookmarks: Set<String>, selectedAyah: VerseReference?,
     chromeVisible: Boolean, onToggleControls: () -> Unit,
     onPrevious: () -> Unit, onNext: () -> Unit,
-    onLongPressAt: (Float, Float, Int, Int) -> Unit,
+    onLongPressAt: (AyahActionTarget) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val ui = LocalUi.current
@@ -1689,17 +1701,9 @@ private fun MushafPage(
     }
     val latestLongPressAt by rememberUpdatedState(onLongPressAt)
     val latestToggleControls by rememberUpdatedState(onToggleControls)
-    val areas = remember(page, selectedAyah) {
-        selectedAyah?.let { hitMap.areasFor(page, it, MushafWidth, MushafHeight) }.orEmpty()
-    }
-    // Show generator bounds immediately. A cancelled scan cannot overwrite another selection.
-    var highlightAreas by remember(areas, page) { mutableStateOf(areas) }
-    LaunchedEffect(fullPage, areas, page) {
-        if (fullPage != null && areas.isNotEmpty()) {
-            highlightAreas = withContext(Dispatchers.Default) { MushafHighlight.tighten(fullPage, areas) }
-        }
-    }
-    Surface(modifier.fillMaxWidth().padding(vertical = 4.dp), color = pageColor) {
+    val highlights = rememberPageHighlights(hitMap, page, bookmarks, selectedAyah, fullPage)
+    val artworkPadding = 4.dp
+    Surface(modifier.fillMaxWidth().padding(vertical = artworkPadding), color = pageColor) {
         Box(
             Modifier.fillMaxSize().clipToBounds().onSizeChanged {
                 pageWidth = it.width
@@ -1730,13 +1734,15 @@ private fun MushafPage(
             if (dragOffset > 0f && nextImage != null) {
                 MushafArtwork(
                     nextImage, hitMap.layoutFor(page + 1), night,
-                    Modifier.fillMaxSize().graphicsLayer { translationX = dragOffset - pageWidth }
+                    Modifier.fillMaxSize().graphicsLayer { translationX = dragOffset - pageWidth },
+                    rememberPageHighlights(hitMap, page + 1, bookmarks)
                 )
             }
             if (dragOffset < 0f && previousImage != null) {
                 MushafArtwork(
                     previousImage, hitMap.layoutFor(page - 1), night,
-                    Modifier.fillMaxSize().graphicsLayer { translationX = dragOffset + pageWidth }
+                    Modifier.fillMaxSize().graphicsLayer { translationX = dragOffset + pageWidth },
+                    rememberPageHighlights(hitMap, page - 1, bookmarks)
                 )
             }
             Column(
@@ -1766,15 +1772,16 @@ private fun MushafPage(
                                     val fit = MushafPageFit(size.width, size.height, layout)
                                     val y = fit.sourceY(tap.y) ?: return@detectTapGestures
                                     val x = fit.sourceX(tap.x)
-                                    if (x in 0f..MushafWidth.toFloat() &&
-                                        y in 0f..MushafHeight.toFloat()
-                                    ) latestLongPressAt(x, y, MushafWidth, MushafHeight)
+                                    val ref = hitMap.verseAt(page, x, y, MushafWidth, MushafHeight)
+                                        ?: return@detectTapGestures
+                                    // The popup is anchored to the reader, outside the artwork padding.
+                                    latestLongPressAt(AyahActionTarget(ref, tap.copy(y = tap.y + artworkPadding.roundToPx())))
                                 }
                             )
                         }
                 ) {
                     if (image == null) Loading()
-                    else MushafArtwork(image, layout, night, Modifier.matchParentSize(), highlightAreas)
+                    else MushafArtwork(image, layout, night, Modifier.matchParentSize(), highlights, selectedAyah)
                 }
             }
         }
@@ -1791,7 +1798,10 @@ internal fun translationCredits(chapter: Chapter, language: TranslationLanguage)
 }
 
 @Composable
-private fun ArabicDisclosure(ayah: Ayah, night: Boolean, maxHeight: Dp, expanded: Boolean, toggle: () -> Unit) {
+private fun ArabicDisclosure(
+    ayah: Ayah, night: Boolean, maxHeight: Dp, expanded: Boolean, toggle: () -> Unit,
+    audioReady: Boolean, listening: Boolean, listen: () -> Unit
+) {
     val ui = LocalUi.current
     val progress = animateFloatAsState(
         targetValue = if (expanded) 1f else 0f,
@@ -1799,13 +1809,13 @@ private fun ArabicDisclosure(ayah: Ayah, night: Boolean, maxHeight: Dp, expanded
         label = "Arabic disclosure"
     )
     val visible by remember(progress) { derivedStateOf { progress.value > 0f } }
+    val tint = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         Modifier.fillMaxWidth().semantics {
             stateDescription = ui(if (expanded) R.string.expanded else R.string.collapsed)
         }.clickable(role = Role.Button, onClick = toggle).heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        val tint = MaterialTheme.colorScheme.onSurfaceVariant
         Text(ui(if (expanded) R.string.hide_arabic else R.string.show_arabic),
             Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = tint)
         Text("▾", color = tint, fontSize = 16.sp,
@@ -1819,15 +1829,42 @@ private fun ArabicDisclosure(ayah: Ayah, night: Boolean, maxHeight: Dp, expanded
                 val height = (passage.height * progress.value).roundToInt()
                 layout(passage.width, height) { passage.placeRelative(0, 0) }
             }
-        ArabicPassage(ayah.arabic, night, reveal.heightIn(max = maxHeight).verticalScroll(rememberScrollState()))
+        ArabicPassage(ayah.arabic, night, reveal.heightIn(max = maxHeight).verticalScroll(rememberScrollState())) {
+            val canListen = audioReady || listening
+            IconButton(onClick = listen, enabled = canListen) {
+                Icon(
+                    painterResource(R.drawable.ic_ayah_listen),
+                    ui(if (listening) R.string.stop else R.string.listen),
+                    Modifier.size(32.dp).background(DarkLine, CircleShape).padding(7.dp),
+                    tint = if (canListen) TextWhite else TextWhite.copy(alpha = 0.55f)
+                )
+            }
+        }
     }
 }
 
 @Composable
-internal fun ArabicPassage(arabic: String, night: Boolean, modifier: Modifier = Modifier) {
+internal fun ArabicPassage(
+    arabic: String, night: Boolean, modifier: Modifier = Modifier, endAction: (@Composable () -> Unit)? = null
+) {
     Column(modifier) {
+        // Inline placement follows the final RTL word as the text wraps. Keep
+        // the touch target in dp even when the reader changes the font scale.
+        val text = buildAnnotatedString {
+            append(arabic)
+            if (endAction != null) {
+                append('\u2060')
+                appendInlineContent("listen", "\u00A0")
+            }
+        }
+        val inline = if (endAction == null) emptyMap() else {
+            val size = with(LocalDensity.current) { 48.dp.toSp() }
+            mapOf("listen" to InlineTextContent(Placeholder(size, size, PlaceholderVerticalAlign.Center)) {
+                endAction()
+            })
+        }
         Text(
-            arabic, Modifier.fillMaxWidth().padding(vertical = 10.dp),
+            text, Modifier.fillMaxWidth().padding(vertical = 10.dp), inlineContent = inline,
             color = if (night) TextWhite else ArabicBlack,
             textAlign = TextAlign.Right, fontSize = 29.sp, lineHeight = 53.sp,
             style = TextStyle(textDirection = TextDirection.Rtl, fontFamily = QuranArabicFont)

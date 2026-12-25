@@ -12,6 +12,106 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AiProviderTest {
+    @Test fun editingKeepsIdentityHiddenCitationAndOriginalUntilSaved() {
+        val original = StudyNote(VerseReference(2, 153), "Patience • 2:153", "Original")
+        val bodyOnly = original.edited("Patience", "Patience", "  New body  ")
+        assertEquals(original.copy(body = "New body"), bodyOnly)
+        val renamed = original.edited("Patience", " My reflection ", "Updated")
+        assertEquals(original.copy(title = "My reflection", body = "Updated"), renamed)
+        assertThrows(IllegalArgumentException::class.java) { original.edited("Patience", "", "Updated") }
+        assertThrows(IllegalArgumentException::class.java) { original.edited("Patience", "Title", "  ") }
+        assertEquals("Original", original.body)
+    }
+
+    @Test fun noteHeadingsHideOnlyTheSelectedVerseCitation() {
+        val surah = Surah(2, "Al-Baqara", "سُورَةُ البَقَرَةِ", 286, "")
+        fun topic(title: String) = StudyNote(VerseReference(2, 153), title, "Body").topic(surah)
+        assertEquals("Kesabaran", topic("Kesabaran dalam QS. Al-Baqarah [2]:153"))
+        assertEquals("Kesabaran", topic("Al-Baqara • Ayat 153 — Kesabaran"))
+        assertEquals("Patience", topic("Patience (2:153)"))
+        assertEquals("Patience", topic("Patience in Surah Al-Baqarah, Verse 153"))
+        assertEquals("الصبر", topic("الصبر في سورة البقرة الآية ١٥٣"))
+        assertEquals("", topic("Al-Baqara 2:153"))
+        assertEquals("Two lessons", topic("Two lessons"))
+        assertEquals("Patience", topic("Patience — Al-Baqarah: 2:153"))
+        assertEquals("2:153–155", topic("2:153–155"))
+        assertEquals("Patience (2:154)", topic("Patience (2:154)"))
+        assertEquals("3 ways to persevere", topic("3 ways to persevere"))
+    }
+
+    @Test fun automaticHeadingsStayShortWithoutChangingTheAnswerOrManualTitles() {
+        val surah = Surah(2, "Al-Baqara", "سُورَةُ البَقَرَةِ", 286, "")
+        fun save(title: String) = requireNotNull(
+            LunaReply("Full answer.", noteTitle = title).toNote(surah, 153, true, "Reflection")
+        )
+        assertEquals("Patience and prayer", save("Al-Baqara 2:153 — Patience and prayer").title)
+        assertEquals("Makna sabar dan salat", save("Makna sabar dan salat dalam menghadapi ujian").title)
+        assertEquals("الصبر على الشدائد", save("الصبر على الشدائد في سورة البقرة الآية ١٥٣").title)
+        assertEquals("One two three four five", save("One two three four five six").title)
+        assertEquals("x".repeat(40), save("x".repeat(40) + " example").title)
+        assertEquals("Reflection", save("x".repeat(41)).title)
+        assertEquals("Reflection", save("2:153").title)
+        assertEquals("Full answer.", save("One two three four five six").body)
+        assertTrue(validNoteText("A longer personal reflection that I chose to keep", "Text"))
+    }
+
+    @Test fun onlyCompleteRelevantAnswersAreEligibleForNotes() {
+        val surah = Surah(2, "Al-Baqara", "", 286, "")
+        val ref = VerseReference(2, 153)
+        val question = "Why patience?"
+        val raw = JSONObject().put("answer", "Patience brings peace.").put("note_title", "Patience")
+        fun parse() = completedReply(raw.toString(), listOf(question))
+        assertNull(parse().noteTitle)
+        raw.put("save_as_note", "true")
+        assertNull(parse().noteTitle)
+        raw.put("save_as_note", false)
+        assertNull(parse().noteTitle)
+        raw.put("save_as_note", true)
+        assertNull(parse().toNote(surah, ref.ayah, false, "Reflection"))
+        val note = requireNotNull(parse().toNote(surah, ref.ayah, true, "Reflection"))
+        assertEquals(ref, note.ref)
+        assertEquals("Patience brings peace.", note.body)
+        assertEquals("Patience", note.title)
+        for (invalid in listOf(" ", "a".repeat(101), "Why patience", question, "sk-" + "x".repeat(24))) {
+            raw.put("note_title", invalid)
+            assertNull(parse().noteTitle)
+        }
+        raw.put("note_title", "Test").put("answer", "sk-" + "f".repeat(25))
+        assertNull(parse().noteTitle)
+    }
+
+    @Test fun incompleteStreamsCannotSaveEvenIfTheJsonAlreadyLooksComplete() = runBlocking {
+        val raw = """{"answer":"Study.","save_as_note":true,"note_title":"Reading"}"""
+        val stream = "data: " + JSONObject().put("type", "response.output_text.delta").put("delta", raw)
+        val replies = mutableListOf<LunaReply>()
+        try {
+            readLunaStream(stream.reader().buffered(), emptyList()) { replies.add(it) }
+            fail("Expected a closed stream")
+        } catch (_: LunaFailure) {
+            assertTrue(replies.isNotEmpty() && replies.all { it.noteTitle == null })
+        }
+        val done = stream + "\ndata: {\"type\":\"response.completed\"}"
+        readLunaStream(done.reader().buffered(), emptyList()) { replies.add(it) }
+        assertEquals(listOf("Reading"), replies.mapNotNull { it.noteTitle })
+    }
+
+    @Test fun noteBackupPreservesUnicodeAndRejectsInvalidOrIncompleteFiles() {
+        val chapters = listOf(Surah(1, "Al-Faatiha", "", 7, ""))
+        val notes = listOf(StudyNote(VerseReference(1, 2), "Makna", "الحمد لله\nBaris kedua"))
+        val output = ByteArrayOutputStream()
+        assertEquals(1, NotesBackup.write(output, notes.asSequence()))
+        fun read(raw: String) = buildList<StudyNote> {
+            NotesBackup.read(raw.byteInputStream(), chapters) { add(it) }
+        }
+        val file = output.toString("UTF-8")
+        assertEquals(notes, read(file))
+        assertFalse(file.contains("question"))
+        for (bad in listOf(file.substringBefore("End "), file.replace("End 1", "End 2"), file + "extra",
+            file.replace("\"ayah\":2", "\"ayah\":8"), "Glossa AI Quran bookmarks v1\nEnd 0\n")) {
+            assertTrue(runCatching { read(bad) }.isFailure)
+        }
+    }
+
     private val keys = mapOf(
         AiProvider.OpenAI to "sk-proj-", AiProvider.Claude to "sk-ant-api03-", AiProvider.Gemini to "AQ."
     ).mapValues { it.value + "x".repeat(28) }
@@ -97,7 +197,7 @@ class AiProviderTest {
             val reply = when (url.path) {
                 "/v1/usage" -> """{"limits":{"search":50,"chat":250,"daily":50},"remaining":{"search":3,"chat":4,"daily":5},"serviceLimitReached":false,"zone":"Asia/Jakarta"}"""
                 "/v1/search" -> """{"result":{"matches":[{"ref":"2:153","cue":"استعينوا بالصبر والصلاة"}]}}"""
-                else -> """{"result":{"answer":"Patience brings peace.","follow_ups":["How?"]}}"""
+                else -> """{"result":{"answer":"Patience brings peace.","follow_ups":["How?"],"save_as_note":true,"note_title":"Patience"}}"""
             }
             FakeConnection(url, reply).also { calls.add(it) }
         }
@@ -115,6 +215,7 @@ class AiProviderTest {
         val reply = client.answer(chapter, ayah, LunaLanguage.English, history,
             "What is the message?", true, DailyTopic.Theology).toList().single()
         assertEquals(listOf("How?"), reply.followUps)
+        assertEquals("Patience", reply.noteTitle)
         val payload = JSONObject(calls.last().sent.toString("UTF-8"))
         assertEquals("2:255", payload.getString("ref"))
         assertEquals("theology", payload.getString("topic"))
@@ -125,6 +226,7 @@ class AiProviderTest {
         val wording = client.answer(chapter, ayah, LunaLanguage.Auto, history,
             "Explain the Arabic wording.", false).toList().single()
         assertTrue(wording.followUps.isEmpty())
+        assertEquals("Patience", wording.noteTitle)
         val chat = JSONObject(calls.last().sent.toString("UTF-8"))
         assertFalse(chat.has("topic"))
         assertTrue(chat.getBoolean("wording"))
@@ -216,7 +318,7 @@ class AiProviderTest {
 
     @Test fun eachProviderTestsTheKeySearchesAndAnswersWithTheSameContext() = runBlocking {
         val data = """{"matches":[{"ref":"2:153","cue":"استعينوا بالصبر والصلاة"}]}"""
-        val reply = """{"answer":"Patience brings peace.","follow_ups":["Why?","Why?","How?"]}"""
+        val reply = """{"answer":"Patience brings peace.","follow_ups":["Why?","Why?","How?"],"save_as_note":true,"note_title":"Patience"}"""
         for ((provider, key) in keys) {
             val calls = mutableListOf<FakeConnection>()
             val client = LunaClient(provider, { key }, { url ->
@@ -240,7 +342,7 @@ class AiProviderTest {
                 precedingArabic = listOf("before1", "before2"), followingArabic = listOf("after1", "after2"))
             val turns = listOf(LunaTurn("prior", "The main message is patience."))
             val responses = client.answer(chapter, ayah, LunaLanguage.English, turns, "What is the message?", true).toList()
-            assertEquals(LunaReply("Patience brings peace.", listOf("Why?", "How?")), responses.single())
+            assertEquals(LunaReply("Patience brings peace.", listOf("Why?", "How?"), "Patience"), responses.single())
             val chat = calls.last().sent.toString("UTF-8")
             for (term in listOf("selected", "2:19", "2:23", "before1", "after2", "prior", "translationEN", "follow_ups")) {
                 assertTrue(term, chat.contains(term))
@@ -263,6 +365,9 @@ class AiProviderTest {
             assertFalse(grammar.contains("translationEN"))
             assertFalse(grammar.contains("The main message is patience."))
             assertFalse(grammar.contains("follow_ups"))
+            assertTrue(grammar.contains("save_as_note") && grammar.contains("note_title"))
+            assertTrue(grammar.contains("at most 5 words and 40 characters"))
+            assertFalse(search.contains("save_as_note"))
             assertEquals(4, calls.size)
             for (call in calls) {
                 assertTrue(call.closed)

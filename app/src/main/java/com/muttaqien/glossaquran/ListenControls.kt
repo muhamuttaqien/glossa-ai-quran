@@ -34,12 +34,24 @@ import kotlinx.coroutines.delay
 private fun Float.rateLabel() = toString().removeSuffix(".0") + "×"
 
 @Composable
-internal fun ListenControls(player: VersePlayer, onStop: () -> Unit) {
+internal fun ListenControlsSlot(player: VersePlayer, visible: Boolean, onStop: () -> Unit) {
+    // Reserve the exact transport height, including the progress track, even before listening.
+    val slotWidth = with(LocalDensity.current) { maxOf(48.dp, 44.sp.toDp() + 6.dp) }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val singleRow = maxWidth - 8.dp >= slotWidth * 6
+        if (visible) {
+            Column { ListenControls(player, singleRow, onStop) }
+        } else {
+            Spacer(Modifier.height(if (singleRow) 65.dp else 106.dp))
+        }
+    }
+}
+
+@Composable
+private fun ListenControls(player: VersePlayer, singleRow: Boolean, onStop: () -> Unit) {
     val options = player.listenOptions ?: return
     val ui = LocalUi.current
     val ready = !player.loading && player.error == null
-    // Equal slots keep all six controls aligned, even at the longest speed label.
-    val slotWidth = with(LocalDensity.current) { maxOf(48.dp, 44.sp.toDp() + 6.dp) }
     val transport: @Composable RowScope.() -> Unit = {
         IconButton(onClick = onStop, modifier = Modifier.weight(1f).semantics { contentDescription = ui(R.string.stop) }) {
             Box(Modifier.size(15.dp).background(LocalContentColor.current, MaterialTheme.shapes.extraSmall))
@@ -91,10 +103,9 @@ internal fun ListenControls(player: VersePlayer, onStop: () -> Unit) {
         }
     }
     ListenProgress(player)
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-        // Match the height of the action row, including the extra dp of the progress line.
+    Box(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
         val row = Modifier.fillMaxWidth().heightIn(min = 63.dp)
-        if (maxWidth >= slotWidth * 6) {
+        if (singleRow) {
             Row(row, verticalAlignment = Alignment.CenterVertically) {
                 transport()
                 settings()

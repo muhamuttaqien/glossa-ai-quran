@@ -44,7 +44,7 @@
     <string name="cost_rate">Kurs acuan · USD 1 = IDR %1$,d (23 Des 2026)</string>
     <string name="assistant">Asisten Cerdas</string>
     <string name="about">Tentang Glossa AI</string>
-    <string name="about_body">Baca Mushaf Madinah dan dengarkan lantunan ayat. Gunakan Glossa AI untuk mencari ayat berdasarkan makna, bertanya, dan merenungkan satu ayat setiap hari.</string>
+    <string name="about_body">Baca Mushaf Madinah, dengarkan tilawah, dan pelajari Al-Qur’an bersama Glossa AI. Cari ayat berdasarkan makna, ajukan pertanyaan, dan baca kembali catatan di Pustaka.</string>
     <string name="github_unavailable">GitHub tidak dapat dibuka. Pastikan peramban tersedia.</string>
     <string name="version">Versi %1$s</string>
     <string name="release_date">Dirilis pada 1 Ramadan 1448 H</string>
@@ -55,11 +55,11 @@
     <string name="tour_intro">Glossa AI membantu Anda membaca dan memahami Al-Qur’an. Baca terjemahan, dengarkan tilawah, dan tandai ayat untuk dibaca kembali.</string>
     <string name="tour_daily">Ketuk banner Ayat Hari Ini untuk mendengarkan ayat dan membaca terjemahannya. Pilih Glossa AI untuk melihat kaitannya dengan topik hari ini.</string>
     <string name="tour_search">Buka pencarian dan ketuk G. untuk mencari berdasarkan makna. Coba ketik “%1$s”, lalu tekan Cari.</string>
-    <string name="tour_chat">Tekan lama ayat di mushaf, lalu buka tab Glossa AI. Coba tanyakan “Apa pesan utama ayat ini?”</string>
+    <string name="tour_chat">Tekan lama ayat, ketuk ikon panel, lalu pilih Glossa AI. Coba tanyakan “Apa pesan utama ayat ini?”</string>
     <string name="index_caption">EDISI AL-QUR\'AN</string>
     <string name="surah_tab">SURAH</string>
     <string name="juz_tab">JUZ</string>
-    <string name="bookmarks_tab">PENANDA</string>
+    <string name="library_tab">PUSTAKA</string>
     <string name="continue_reading">Lanjutkan membaca</string>
     <string name="daily_ayah">Ayat Hari Ini</string>
     <string name="daily_question">Apa pesan utama ayat ini dan apa kaitannya dengan topik %1$s?</string>
@@ -131,7 +131,7 @@
     <string name="show_controls">Tampilkan kontrol</string>
     <string name="next_page">Halaman berikutnya</string>
     <string name="previous_page">Halaman sebelumnya</string>
-    <string name="page_description">Mushaf Madinah Hafs halaman %1$d. Ketuk untuk menampilkan atau menyembunyikan kontrol. Tekan lama untuk memilih ayat. Geser ke kanan untuk halaman berikutnya atau ke kiri untuk halaman sebelumnya.</string>
+    <string name="page_description">Mushaf Madinah Hafs halaman %1$d. Ketuk untuk menampilkan atau menyembunyikan kontrol. Tekan lama pada ayat untuk membuka opsi. Geser ke kanan untuk halaman berikutnya atau ke kiri untuk halaman sebelumnya.</string>
     <string name="range_title">Putar rentang ayat</string>
     <string name="range_hint">%1$s • Pilih ayat 1 hingga %2$d</string>
     <string name="from_ayah">Dari ayat</string>
@@ -150,6 +150,8 @@
     <string name="next_verse">Ayat berikutnya</string>
     <string name="pause">Jeda</string>
     <string name="play">Putar</string>
+    <string name="show_panel">Tampilkan panel</string>
+    <string name="remove_bookmark">Hapus penanda</string>
     <string name="ayah_actions">Opsi ayat</string>
     <string name="bookmark">Tandai</string>
     <string name="bookmarked">Ditandai</string>
@@ -161,6 +163,7 @@
     <string name="listen_speed">Kecepatan pemutaran</string>
     <string name="stop">Hentikan</string>
     <string name="share">Bagikan</string>
+    <string name="share_failed">Fitur berbagi tidak tersedia di perangkat ini.</string>
     <string name="arabic">Teks Arab</string>
     <string name="translation_credit">Terjemahan: %1$s</string>
     <string name="english_heading">INGGRIS</string>
@@ -255,4 +258,24 @@
     <string name="no_arabic_match">Tidak ada kata Arab yang cocok. Coba tab Terjemahan untuk mencari frasa.</string>
     <string name="arabic_search_error">Teks Arab tidak dapat dimuat untuk pencarian.</string>
     <string name="suggest_questions">Tampilkan saran pertanyaan</string>
+    <string name="library">Pustaka</string>
+    <string name="notes">Catatan</string>
+    <string name="tour_notes">Glossa AI dapat menyimpan jawaban yang relevan secara otomatis untuk tiap ayat. Buka Pustaka, lalu pilih Catatan untuk membaca kembali atau mengeditnya.</string>
+    <string name="auto_notes">Simpan catatan otomatis</string>
+    <string name="no_notes">Belum ada catatan.</string>
+    <string name="notes_legacy">Server ini belum mendukung penyimpanan catatan.</string>
+    <string name="notes_count">Catatan · %1$d</string>
+    <string name="note_actions">Opsi catatan</string>
+    <string name="note_read">Baca ayat</string>
+    <string name="note_edit">Sunting</string>
+    <string name="note_delete">Hapus</string>
+    <string name="note_confirm">Hapus catatan ini?</string>
+    <string name="note_fallback">Refleksi</string>
+    <string name="note_title">Judul</string>
+    <string name="note_error">Catatan tidak dapat diakses atau disimpan. Periksa duplikat dan ruang penyimpanan.</string>
+    <string name="notes_backup">Cadangkan catatan</string>
+    <string name="notes_restore">Pulihkan catatan</string>
+    <string name="notes_backup_hint">Cadangan catatan berupa teks biasa. Simpan berkas ini secara pribadi. Pemulihan hanya menambahkan catatan baru.</string>
+    <string name="notes_saved">Catatan dicadangkan · %1$d</string>
+    <string name="notes_added">Catatan baru ditambahkan · %1$d</string>
 </resources>

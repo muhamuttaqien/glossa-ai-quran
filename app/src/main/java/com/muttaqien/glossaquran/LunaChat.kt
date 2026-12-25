@@ -59,6 +59,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 @Composable
@@ -79,6 +81,7 @@ internal fun LunaChat(
     var turns by remember { mutableStateOf(emptyList<LunaTurn>()) }
     // Suggestions belong only to the most recent response in the selected language.
     var followUps by remember(access.language, access.suggestQuestions) { mutableStateOf(emptyList<String>()) }
+    var noteWarning by remember { mutableStateOf<Int?>(null) }
     var pending by remember { mutableStateOf<LunaTurn?>(null) }
     var error by remember { mutableStateOf<UiMessage?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
@@ -104,17 +107,38 @@ internal fun LunaChat(
         draft = TextFieldValue()
         followUps = emptyList()
         pending = LunaTurn(question, "")
+        noteWarning = null
+        val autoNotes = access.autoNotes
         val language = access.language
         job = scope.launch {
             try {
+                var finalReply: LunaReply? = null
                 client.answer(surah, ayah, language, turns, question, access.suggestQuestions, dailyTopic).collect { reply ->
                     if (language != access.language) throw CancellationException()
+                    finalReply = reply
                     pending = LunaTurn(question, reply.answer)
                     followUps = reply.followUps
                 }
                 turns = turns + checkNotNull(pending)
+                pending = null
+                val note = finalReply?.toNote(
+                    surah, ayah.number, autoNotes && access.autoNotes, ui(R.string.note_fallback)
+                )
+                if (autoNotes && access.autoNotes && finalReply?.legacyServer == true) {
+                    noteWarning = R.string.notes_legacy
+                } else if (note != null) {
+                    // A local write error must never trigger a second, billable chat request.
+                    try {
+                        // The completed answer is visible. Finish just the local write if the sheet closes.
+                        withContext(NonCancellable) { access.notes.add(note) }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        noteWarning = R.string.note_error
+                    }
+                }
             } catch (cancelled: CancellationException) {
-                draft = TextFieldValue(question, selection = TextRange(question.length))
+                if (pending != null) draft = TextFieldValue(question, selection = TextRange(question.length))
                 throw cancelled
             } catch (failure: Exception) {
                 error = lunaNotice(failure)
@@ -151,6 +175,7 @@ internal fun LunaChat(
             if (turns.isNotEmpty() || error != null) {
                 TextButton(enabled = !busy, onClick = {
                     turns = emptyList()
+                    noteWarning = null
                     followUps = emptyList()
                     draft = TextFieldValue()
                     error = null
@@ -167,6 +192,10 @@ internal fun LunaChat(
         ) {
             val initial = turns.isEmpty() && pending == null && error == null
             items(turns) { turn -> LunaExchange(turn) }
+            noteWarning?.let { status ->
+                item { Text(ui(status), style = MaterialTheme.typography.bodySmall,
+                    color = if (status == R.string.note_error) colors.error else colors.onSurfaceVariant) }
+            }
             pending?.let { item { LunaExchange(it) } }
             error?.let { message ->
                 item { Text(ui(message), color = colors.error, style = MaterialTheme.typography.bodySmall) }
@@ -284,7 +313,7 @@ private fun LunaExchange(turn: LunaTurn) {
 }
 
 @Composable
-private fun LunaAnswer(answer: String) {
+internal fun LunaAnswer(answer: String) {
     val lines = remember(answer) { replyLines(answer) }
     SelectionContainer {
         Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {

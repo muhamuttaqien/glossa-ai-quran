@@ -56,6 +56,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal class LunaAccess(context: Context) {
+    val notes = StudyNotes(context)
     private val keys = AiProvider.entries.associateWith { LunaKeyStore(context, it) }
     private val prefs = context.getSharedPreferences("luna", Context.MODE_PRIVATE)
     private var saved by mutableStateOf(keys.filterValues { it.exists() }.keys.toSet())
@@ -116,10 +117,13 @@ internal class LunaAccess(context: Context) {
         private set
     var suggestQuestions by mutableStateOf(prefs.getBoolean("suggest_questions", true))
         private set
+    var autoNotes by mutableStateOf(prefs.getBoolean("auto_notes", true))
+        private set
+
     var keyVersion by mutableIntStateOf(0)
         private set
 
-    suspend fun save(source: AiSelection, token: String, enable: Boolean, choice: LunaLanguage, suggest: Boolean) {
+    suspend fun save(source: AiSelection, token: String, enable: Boolean, choice: LunaLanguage, suggest: Boolean, saveNotes: Boolean) {
         if (token.isNotEmpty()) {
             val provider = requireNotNull(source.personal)
             withContext(Dispatchers.IO) { keys.getValue(provider).save(token) }
@@ -130,11 +134,13 @@ internal class LunaAccess(context: Context) {
         enabled = configured && enable
         language = choice
         suggestQuestions = suggest
+        autoNotes = saveNotes
         prefs.edit {
             putString("provider", selection.id)
             putBoolean("enabled", enabled)
             putString("language", language.name)
             putBoolean("suggest_questions", suggest)
+            putBoolean("auto_notes", saveNotes)
         }
     }
 
@@ -158,6 +164,7 @@ internal fun LunaSettings(access: LunaAccess, manageKey: Boolean = false, dismis
     val configured = access.hasKey(selection)
     var draft by remember(selection) { mutableStateOf("") }
     var language by remember { mutableStateOf(access.language) }
+    var autoNotes by remember { mutableStateOf(access.autoNotes) }
     var suggest by remember { mutableStateOf(access.suggestQuestions) }
     var enable by remember(selection, access.user) {
         mutableStateOf(if (provider == null) access.selection == selection && access.enabled
@@ -297,6 +304,15 @@ internal fun LunaSettings(access: LunaAccess, manageKey: Boolean = false, dismis
                         style = type.labelLarge, color = colors.onSurface)
                     Switch(checked = suggest, onCheckedChange = null, enabled = !busy, modifier = Modifier.scale(0.78f))
                 }
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .toggleable(autoNotes, enabled = !busy, role = Role.Switch) { autoNotes = it },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(ui(R.string.auto_notes), Modifier.weight(1f).padding(end = 8.dp),
+                        style = type.labelLarge, color = colors.onSurface)
+                    Switch(autoNotes, null, enabled = !busy, modifier = Modifier.scale(0.78f))
+                }
                 if (manageKey && provider != null) {
                     Text(ui(R.string.api_key, provider.company), Modifier.padding(top = 8.dp), style = type.labelLarge, color = colors.onSurface)
                     OutlinedTextField(
@@ -356,7 +372,7 @@ internal fun LunaSettings(access: LunaAccess, manageKey: Boolean = false, dismis
             Button(
                 enabled = !busy && (!manageKey || valid),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.onSurface, contentColor = colors.surface),
-                onClick = { runAction { access.save(selection, token, enable, language, suggest); dismiss() } }
+                onClick = { runAction { access.save(selection, token, enable, language, suggest, autoNotes); dismiss() } }
             ) { Text(if (busy) ui(R.string.working) else ui(R.string.save)) }
         },
         dismissButton = {

@@ -33,7 +33,8 @@ private enum class TourPage(@StringRes val title: Int, @StringRes val body: Int,
     Intro(R.string.ai_name, R.string.tour_intro, R.drawable.daily_theology),
     Daily(R.string.daily_ayah, R.string.tour_daily, R.drawable.daily_all),
     Search(R.string.glossa_search, R.string.tour_search, R.drawable.daily_science),
-    Chat(R.string.glossa_chat, R.string.tour_chat, R.drawable.daily_philosophy)
+    Chat(R.string.glossa_chat, R.string.tour_chat, R.drawable.daily_philosophy),
+    Notes(R.string.notes, R.string.tour_notes, R.drawable.daily_education)
 }
 
 @Composable

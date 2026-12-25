@@ -47,22 +47,31 @@ internal fun BookmarkList(
                 color = colors.onSurfaceVariant)
         }
         items(entries, key = { "${it.first.number}:${it.second}" }) { (surah, ayah) ->
-            Row(
-                Modifier.fillMaxWidth().clickable(role = Role.Button) { open(surah, ayah) }
-                    .heightIn(min = 68.dp).padding(horizontal = 22.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(Modifier.weight(1f).padding(end = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(surah.displayName(ui.language), fontWeight = FontWeight.SemiBold,
-                        fontSize = 16.sp, lineHeight = 23.sp, color = colors.onSurface)
-                    Text(ui(R.string.verse, ayah), fontSize = 13.sp, lineHeight = 18.sp,
-                        color = colors.onSurfaceVariant)
-                }
-                BookmarkRibbon()
-            }
-            HorizontalDivider(Modifier.padding(horizontal = 22.dp), color = colors.outlineVariant)
+            LibraryVerseRow(surah, ayah, onClick = { open(surah, ayah) }) { BookmarkRibbon() }
         }
     }
+}
+
+@Composable
+internal fun LibraryVerseRow(
+    surah: Surah, ayah: Int, onClick: () -> Unit, trailing: @Composable () -> Unit
+) {
+    val ui = LocalUi.current
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 68.dp).padding(horizontal = 22.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f).padding(end = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(surah.displayName(ui.language), fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp, lineHeight = 23.sp, color = colors.onSurface)
+            Text(ui(R.string.verse, ayah), fontSize = 13.sp, lineHeight = 18.sp,
+                color = colors.onSurfaceVariant)
+        }
+        trailing()
+    }
+    HorizontalDivider(Modifier.padding(horizontal = 22.dp), color = colors.outlineVariant)
 }
 
 @Composable

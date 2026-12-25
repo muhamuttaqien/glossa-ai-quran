@@ -83,7 +83,7 @@ internal class AyahFinder(
         } else {
             val terms = concepts().find(query.key)
             if (terms.isNotEmpty()) return AyahMatches(terms.map { it.copy(source = "") }, localReason = reason)
-            if (' ' in query.key) translations()?.find(query, TranslationLanguage.Both).orEmpty() else emptyList()
+            if (query.key.length >= 2) translations()?.find(query, TranslationLanguage.Both).orEmpty() else emptyList()
         }
         if (exact.isNotEmpty()) return AyahMatches(exact, openSingle = true, localReason = reason)
         val nearby = nearbyWords(query.key)

@@ -44,7 +44,7 @@
     <string name="cost_rate">سعر الصرف المرجعي · دولار واحد = %1$,d روبية إندونيسية (23 ديسمبر 2026)</string>
     <string name="assistant">المساعد الذكي</string>
     <string name="about">حول Glossa AI</string>
-    <string name="about_body">اقرأ مصحف المدينة واستمع إلى التلاوات. ابحث مع Glossa AI عن الآيات بالمعنى، واسأل عن آية، وتدبّر آية كل يوم.</string>
+    <string name="about_body">اقرأ مصحف المدينة واستمع إلى التلاوات وتدبّر القرآن مع Glossa AI. ابحث بالمعنى، واسأل عن الآيات، وراجع ملاحظاتك في المكتبة.</string>
     <string name="github_unavailable">تعذّر فتح GitHub. تأكد من توفر متصفح.</string>
     <string name="version">الإصدار %1$s</string>
     <string name="release_date">صدر في ١ رمضان ١٤٤٨ هـ</string>
@@ -55,11 +55,11 @@
     <string name="tour_intro">يساعدك Glossa AI على قراءة القرآن وفهمه. اقرأ ترجمات معاني الآيات، واستمع إلى التلاوات، وضع علامة على أي آية للرجوع إليها.</string>
     <string name="tour_daily">اضغط على بطاقة آية اليوم للاستماع إلى الآية وقراءة ترجمتها. اختر Glossa AI لاستكشاف صلتها بموضوع اليوم.</string>
     <string name="tour_search">افتح البحث واضغط على ⁦G.⁩ للبحث بالمعنى. جرّب كتابة «%1$s» ثم اضغط على زر البحث.</string>
-    <string name="tour_chat">اضغط مطولًا على آية في المصحف، ثم افتح تبويب Glossa AI واسأل «ما الرسالة الأساسية لهذه الآية؟»</string>
+    <string name="tour_chat">اضغط مطولًا على آية، ثم اضغط على رمز اللوحة واختر Glossa AI. اسأل «ما الرسالة الأساسية لهذه الآية؟»</string>
     <string name="index_caption">إصدار القرآن الكريم</string>
     <string name="surah_tab">السور</string>
     <string name="juz_tab">الأجزاء</string>
-    <string name="bookmarks_tab">العلامات</string>
+    <string name="library_tab">المكتبة</string>
     <string name="continue_reading">متابعة القراءة</string>
     <string name="daily_ayah">آية اليوم</string>
     <string name="daily_question">ما الرسالة الأساسية لهذه الآية، وما علاقتها بموضوع %1$s؟</string>
@@ -131,7 +131,7 @@
     <string name="show_controls">إظهار أدوات القراءة</string>
     <string name="next_page">الصفحة التالية</string>
     <string name="previous_page">الصفحة السابقة</string>
-    <string name="page_description">مصحف المدينة برواية حفص، الصفحة %1$d. اضغط لإظهار أدوات القراءة أو إخفائها. اضغط مطوّلًا على آية لاختيارها. اسحب إلى اليمين للصفحة التالية أو إلى اليسار للصفحة السابقة.</string>
+    <string name="page_description">مصحف المدينة برواية حفص، الصفحة %1$d. اضغط لإظهار أدوات القراءة أو إخفائها. اضغط مطوّلًا على آية لعرض خياراتها. اسحب إلى اليمين للصفحة التالية أو إلى اليسار للصفحة السابقة.</string>
     <string name="range_title">تشغيل مقطع</string>
     <string name="range_hint">%1$s • اختر الآيات من ١ إلى %2$d</string>
     <string name="from_ayah">من الآية</string>
@@ -150,6 +150,8 @@
     <string name="next_verse">الآية التالية</string>
     <string name="pause">إيقاف مؤقت</string>
     <string name="play">تشغيل</string>
+    <string name="show_panel">عرض اللوحة</string>
+    <string name="remove_bookmark">إزالة العلامة</string>
     <string name="ayah_actions">خيارات الآية</string>
     <string name="bookmark">وضع علامة</string>
     <string name="bookmarked">تم وضع علامة</string>
@@ -161,6 +163,7 @@
     <string name="listen_speed">سرعة التشغيل</string>
     <string name="stop">إيقاف</string>
     <string name="share">مشاركة</string>
+    <string name="share_failed">المشاركة غير متاحة على هذا الجهاز.</string>
     <string name="arabic">النص العربي</string>
     <string name="translation_credit">الترجمة: %1$s</string>
     <string name="english_heading">الإنجليزية</string>
@@ -255,4 +258,24 @@
     <string name="no_arabic_match">لم يُعثر على كلمة عربية مطابقة. جرّب البحث عن العبارة في الترجمة.</string>
     <string name="arabic_search_error">تعذّر تحميل النص العربي للبحث.</string>
     <string name="suggest_questions">اقتراح الأسئلة</string>
+    <string name="library">المكتبة</string>
+    <string name="notes">الملاحظات</string>
+    <string name="tour_notes">يمكن لـ Glossa AI حفظ الإجابات المرتبطة بكل آية تلقائيًا. افتح المكتبة واختر «الملاحظات» لمراجعتها أو تعديلها.</string>
+    <string name="auto_notes">حفظ الملاحظات تلقائيًا</string>
+    <string name="no_notes">لا توجد ملاحظات بعد.</string>
+    <string name="notes_legacy">هذا الخادم لا يدعم حفظ الملاحظات بعد.</string>
+    <string name="notes_count">الملاحظات · %1$d</string>
+    <string name="note_actions">خيارات الملاحظة</string>
+    <string name="note_read">قراءة الآية</string>
+    <string name="note_edit">تعديل</string>
+    <string name="note_delete">حذف</string>
+    <string name="note_confirm">حذف هذه الملاحظة؟</string>
+    <string name="note_fallback">تأمّل</string>
+    <string name="note_title">العنوان</string>
+    <string name="note_error">تعذّر الوصول إلى الملاحظة أو حفظها. تحقّق من التكرار ومساحة التخزين.</string>
+    <string name="notes_backup">نسخ الملاحظات احتياطيًا</string>
+    <string name="notes_restore">استعادة الملاحظات</string>
+    <string name="notes_backup_hint">تُصدَّر الملاحظات كنص عادي. احتفظ بالملف في مكان خاص. تضيف الاستعادة الملاحظات الجديدة فقط.</string>
+    <string name="notes_saved">الملاحظات المنسوخة · %1$d</string>
+    <string name="notes_added">الملاحظات المضافة · %1$d</string>
 </resources>
