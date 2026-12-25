@@ -179,7 +179,7 @@ test('same-surah context comes from the app data and wording mode excludes histo
     assert.equal(result.input.length, 2);
     assert.deepEqual(JSON.parse(result.input[0].content).neighbors.map(x => x.ref), expected);
     assert.match(result.instructions, /Indonesian/);
-    assert.deepEqual(result.schema.required, ['answer']);
+    assert.deepEqual(result.schema.required, ['answer', 'save_as_note', 'note_title']);
   }
 });
 
@@ -217,10 +217,28 @@ test('daily conversations require a real topic and can omit suggestions', async 
     assert.equal(payload.text.format.name, 'daily');
     assert.equal(payload.max_output_tokens, 1600);
     return Response.json({ status: 'completed', output: [{ type: 'message',
-      content: [{ type: 'output_text', text: JSON.stringify({ answer: 'Example', follow_ups: ['unused'] }) }] }] });
+      content: [{ type: 'output_text', text: JSON.stringify({ answer: 'Example', save_as_note: true, note_title: 'Wisdom', follow_ups: ['unused'] }) }] }] });
   });
   const { run } = fixture({ generate });
   const result = await run('daily', { ...daily, suggest: false });
-  assert.deepEqual(result.body.result, { answer: 'Example' });
+  assert.deepEqual(result.body.result, { answer: 'Example', save_as_note: true, note_title: 'Wisdom' });
   assert.deepEqual(result.body.usage.remaining, { search: 50, chat: 250, daily: 49 });
+});
+
+test('chat never saves an unrelated answer or trusts a nonboolean decision', async () => {
+  for (const flag of [false, 'true', undefined]) {
+    const generate = openAI('dummy', book, async (_url, { body }) => {
+      const schema = JSON.parse(body).text.format.schema;
+      assert.equal(schema.properties.save_as_note.type, 'boolean');
+      const text = JSON.stringify({ answer: 'Welcome.', save_as_note: flag,
+        note_title: 'Discard this', follow_ups: ['One?', 'Two?', 'Three?'] });
+      return Response.json({ status: 'completed', output: [{ type: 'message',
+        content: [{ type: 'output_text', text }] }] });
+    });
+    const result = await generate('chat', prepare(book, 'chat', chat));
+    assert.equal(result.save_as_note, false);
+    assert.equal(result.note_title, '');
+    assert.equal(result.follow_ups.length, 3);
+  }
+  assert.equal(prepare(book, 'search', search).schema.properties.save_as_note, undefined);
 });

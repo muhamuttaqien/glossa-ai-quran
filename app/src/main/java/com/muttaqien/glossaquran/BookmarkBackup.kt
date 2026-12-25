@@ -57,6 +57,32 @@ internal object BookmarkBackup {
 internal fun BookmarkActions(
     repository: QuranRepository, bookmarks: Set<String>, merge: (Set<String>) -> Int
 ) {
+    BackupActions(R.string.bookmark_backup, R.string.bookmark_restore, "Glossa-bookmarks.txt",
+        uiHint = LocalUi.current(R.string.bookmark_hint, bookmarks.size), canExport = bookmarks.isNotEmpty(),
+        export = { output ->
+            output.write(BookmarkBackup.encode(bookmarks))
+            UiMessage(R.string.bookmark_saved, bookmarks.size)
+        },
+        restore = { input ->
+            val imported = BookmarkBackup.read(input, repository.surahs())
+            UiMessage(R.string.bookmark_added, withContext(Dispatchers.Main) { merge(imported) })
+        })
+}
+
+@Composable
+internal fun NoteBackupActions(repository: QuranRepository, notes: StudyNotes) {
+    BackupActions(R.string.notes_backup, R.string.notes_restore, "Glossa-notes.txt",
+        uiHint = LocalUi.current(R.string.notes_backup_hint),
+        export = { UiMessage(R.string.notes_saved, notes.export(it)) },
+        restore = { UiMessage(R.string.notes_added, notes.restore(it, repository.surahs())) })
+}
+
+@Composable
+private fun BackupActions(
+    exportLabel: Int, restoreLabel: Int, fileName: String,
+    uiHint: String, canExport: Boolean = true,
+    export: suspend (java.io.OutputStream) -> UiMessage, restore: suspend (InputStream) -> UiMessage
+) {
     val context = LocalContext.current
     val ui = LocalUi.current
     val scope = rememberCoroutineScope()
@@ -76,22 +102,20 @@ internal fun BookmarkActions(
             }
         }
     }
-    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+    val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri != null) transfer {
-            withContext(Dispatchers.IO) {
-                val bytes = BookmarkBackup.encode(bookmarks)
-                requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
+            val message = withContext(Dispatchers.IO) {
+                requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { export(it) }
             }
-            ui(R.string.bookmark_saved, bookmarks.size)
+            ui(message)
         }
     }
-    val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) transfer {
-            val imported = withContext(Dispatchers.IO) {
-                val chapters = repository.surahs()
-                requireNotNull(context.contentResolver.openInputStream(uri)).use { BookmarkBackup.read(it, chapters) }
+            val message = withContext(Dispatchers.IO) {
+                requireNotNull(context.contentResolver.openInputStream(uri)).use { restore(it) }
             }
-            ui(R.string.bookmark_added, merge(imported))
+            ui(message)
         }
     }
     fun pick(action: () -> Unit) {
@@ -104,7 +128,7 @@ internal fun BookmarkActions(
         }
     }
     val colors = MaterialTheme.colorScheme
-    Text(ui(R.string.bookmark_hint, bookmarks.size), style = MaterialTheme.typography.bodySmall,
+    Text(uiHint, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall,
         color = colors.onSurfaceVariant)
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
     @Composable fun action(label: Int, enabled: Boolean, launch: () -> Unit) {
@@ -114,7 +138,7 @@ internal fun BookmarkActions(
                 color = if (enabled) colors.onSurface else colors.onSurfaceVariant.copy(alpha = 0.55f))
         }
     }
-    action(R.string.bookmark_backup, !busy && bookmarks.isNotEmpty()) { export.launch("Glossa-bookmarks.txt") }
+    action(exportLabel, !busy && canExport) { create.launch(fileName) }
     HorizontalDivider(color = colors.outlineVariant)
-    action(R.string.bookmark_restore, !busy) { restore.launch(arrayOf("text/plain", "application/octet-stream")) }
+    action(restoreLabel, !busy) { importFile.launch(arrayOf("text/plain", "application/octet-stream")) }
 }

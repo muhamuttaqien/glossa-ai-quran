@@ -7,7 +7,10 @@ import org.json.JSONException
 import org.json.JSONObject
 import org.json.JSONTokener
 
-internal data class LunaReply(val answer: String, val followUps: List<String> = emptyList())
+internal data class LunaReply(
+    val answer: String, val followUps: List<String> = emptyList(), val noteTitle: String? = null,
+    val legacyServer: Boolean = false
+)
 
 // Keep the answer first so it can be displayed while Luna predicts the questions.
 internal fun lunaReplyFormat(suggest: Boolean) = JSONObject(lunaSchema(suggest))
@@ -20,8 +23,12 @@ internal fun lunaSchema(suggest: Boolean): String = if (!suggest) {
         "strict": true,
         "schema": {
             "type": "object",
-            "properties": {"answer": {"type": "string"}},
-            "required": ["answer"],
+            "properties": {
+                "answer": {"type": "string"},
+                "save_as_note": {"type": "boolean"},
+                "note_title": {"type": "string"}
+            },
+            "required": ["answer", "save_as_note", "note_title"],
             "additionalProperties": false
         }
     }
@@ -41,9 +48,11 @@ internal fun lunaSchema(suggest: Boolean): String = if (!suggest) {
                     "items": {"type": "string"},
                     "minItems": 3,
                     "maxItems": 3
-                }
+                },
+                "save_as_note": {"type": "boolean"},
+                "note_title": {"type": "string"}
             },
-            "required": ["answer", "follow_ups"],
+            "required": ["answer", "follow_ups", "save_as_note", "note_title"],
             "additionalProperties": false
         }
     }
@@ -73,7 +82,12 @@ internal fun completedReply(raw: String, asked: List<String>): LunaReply {
     val result = JSONObject(raw)
     val answer = (result.opt("answer") as? String)?.trim().orEmpty()
     if (answer.isBlank()) throw LunaFailure(UiMessage(R.string.api_empty))
-    val questions = result.optJSONArray("follow_ups") ?: return LunaReply(answer)
+    // Only a completed, explicitly approved reply can become a note. Legacy servers omit both fields.
+    val title = (result.opt("note_title") as? String)?.trim()?.takeIf {
+        result.opt("save_as_note") == true && validNoteText(it, answer) &&
+            !it.endsWith('?') && !it.endsWith('؟') && asked.none { q -> questionKey(q) == questionKey(it) }
+    }
+    val questions = result.optJSONArray("follow_ups") ?: return LunaReply(answer, noteTitle = title)
     val seen = asked.mapTo(mutableSetOf(), ::questionKey)
     val followUps = buildList {
         for (i in 0 until questions.length()) {
@@ -84,7 +98,7 @@ internal fun completedReply(raw: String, asked: List<String>): LunaReply {
             if (size == 3) break
         }
     }
-    return LunaReply(answer, followUps)
+    return LunaReply(answer, followUps, title)
 }
 
 internal suspend fun readLunaStream(

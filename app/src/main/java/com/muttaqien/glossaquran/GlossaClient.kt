@@ -89,7 +89,10 @@ internal class GlossaClient(
         val result = request(if (dailyTopic == null) "chat" else "daily", body)
         val reply = completedReply(result.toString(), history.map { it.question } + question)
         if (!language.acceptsProse(reply.answer)) throw LunaFailure(UiMessage(R.string.reply_mismatch))
-        emit(reply.copy(followUps = if (suggestQuestions) reply.followUps.filter(language::acceptsProse) else emptyList()))
+        emit(reply.copy(
+            followUps = if (suggestQuestions) reply.followUps.filter(language::acceptsProse) else emptyList(),
+            legacyServer = !result.has("save_as_note")
+        ))
     }.flowOn(Dispatchers.IO)
 
     private suspend fun request(route: String, body: JSONObject? = null): JSONObject = withContext(Dispatchers.IO) {
