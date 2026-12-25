@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -18,6 +20,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
@@ -40,6 +43,13 @@ internal fun UiStrings.verseLabel(surah: Surah, ayah: Int): String =
 internal val bannerShade = listOf(Color(0xB8000000), Color(0x99000000), Color(0x8C000000))
 
 @Composable
+internal fun BoxScope.BannerShade() {
+    val rtl = LocalUi.current.language == AppLanguage.Arabic
+    val gradient = remember(rtl) { Brush.horizontalGradient(if (rtl) bannerShade.reversed() else bannerShade) }
+    Spacer(Modifier.matchParentSize().background(gradient))
+}
+
+@Composable
 internal fun ReadingBanner(
     title: String, subtitle: String, containerColor: Color,
     image: Painter? = null, onClick: () -> Unit
@@ -53,12 +63,11 @@ internal fun ReadingBanner(
     ) {
         Box {
             if (image != null) {
-                val rtl = LocalUi.current.language == AppLanguage.Arabic
                 Image(
                     image, contentDescription = null,
                     modifier = Modifier.matchParentSize(), contentScale = ContentScale.Crop
                 )
-                Box(Modifier.matchParentSize().background(Brush.horizontalGradient(if (rtl) bannerShade.reversed() else bannerShade)))
+                BannerShade()
             }
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 76.dp).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -152,6 +161,7 @@ internal fun rememberDailyAyahBanner(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DailyAyahDialog(
     repository: QuranRepository, settings: AppPreferences, surah: Surah, pick: DailyPick,
@@ -215,14 +225,18 @@ private fun DailyAyahDialog(
             }
         }
         val studyAyah = loaded?.verses?.get(ayah - 1) ?: local
-        DailyPanel({ chat = false }, Modifier.fillMaxHeight(.85f).imePadding()) {
-            Column(Modifier.padding(vertical = 8.dp)) {
+        DailyPanel({ chat = false }, Modifier.fillMaxHeight(.85f)) {
+            // Let the header scroll away if a landscape keyboard would hide the composer.
+            val minimum = with(LocalDensity.current) { 120.dp + 24.sp.toDp() * 3 }
+            AdaptiveListColumn(Modifier.padding(vertical = 8.dp), minimum) {
                 Row(
                     Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(label, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                    DailyCloseButton(close)
+                    IconButton(onClick = close) {
+                        Icon(Icons.Filled.Close, ui(R.string.daily_close), Modifier.size(20.dp))
+                    }
                 }
                 HorizontalDivider()
                 if (studyAyah != null) {
@@ -244,8 +258,11 @@ private fun DailyAyahDialog(
     val screenHeight = LocalConfiguration.current.screenHeightDp.dp
     val maxPanelHeight = (screenHeight * .62f).coerceIn(360.dp, 600.dp)
     val minBodyHeight = (screenHeight * .25f).coerceIn(156.dp, 240.dp)
+    val contentLimit = with(LocalDensity.current) { maxOf(maxPanelHeight, 120.dp + 27.sp.toDp() * 7) }
     DailyPanel(close, Modifier.heightIn(max = maxPanelHeight)) {
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+        // In short windows the title and the actions must remain reachable too.
+        Column(Modifier.verticalScroll(rememberScrollState()).heightIn(max = contentLimit)
+            .padding(horizontal = 20.dp, vertical = 12.dp)) {
             Text(
                 title, Modifier.padding(top = 8.dp, bottom = 14.dp).semantics { heading() },
                 fontSize = 21.sp, lineHeight = 27.sp, fontFamily = FontFamily.Serif
@@ -265,7 +282,7 @@ private fun DailyAyahDialog(
                     )
                 } else loadingOrRetry()
             }
-            Row(
+            FlowRow(
                 Modifier.fillMaxWidth().padding(top = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
             ) {
@@ -294,10 +311,11 @@ private fun DailyCloseButton(close: () -> Unit) {
 private fun DailyPanel(onDismiss: () -> Unit, modifier: Modifier, content: @Composable () -> Unit) {
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
         Surface(
-            modifier = Modifier.padding(12.dp).widthIn(max = 560.dp).fillMaxWidth().then(modifier),
+            modifier = Modifier.safeDrawingPadding().padding(12.dp)
+                .widthIn(max = 560.dp).fillMaxWidth().then(modifier),
             shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface,
             content = content
         )

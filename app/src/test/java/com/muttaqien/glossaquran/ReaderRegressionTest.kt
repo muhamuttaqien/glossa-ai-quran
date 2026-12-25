@@ -2,6 +2,8 @@ package com.muttaqien.glossaquran
 
 import android.content.Intent
 import android.view.KeyEvent
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
@@ -68,6 +70,21 @@ class ReaderRegressionTest {
             assertEquals(page, StudyTab.visibleIndex(page, all))
             val tab = compact[StudyTab.visibleIndex(page, compact)]
             assertEquals(if (page == 0) StudyTab.Translation else StudyTab.GlossaAI, tab)
+        }
+    }
+
+    @Test fun reopeningTheTourOrArabicGuideRestoresAWholePageAfterAnInterruptedSwipe() {
+        val scope = SaverScope { it is Int }
+        for (count in listOf(5, starterLessons.size)) {
+            val saver = settledPageSaver(count)
+            for (page in 0 until count) {
+                val partial = PagerState(page, if (page == 0) 0.4f else -0.4f) { count }
+                val saved = with(saver) { checkNotNull(scope.save(partial)) }
+                val restored = checkNotNull(saver.restore(saved))
+                assertEquals(page, restored.settledPage)
+                assertEquals(0f, restored.currentPageOffsetFraction, 0f)
+            }
+            assertEquals(count - 1, saver.restore(count)?.settledPage)
         }
     }
 

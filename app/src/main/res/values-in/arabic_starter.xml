@@ -1,0 +1,71 @@
+<resources>
+    <string name="starter_title">Dasar Bahasa Arab</string>
+    <string name="starter_subtitle">Kenali susunan kata bahasa Arab</string>
+
+    <string name="starter_progress">Materi %1$d dari %2$d</string>
+    <string name="starter_why">Kenapa Bahasa Arab?</string>
+    <string name="starter_why_intro">Al-Qur’an diturunkan dalam bahasa Arab. Terjemahan membantu kita memahami isi ayat. Dengan mengenal bahasa Arab, kita juga bisa melihat bagaimana sebuah kata menyampaikan makna itu.</string>
+    <string name="starter_fatiha">Al-Fatihah · Ayat 5</string>
+    <string name="starter_fatiha_note">Na‘budu berarti “kami menyembah”. Dalam bahasa Indonesia kita memakai dua kata. Dalam bahasa Arab, makna “kami” sudah terkandung dalam bentuk kata kerjanya.</string>
+    <string name="starter_why_tip">Inilah alasan satu kata bisa memiliki beberapa kartu. Ada kartu yang menjelaskan jenis katanya, ada pula yang menerangkan siapa yang melakukan tindakan.</string>
+
+    <string name="starter_classes">Tiga jenis kata</string>
+    <string name="starter_classes_intro">Dalam bahasa Arab, kata dibagi menjadi tiga jenis, yaitu Isim, Fi‘il, dan Harf.</string>
+    <string name="starter_isim">Isim (اِسْمٌ) · kata benda</string>
+    <string name="starter_isim_note">Qalamun berarti “sebuah pena”. Isim bisa menyebut benda, orang, sifat, atau gagasan. Nama Zaid dan sifat “baru” juga termasuk Isim.</string>
+    <string name="starter_verb">Fi‘il (فِعْلٌ) · kata kerja</string>
+    <string name="starter_verb_note">Kataba berarti “dia telah menulis”. Fi‘il menyatakan tindakan atau keadaan yang berkaitan dengan waktu.</string>
+    <string name="starter_harf">Harf (حَرْفٌ) · partikel</string>
+    <string name="starter_harf_note">Biqalamin berarti “dengan pena”. Bagian bi- berarti “dengan”. Harf seperti ini memperjelas hubungan antarkata.</string>
+    <string name="starter_classes_tip">Kalimat كَتَبَ زَيْدٌ بِقَلَمٍ berarti “Zaid menulis dengan pena”. Kata kataba menyatakan tindakan, Zaid menyebut pelakunya, dan biqalamin menjelaskan alat yang dipakai.</string>
+
+    <string name="starter_noun">Satu, dua, dan lebih</string>
+    <string name="starter_noun_intro">Dalam bahasa Arab, bentuk kata benda bisa menunjukkan jumlahnya. Ada bentuk khusus untuk dua benda.</string>
+    <string name="starter_one">Isim Mufrad · tunggal</string>
+    <string name="starter_one_note">Kitābun berarti “sebuah buku”. Mufrad menunjukkan satu.</string>
+    <string name="starter_two">Isim Mutsanna · dua</string>
+    <string name="starter_two_note">Kitābāni berarti “dua buku”. Di sini akhiran -āni menunjukkan jumlah dua.</string>
+    <string name="starter_many">Jama‘ · jamak</string>
+    <string name="starter_many_note">Kutubun berarti “buku-buku”. Untuk tiga buku atau lebih, kata kitāb berubah menjadi kutub.</string>
+    <string name="starter_noun_tip">Awalan al- punya fungsi lain. Kitābun berarti “sebuah buku”, sedangkan al-kitābu berarti “buku itu”. Jumlahnya tetap satu.</string>
+
+    <string name="starter_verb_forms">Tiga bentuk kata kerja</string>
+    <string name="starter_verb_forms_intro">Kita bisa bercerita tentang orang yang sudah menulis atau sedang menulis. Kita juga bisa memintanya menulis. Bentuk kata kerjanya berbeda.</string>
+    <string name="starter_past">Fi‘il Madhi · lampau</string>
+    <string name="starter_past_note">“Dia telah menulis.” Misalnya, Zaid sudah selesai menulis surat.</string>
+    <string name="starter_present">Fi‘il Mudhari‘ · kini atau nanti</string>
+    <string name="starter_present_note">“Dia menulis” atau “dia sedang menulis”. Dengan tambahan sa- di awal, sayaktubu berarti “dia akan menulis”.</string>
+    <string name="starter_command">Fi‘il Amr · perintah</string>
+    <string name="starter_command_note">“Tulislah!” Bentuk ini dipakai saat meminta seorang laki-laki untuk menulis.</string>
+    <string name="starter_verb_forms_tip">Ketiga bentuk ini memiliki huruf dasar yang sama, yaitu ك, ت, dan ب. Bentuknya berubah sesuai dengan maksud pembicara.</string>
+
+    <string name="starter_roles">Tugas kata dalam kalimat</string>
+    <string name="starter_roles_intro">Jenis kata dan tugasnya bisa dijelaskan oleh kartu yang berbeda. Misalnya, nama Zaid termasuk Isim. Saat Zaid membaca, ia juga menjadi pelaku.</string>
+    <string name="starter_topic">Mubtada dan Khabar</string>
+    <string name="starter_topic_note">“Buku itu baru.” Al-kitābu adalah hal yang dibicarakan (Mubtada). Jadīdun adalah keterangan tentang buku itu (Khabar).</string>
+    <string name="starter_adjective">Na‘at · sifat</string>
+    <string name="starter_adjective_note">“Buku baru itu.” Kali ini al-jadīdu menerangkan buku yang dimaksud. Kata yang menjelaskan sifat benda seperti ini disebut Na‘at.</string>
+    <string name="starter_agent">Fa‘il dan Maf‘ul Bih</string>
+    <string name="starter_agent_note">“Zaid membaca sebuah buku.” Zaid adalah pelaku (Fa‘il). Buku adalah benda yang dibaca (Maf‘ul Bih).</string>
+    <string name="starter_roles_tip">Dua istilah ini mirip bunyinya. Fi‘il adalah kata kerja, seperti “membaca”. Fa‘il adalah pelakunya, seperti Zaid.</string>
+
+    <string name="starter_case">Bunyi di akhir kata</string>
+    <string name="starter_case_intro">Kata yang berarti “buku” bisa dibaca al-kitābu, al-kitāba, atau al-kitābi. Bunyi akhirnya mengikuti tugas kata dalam kalimat.</string>
+    <string name="starter_nominative">Marfu‘ · al-kitābu</string>
+    <string name="starter_nominative_note">“Buku itu bermanfaat.” Buku menjadi topik kalimat. Di sini akhir katanya berbunyi -u.</string>
+    <string name="starter_accusative">Manshub · al-kitāba</string>
+    <string name="starter_accusative_note">“Saya membuka buku itu.” Buku menjadi objek yang dibuka. Di sini akhir katanya berbunyi -a.</string>
+    <string name="starter_genitive">Majrur · al-kitābi</string>
+    <string name="starter_genitive_note">“Di dalam buku itu.” Setelah fī yang berarti “di dalam”, akhir kata untuk buku berbunyi -i.</string>
+    <string name="starter_case_tip">Perubahan akhir kata seperti ini disebut i‘rab. Ketiga contoh tadi memakai kata yang sama agar perbedaan bunyinya mudah dikenali.</string>
+
+    <string name="starter_parts">Satu kata, beberapa kartu</string>
+    <string name="starter_parts_intro">Dalam bahasa Indonesia, “buku Zaid” bisa disingkat menjadi “bukunya”. Bahasa Arab juga bisa menempelkan kata ganti pada kata benda.</string>
+    <string name="starter_possession">Mudhaf dan Mudhaf Ilaih</string>
+    <string name="starter_possession_note">“Buku Zaid.” Kitābu menyebut benda yang dimiliki (Mudhaf). Zaydin menyebut pemiliknya (Mudhaf Ilaih).</string>
+    <string name="starter_suffix">Dhamir · kata ganti</string>
+    <string name="starter_suffix_note">“Bukunya.” Akhiran -hu menggantikan nama Zaid. Kata ganti ini disebut Dhamir.</string>
+    <string name="starter_combined">Harf Jar dan kata ganti</string>
+    <string name="starter_combined_note">“Di dalam bukunya.” Fī adalah kata depan (Harf Jar). Setelah fī, kitābu menjadi kitābi. Sesudah bunyi -i, akhiran -hu dibaca -hi.</string>
+    <string name="starter_parts_tip">Pada kata kitābihi, kartu Majrur menjelaskan bunyi akhir kitāb setelah fī. Kartu Mudhaf menjelaskan hubungan buku dengan pemiliknya. Kartu Dhamir menjelaskan bagian -hi yang merujuk kepada Zaid.</string>
+</resources>

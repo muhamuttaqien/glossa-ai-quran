@@ -1,0 +1,71 @@
+<resources>
+    <string name="starter_title">Basic Arabic Language</string>
+    <string name="starter_subtitle">See how Arabic words fit together</string>
+
+    <string name="starter_progress">Lesson %1$d of %2$d</string>
+    <string name="starter_why">Why Arabic?</string>
+    <string name="starter_why_intro">The Qur’an was revealed in Arabic. A translation helps us understand what a verse says. Knowing a little Arabic lets us see how the words carry that meaning.</string>
+    <string name="starter_fatiha">Al-Fatihah · Verse 5</string>
+    <string name="starter_fatiha_note">Naʿbudu means “we worship”. English uses two words here. In Arabic, the form of the verb already tells us that the speaker means “we”.</string>
+    <string name="starter_why_tip">This is why one word can have several cards. One describes the kind of word it is. Another explains who is doing the action.</string>
+
+    <string name="starter_classes">Three kinds of words</string>
+    <string name="starter_classes_intro">Arabic words fall into three groups called Isim, Fi‘il and Harf.</string>
+    <string name="starter_isim">Isim (اِسْمٌ) · noun</string>
+    <string name="starter_isim_note">Qalamun means “a pen”. An Isim can name a thing, person, quality or idea. This group includes names like Zayd and adjectives like “new”.</string>
+    <string name="starter_verb">Fi‘il (فِعْلٌ) · verb</string>
+    <string name="starter_verb_note">Kataba means “he wrote”. A Fi‘il tells us about an action or state and when it takes place.</string>
+    <string name="starter_harf">Harf (حَرْفٌ) · particle</string>
+    <string name="starter_harf_note">Biqalamin means “with a pen”. The first part, bi-, means “with”. A particle like this shows how words are connected.</string>
+    <string name="starter_classes_tip">The sentence كَتَبَ زَيْدٌ بِقَلَمٍ means “Zayd wrote with a pen”. Kataba tells us what happened, Zayd names the writer and biqalamin tells us what he used.</string>
+
+    <string name="starter_noun">One, two or more</string>
+    <string name="starter_noun_intro">The form of an Arabic noun can tell us how many things it names. There is a special form for two.</string>
+    <string name="starter_one">Isim Mufrad · singular</string>
+    <string name="starter_one_note">Kitābun means “a book”. Mufrad tells us there is one.</string>
+    <string name="starter_two">Isim Mutsanna · dual</string>
+    <string name="starter_two_note">Kitābāni means “two books”. Here the ending -āni means two.</string>
+    <string name="starter_many">Jama‘ · plural</string>
+    <string name="starter_many_note">Kutubun means “books”. For three or more, kitāb changes to kutub.</string>
+    <string name="starter_noun_tip">Adding al- does something different. Kitābun means “a book” and al-kitābu means “the book”. Both refer to just one book.</string>
+
+    <string name="starter_verb_forms">Three verb forms</string>
+    <string name="starter_verb_forms_intro">We can tell someone what happened, describe what is happening now or ask someone to do something. Each has its own verb form.</string>
+    <string name="starter_past">Fi‘il Madhi · past</string>
+    <string name="starter_past_note">“He wrote.” For example, Zayd has finished writing a letter.</string>
+    <string name="starter_present">Fi‘il Mudhari‘ · present or future</string>
+    <string name="starter_present_note">“He writes” or “he is writing”. Add sa- at the start and sayaktubu means “he will write”.</string>
+    <string name="starter_command">Fi‘il Amr · command</string>
+    <string name="starter_command_note">“Write!” This is the form used when speaking to one boy or man.</string>
+    <string name="starter_verb_forms_tip">The same three letters appear in all three forms, ك, ت and ب. They form the root that connects these words with writing.</string>
+
+    <string name="starter_roles">The job of a word</string>
+    <string name="starter_roles_intro">Different cards can tell us what a word is and what it does in a sentence. Zayd is a name, so it is an Isim. When Zayd reads, he is also the person doing the action.</string>
+    <string name="starter_topic">Mubtada and Khabar</string>
+    <string name="starter_topic_note">“The book is new.” Al-kitābu is the topic (Mubtada). Jadīdun tells us something about the book (Khabar).</string>
+    <string name="starter_adjective">Na‘at · adjective</string>
+    <string name="starter_adjective_note">“The new book.” This time al-jadīdu describes which book we mean. A word that describes a noun this way is called a Na‘at.</string>
+    <string name="starter_agent">Fa‘il and Maf‘ul Bih</string>
+    <string name="starter_agent_note">“Zayd read a book.” Zayd is the person who read (Fa‘il). The book is what he read (Maf‘ul Bih).</string>
+    <string name="starter_roles_tip">Two terms sound very similar. Fi‘il is the verb, like “read”. Fa‘il is the one doing the reading, like Zayd.</string>
+
+    <string name="starter_case">The sound at the end</string>
+    <string name="starter_case_intro">The word for “the book” can sound like al-kitābu, al-kitāba or al-kitābi. The last vowel changes with the job the word does.</string>
+    <string name="starter_nominative">Marfu‘ · al-kitābu</string>
+    <string name="starter_nominative_note">“The book is useful.” The book is the topic of the sentence. Here the word ends in -u.</string>
+    <string name="starter_accusative">Manshub · al-kitāba</string>
+    <string name="starter_accusative_note">“I opened the book.” The book is the object of the verb. Here the word ends in -a.</string>
+    <string name="starter_genitive">Majrur · al-kitābi</string>
+    <string name="starter_genitive_note">“In the book.” After fī, meaning “in”, the word for book ends in -i.</string>
+    <string name="starter_case_tip">A change in the ending like this is called i‘rāb. In these examples, the book stays the same while its place in the sentence changes.</string>
+
+    <string name="starter_parts">One word, several cards</string>
+    <string name="starter_parts_intro">Once we know the book belongs to Zayd, we can say “his book”. In Arabic, the word for “his” attaches to the noun.</string>
+    <string name="starter_possession">Mudhaf and Mudhaf Ilaih</string>
+    <string name="starter_possession_note">“Zayd’s book.” Kitābu names the thing that belongs to someone (Mudhaf). Zaydin names its owner (Mudhaf Ilaih).</string>
+    <string name="starter_suffix">Dhamir · pronoun</string>
+    <string name="starter_suffix_note">“His book.” The ending -hu takes the place of Zayd’s name. This pronoun is called a Dhamir.</string>
+    <string name="starter_combined">Harf Jar and a pronoun</string>
+    <string name="starter_combined_note">“In his book.” Fī is a preposition (Harf Jar). After fī, kitābu becomes kitābi. After the -i sound, the ending -hu is pronounced -hi.</string>
+    <string name="starter_parts_tip">For kitābihi, the Majrur card explains the ending of kitāb after fī. The Mudhaf card links the book to its owner. The Dhamir card explains the part that stands for Zayd, the ending -hi.</string>
+</resources>

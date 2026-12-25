@@ -1,0 +1,71 @@
+<resources>
+    <string name="starter_title">أساسيات اللغة العربية</string>
+    <string name="starter_subtitle">تعرّف على ترابط الكلمات في العربية</string>
+
+    <string name="starter_progress">الدرس %1$d من %2$d</string>
+    <string name="starter_why">لماذا نتعلّم العربية؟</string>
+    <string name="starter_why_intro">نزل القرآن بلسان عربي. ومعرفة بعض قواعد العربية تساعدنا على فهم كيف تعبّر الكلمة الواحدة عن أكثر من معنى.</string>
+    <string name="starter_fatiha">الفاتحة · الآية ٥</string>
+    <string name="starter_fatiha_note">في نَعْبُدُ نفهم أن المتكلّم يقول «نحن نعبد». دلّت صيغة الفعل على «نحن» من غير أن نذكر هذا الضمير في كلمة منفصلة.</string>
+    <string name="starter_why_tip">لهذا قد تظهر للكلمة الواحدة عدّة بطاقات. تبيّن إحداها نوع الكلمة، وتوضّح أخرى مَن يقوم بالفعل.</string>
+
+    <string name="starter_classes">أقسام الكلمة</string>
+    <string name="starter_classes_intro">الكلمة في العربية اسم أو فعل أو حرف.</string>
+    <string name="starter_isim">الاسم</string>
+    <string name="starter_isim_note">القلم اسم شيء نكتب به. وقد يدلّ الاسم على شخص مثل زيد، أو صفة مثل جديد، أو معنى مثل العلم.</string>
+    <string name="starter_verb">الفعل</string>
+    <string name="starter_verb_note">كَتَبَ تدلّ على الكتابة في الماضي. يبيّن الفعل ما حدث والزمن الذي حدث فيه.</string>
+    <string name="starter_harf">الحرف</string>
+    <string name="starter_harf_note">الباء في بِقَلَمٍ حرف يدلّ هنا على الأداة التي نكتب بها. يتّضح معنى الحرف حين نضعه مع كلمات أخرى.</string>
+    <string name="starter_classes_tip">في جملة «كَتَبَ زَيْدٌ بِقَلَمٍ» نعرف أن العمل هو الكتابة، وأنّ زيدًا هو الذي كتب، وأنّه استعمل قلمًا.</string>
+
+    <string name="starter_noun">المفرد والمثنّى والجمع</string>
+    <string name="starter_noun_intro">قد نعرف عدد الأشياء من صيغة الاسم. وفي العربية صيغة خاصّة للاثنين.</string>
+    <string name="starter_one">الاسم المفرد</string>
+    <string name="starter_one_note">كِتَابٌ يدلّ على كتاب واحد.</string>
+    <string name="starter_two">الاسم المثنّى</string>
+    <string name="starter_two_note">كِتَابَانِ يدلّ على كتابين. الألف والنون هنا علامتان على التثنية.</string>
+    <string name="starter_many">الجمع</string>
+    <string name="starter_many_note">كُتُبٌ يدلّ على ثلاثة كتب فأكثر. تغيّر شكل الكلمة من كِتَاب إلى كُتُب.</string>
+    <string name="starter_noun_tip">أمّا «أل» فتفيد التعريف. حين نقول «كِتَابٌ» ثم «الْكِتَابُ» يبقى العدد واحدًا.</string>
+
+    <string name="starter_verb_forms">أنواع الفعل</string>
+    <string name="starter_verb_forms_intro">قد نخبر عن عمل مضى، أو نصف ما يحدث الآن، أو نطلب من شخص أن يفعل شيئًا. ولكلّ حالة صيغة تناسبها.</string>
+    <string name="starter_past">الفعل الماضي</string>
+    <string name="starter_past_note">نقول «كَتَبَ زَيْدٌ رِسَالَةً» حين نخبر عن كتابة حدثت في الماضي.</string>
+    <string name="starter_present">الفعل المضارع</string>
+    <string name="starter_present_note">نقول «يَكْتُبُ» لمن يكتب الآن. وإذا أضفنا السين فقلنا «سَيَكْتُبُ» دلّ الفعل على المستقبل.</string>
+    <string name="starter_command">فعل الأمر</string>
+    <string name="starter_command_note">نقول «اُكْتُبْ» حين نطلب من شخص واحد مذكّر أن يكتب.</string>
+    <string name="starter_verb_forms_tip">تظهر الكاف والتاء والباء في الصيغ الثلاث. هذه الحروف هي أصل الكلمات، وتجمعها دلالة الكتابة.</string>
+
+    <string name="starter_roles">وظيفة الكلمة في الجملة</string>
+    <string name="starter_roles_intro">تبيّن بعض البطاقات نوع الكلمة، وتبيّن أخرى وظيفتها. زيد اسم شخص، وحين يقرأ زيد كتابًا يكون هو الفاعل أيضًا.</string>
+    <string name="starter_topic">المبتدأ والخبر</string>
+    <string name="starter_topic_note">الكتاب هو ما نتحدّث عنه، ونسمّيه المبتدأ. وجديد هو ما نخبر به عن الكتاب، ونسمّيه الخبر.</string>
+    <string name="starter_adjective">النعت</string>
+    <string name="starter_adjective_note">هنا تصف كلمة الْجَدِيدُ الكتاب وتحدّد أيّ كتاب نقصد. نسمّي الكلمة التي تصف الاسم بهذه الطريقة نعتًا.</string>
+    <string name="starter_agent">الفاعل والمفعول به</string>
+    <string name="starter_agent_note">زيد هو الذي قرأ، فهو الفاعل. والكتاب هو ما قرأه زيد، فهو المفعول به.</string>
+    <string name="starter_roles_tip">كلمتا الفِعْل والفَاعِل متقاربتان في النطق. في المثال السابق قَرَأَ هو الفعل، وزَيْدٌ هو الفاعل.</string>
+
+    <string name="starter_case">الحركة في آخر الكلمة</string>
+    <string name="starter_case_intro">نسمع في آخر كلمة الكتاب ضمّة أو فتحة أو كسرة. تتغيّر الحركة بحسب وظيفة الكلمة في الجملة.</string>
+    <string name="starter_nominative">المرفوع</string>
+    <string name="starter_nominative_note">نتحدّث عن الكتاب ونقول إنّه مفيد. الْكِتَابُ مبتدأ مرفوع، وعلى الباء ضمّة.</string>
+    <string name="starter_accusative">المنصوب</string>
+    <string name="starter_accusative_note">الكتاب هو الشيء الذي فتحته. الْكِتَابَ مفعول به منصوب، وعلى الباء فتحة.</string>
+    <string name="starter_genitive">المجرور</string>
+    <string name="starter_genitive_note">جاءت كلمة الْكِتَابِ بعد حرف الجرّ فِي، فصارت مجرورة، وعلى الباء كسرة.</string>
+    <string name="starter_case_tip">نسمّي هذا التغيّر في آخر الكلمة إعرابًا. في الأمثلة الثلاثة بقي معنى الكتاب كما هو وتغيّر موقعه في الجملة.</string>
+
+    <string name="starter_parts">كلمة واحدة وعدّة بطاقات</string>
+    <string name="starter_parts_intro">إذا عرفنا أنّ الكتاب لزيد أمكننا أن نقول «كتابه». في العربية يتّصل الضمير بالاسم فيصيران كلمة واحدة في الكتابة.</string>
+    <string name="starter_possession">المضاف والمضاف إليه</string>
+    <string name="starter_possession_note">كِتَابُ هو الشيء الذي يملكه زيد، ونسمّيه المضاف. وزَيْدٍ اسم صاحب الكتاب، ونسمّيه المضاف إليه.</string>
+    <string name="starter_suffix">الضمير</string>
+    <string name="starter_suffix_note">حلّت الهاء في كِتَابُهُ محلّ اسم زيد. نسمّي هذه الهاء ضميرًا متّصلًا بالاسم.</string>
+    <string name="starter_combined">حرف الجرّ والضمير</string>
+    <string name="starter_combined_note">فِي حرف جرّ. بعده صارت الباء في كِتَابِ مكسورة، ونطقنا الهاء بعد الكسرة مكسورة أيضًا.</string>
+    <string name="starter_parts_tip">في كِتَابِهِ تشرح بطاقة المجرور سبب كسرة الباء بعد فِي. وتبيّن بطاقة المضاف صلة الكتاب بصاحبه. أمّا بطاقة الضمير فتشرح الهاء التي تعود على زيد.</string>
+</resources>

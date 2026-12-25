@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +39,13 @@ internal fun GrammarPage(
     title: String, word: MorphologyWord?, terms: List<GrammarTerm>?, night: Boolean, onBack: () -> Unit
 ) {
     val ui = LocalUi.current
+    var guideOpen by rememberSaveable { mutableStateOf(false) }
+    val guideState = rememberSaveableStateHolder()
+    if (guideOpen) {
+        guideState.SaveableStateProvider("arabic-guide") {
+            ArabicStarterPanel { guideOpen = false }
+        }
+    }
     ThemedPage {
         Column(Modifier.fillMaxSize()) {
             DarkHeader {
@@ -56,6 +64,9 @@ internal fun GrammarPage(
                 Modifier.fillMaxWidth().weight(1f),
                 contentPadding = PaddingValues(bottom = 24.dp)
             ) {
+                item("starter") {
+                    ArabicStarterBanner { guideOpen = true }
+                }
                 when {
                     terms == null -> item { CircularProgressIndicator(Modifier.padding(20.dp)) }
                     terms.isEmpty() -> item {

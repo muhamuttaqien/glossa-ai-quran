@@ -1,7 +1,10 @@
 package com.muttaqien.glossaquran
 
+import android.animation.ValueAnimator
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -13,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -31,12 +35,14 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,8 +67,9 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun LunaChat(
@@ -83,7 +90,8 @@ internal fun LunaChat(
     // Suggestions belong only to the most recent response in the selected language.
     var followUps by remember(access.language, access.suggestQuestions) { mutableStateOf(emptyList<String>()) }
     var noteWarning by remember { mutableStateOf<Int?>(null) }
-    var pending by remember { mutableStateOf<LunaTurn?>(null) }
+    var pending by remember { mutableStateOf<String?>(null) }
+    var preview by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<UiMessage?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
     val busy = job != null
@@ -91,8 +99,11 @@ internal fun LunaChat(
     if (settings) LunaSettings(access, lastSources = turns.lastOrNull()?.sources.orEmpty()) { settings = false }
     LaunchedEffect(access.language) { job?.cancel() }
     LaunchedEffect(active) { if (!active) focus.clearFocus() }
-    LaunchedEffect(pending?.question, error) {
-        if (pending != null || error != null) list.scrollToItem(turns.size)
+    LaunchedEffect(pending, error) {
+        if (pending == null && error == null) return@LaunchedEffect
+        val index = turns.size
+        list.scrollToItem(index)
+        if (pending != null && ValueAnimator.areAnimatorsEnabled()) list.followReply(index)
     }
 
     fun send(question: String = draft.text.trim()) {
@@ -107,45 +118,46 @@ internal fun LunaChat(
         error = null
         draft = TextFieldValue()
         followUps = emptyList()
-        pending = LunaTurn(question, "")
+        pending = question
+        preview = ""
         noteWarning = null
         val autoNotes = access.autoNotes
         val language = access.language
         job = scope.launch {
+            var accepted: LunaReply? = null
             try {
-                var finalReply: LunaReply? = null
-                client.answer(surah, ayah, language, turns, question, access.suggestQuestions, dailyTopic).collect { reply ->
-                    if (language != access.language) throw CancellationException()
-                    finalReply = reply
-                    pending = LunaTurn(question, reply.answer, reply.sources)
-                    followUps = reply.followUps
-                }
-                turns = turns + checkNotNull(pending)
-                pending = null
-                val note = finalReply?.toNote(
-                    surah, ayah.number, autoNotes && access.autoNotes, ui(R.string.note_fallback)
-                )
-                if (autoNotes && access.autoNotes && finalReply?.legacyServer == true) {
-                    noteWarning = R.string.notes_legacy
-                } else if (note != null) {
-                    // A local write error must never trigger a second, billable chat request.
-                    try {
-                        // The completed answer is visible. Finish just the local write if the sheet closes.
-                        withContext(NonCancellable) { access.notes.add(note) }
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        noteWarning = R.string.note_error
+                val replies = client.answer(surah, ayah, language, turns, question, access.suggestQuestions, dailyTopic)
+                    .onEach { if (language != access.language) throw CancellationException() }
+                replies.revealAnswer(ValueAnimator.areAnimatorsEnabled(), show = { preview = it }) { reply ->
+                    accepted = reply
+                    val note = reply.toNote(surah, ayah.number, autoNotes && access.autoNotes, ui(R.string.note_fallback))
+                    if (autoNotes && access.autoNotes && reply.legacyServer) {
+                        noteWarning = R.string.notes_legacy
+                    } else if (note != null) {
+                        // A local write error must never trigger a second, billable chat request.
+                        try {
+                            withContext(NonCancellable) { access.notes.add(note) }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            noteWarning = R.string.note_error
+                        }
                     }
                 }
             } catch (cancelled: CancellationException) {
-                if (pending != null) draft = TextFieldValue(question, selection = TextRange(question.length))
+                if (accepted == null) draft = TextFieldValue(question, selection = TextRange(question.length))
                 throw cancelled
             } catch (failure: Exception) {
                 error = lunaNotice(failure)
                 draft = TextFieldValue(question, selection = TextRange(question.length))
             } finally {
+                // Stop cancels an open request or skips the remaining animation of a completed one.
+                accepted?.let { reply ->
+                    turns = turns + LunaTurn(question, reply.answer, reply.sources)
+                    followUps = reply.followUps
+                }
                 pending = null
+                preview = ""
                 job = null
             }
         }
@@ -194,11 +206,13 @@ internal fun LunaChat(
         ) {
             val initial = turns.isEmpty() && pending == null && error == null
             items(turns) { turn -> LunaExchange(turn) }
-            noteWarning?.let { status ->
+            pending?.let { question ->
+                item { LunaExchange(LunaTurn(question, preview)) }
+            }
+            if (!busy) noteWarning?.let { status ->
                 item { Text(ui(status), style = MaterialTheme.typography.bodySmall,
                     color = if (status == R.string.note_error) colors.error else colors.onSurfaceVariant) }
             }
-            pending?.let { item { LunaExchange(it) } }
             error?.let { message ->
                 item { Text(ui(message), color = colors.error, style = MaterialTheme.typography.bodySmall) }
             }
@@ -294,6 +308,22 @@ internal fun LunaChat(
     }
 }
 
+// Follow new lines only if the previous line was still in view. A reader who
+// scrolls back through the conversation keeps their position.
+private suspend fun LazyListState.followReply(index: Int) {
+    var previous: Int? = null
+    snapshotFlow { layoutInfo.visibleItemsInfo.lastOrNull { it.index == index }?.size }.collect { size ->
+        val before = previous
+        previous = size
+        if (size == null || before == null || size <= before || isScrollInProgress) return@collect
+        val layout = layoutInfo
+        val item = layout.visibleItemsInfo.lastOrNull { it.index == index } ?: return@collect
+        val bottom = layout.viewportEndOffset - layout.afterContentPadding
+        val overflow = item.offset + size - bottom
+        if (overflow in 1..(size - before)) animateScrollBy(overflow.toFloat(), tween(90))
+    }
+}
+
 @Composable
 private fun LunaExchange(turn: LunaTurn) {
     val ui = LocalUi.current
@@ -325,21 +355,25 @@ internal fun LunaAnswer(answer: String) {
                     line.marker != null && lines[index - 1].marker != null -> 4.dp
                     else -> 10.dp
                 }
-                Row(Modifier.fillMaxWidth().padding(top = gap)) {
-                    if (line.marker != null) {
-                        Text(line.marker, Modifier.padding(end = 8.dp),
-                            style = MaterialTheme.typography.bodyMedium, lineHeight = 23.sp)
+                // Keep the list marker with its paragraph, even in a different app language.
+                val direction = if (line.arabic) LayoutDirection.Rtl else LayoutDirection.Ltr
+                CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                    Row(Modifier.fillMaxWidth().padding(top = gap)) {
+                        if (line.marker != null) {
+                            Text(line.marker, Modifier.padding(end = 8.dp),
+                                style = MaterialTheme.typography.bodyMedium, lineHeight = 23.sp)
+                        }
+                        Text(
+                            line.text, Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                textDirection = if (line.arabic) TextDirection.Rtl else TextDirection.Ltr
+                            ),
+                            textAlign = TextAlign.Start,
+                            fontWeight = if (line.heading) FontWeight.SemiBold else FontWeight.Normal,
+                            fontSize = if (line.arabic) 20.sp else 15.sp,
+                            lineHeight = if (line.arabic) 34.sp else 23.sp
+                        )
                     }
-                    Text(
-                        line.text, Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            textDirection = if (line.arabic) TextDirection.Rtl else TextDirection.Ltr
-                        ),
-                        textAlign = if (line.arabic) TextAlign.Right else TextAlign.Left,
-                        fontWeight = if (line.heading) FontWeight.SemiBold else FontWeight.Normal,
-                        fontSize = if (line.arabic) 20.sp else 15.sp,
-                        lineHeight = if (line.arabic) 34.sp else 23.sp
-                    )
                 }
             }
         }

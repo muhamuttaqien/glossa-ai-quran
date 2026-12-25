@@ -6,7 +6,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,25 +36,27 @@ private enum class TourPage(@StringRes val title: Int, @StringRes val body: Int,
     Notes(R.string.notes, R.string.tour_notes, R.drawable.daily_education)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun GlossaTour(onFinish: () -> Unit) {
     val ui = LocalUi.current
     val pages = TourPage.entries
-    val pager = rememberPagerState { pages.size }
+    val pager = rememberSettledPager(pages.size)
     val scope = rememberCoroutineScope()
     val current = pager.settledPage
     val last = current == pages.lastIndex
     val name = ui(R.string.tour_name)
     fun moveTo(index: Int) {
-        if (!pager.isScrollInProgress) scope.launch { pager.animateScrollToPage(index) }
+        if (index in pages.indices && !pager.isScrollInProgress) scope.launch { pager.animateScrollToPage(index) }
     }
     Dialog(
         onDismissRequest = { if (current == 0) onFinish() else moveTo(current - 1) },
-        properties = DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false)
+        properties = DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false)
     ) {
         val colors = MaterialTheme.colorScheme
         Surface(
-            modifier = Modifier.padding(18.dp).widthIn(max = 420.dp).fillMaxWidth()
+            modifier = Modifier.safeDrawingPadding().padding(18.dp).widthIn(max = 420.dp).fillMaxWidth()
                 .semantics { paneTitle = name },
             shape = RoundedCornerShape(24.dp),
             color = colors.surfaceContainer, contentColor = colors.onSurface
@@ -81,23 +82,28 @@ internal fun GlossaTour(onFinish: () -> Unit) {
                         ))
                     }
                 }
-                Row(
+                FlowRow(
                     Modifier.fillMaxWidth().padding(start = 12.dp, end = 16.dp, bottom = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.End
                 ) {
                     if (!last) {
                         TextButton(onClick = onFinish) {
                             Text(ui(R.string.tour_skip), color = colors.onSurfaceVariant)
                         }
+                        Spacer(Modifier.weight(1f))
                     }
-                    Spacer(Modifier.weight(1f))
-                    if (current > 0) BackButton(ui(R.string.back)) { moveTo(current - 1) }
-                    Button(
-                        onClick = { if (last) onFinish() else moveTo(current + 1) },
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.actionFill),
-                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
-                    ) {
-                        Text(ui(if (last) R.string.tour_done else R.string.tour_next))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (current > 0) BackButton(ui(R.string.back)) { moveTo(current - 1) }
+                        Button(
+                            onClick = {
+                                if (!last) moveTo(current + 1)
+                                else if (!pager.isScrollInProgress && pager.settledPage == current) onFinish()
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.actionFill),
+                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
+                        ) {
+                            Text(ui(if (last) R.string.tour_done else R.string.tour_next))
+                        }
                     }
                 }
             }
@@ -113,7 +119,7 @@ private fun TourSlide(page: TourPage) {
         Box(Modifier.fillMaxWidth().heightIn(min = 132.dp), contentAlignment = Alignment.BottomStart) {
             Image(painterResource(page.image), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(
-                listOf(Color.Transparent, colors.surfaceContainer.copy(alpha = .72f), colors.surfaceContainer)
+                listOf(colors.surfaceContainer.copy(alpha = 0f), colors.surfaceContainer.copy(alpha = .82f), colors.surfaceContainer)
             )))
             Text(ui(page.title), Modifier.padding(start = 24.dp, end = 24.dp, top = 52.dp, bottom = 8.dp)
                 .semantics { heading() }, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)

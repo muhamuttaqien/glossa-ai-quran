@@ -45,12 +45,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -854,7 +858,7 @@ private fun QuranApp(
                 },
                 openSettings = { showSettings = true },
                 indexTabState = indexTabState, openSectionPage = ::openSectionPage,
-                modifier = Modifier.padding(padding)
+                modifier = Modifier.padding(padding).consumeWindowInsets(padding)
             )
         } else {
             val playbackRef = currentVerse.takeIf { it in 0 until readerSurah.ayahCount }
@@ -900,10 +904,11 @@ private fun QuranApp(
                                 activeRange = null
                             }
                         )
-                        Row(Modifier.fillMaxWidth().selectableGroup()) {
+                        // Align both indicators even when only one localized title wraps.
+                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup()) {
                             listOf(R.string.read_arabic, R.string.translation).forEachIndexed { index, label ->
                                 val active = mode == index
-                                Column(Modifier.weight(1f)) {
+                                Column(Modifier.weight(1f).fillMaxHeight()) {
                                     Tab(
                                         selected = active,
                                         onClick = {
@@ -916,10 +921,11 @@ private fun QuranApp(
                                             }
                                         },
                                         selectedContentColor = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.heightIn(min = 48.dp)
+                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                                     ) {
                                         Text(
-                                            ui(label), style = MaterialTheme.typography.labelLarge,
+                                            ui(label), Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+                                            style = MaterialTheme.typography.labelLarge,
                                             color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                                             textAlign = TextAlign.Center
                                         )
@@ -1399,19 +1405,21 @@ private fun IndexScreen(
     val ui = LocalUi.current
     val tabs = listOf(R.string.surah_tab, R.string.juz_tab, R.string.library_tab)
     val focus = LocalFocusManager.current
-    Column(Modifier.fillMaxSize()) {
+    // A landscape keyboard can otherwise cover the entire list beneath the header.
+    val minimum = with(LocalDensity.current) { 112.dp + 24.sp.toDp() * 5 }
+    AdaptiveListColumn(Modifier.fillMaxSize().imePadding(), minimum) {
         if (searchInput != null && surahs.isNotEmpty()) {
             indexTabState.SaveableStateProvider("search") {
                 SurahSearch(repository, luna, surahs, settings.translation, searchInput, searchResults, changeSearch, closeSearch, open, openVerse)
             }
-            return@Column
+            return@AdaptiveListColumn
         }
         DarkHeader {
             Row(Modifier.fillMaxWidth().padding(start = 22.dp, top = 19.dp, end = 4.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Glossa AI", color = TextWhite, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-                    Text(ui(R.string.index_caption), color = TextWhite.copy(alpha = 0.62f), fontSize = 11.sp)
+                    Text("Glossa AI", color = TextWhite, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold)
+                    Text(ui(R.string.index_caption), color = TextWhite.copy(alpha = 0.62f), fontSize = 11.sp, lineHeight = 16.sp)
                 }
                 IconButton(onClick = { changeSearch("") }, enabled = surahs.isNotEmpty()) {
                     Icon(Icons.Filled.Search, ui(R.string.search_quran), tint = TextWhite, modifier = Modifier.size(23.dp))
@@ -1425,8 +1433,8 @@ private fun IndexScreen(
                 }
             }
         }
-        if (error != null) { Failure(error, retry); return@Column }
-        if (surahs.isEmpty()) { Loading(); return@Column }
+        if (error != null) { Failure(error, retry); return@AdaptiveListColumn }
+        if (surahs.isEmpty()) { Loading(); return@AdaptiveListColumn }
         val readingHeader: @Composable () -> Unit = {
             Column(
                 Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
