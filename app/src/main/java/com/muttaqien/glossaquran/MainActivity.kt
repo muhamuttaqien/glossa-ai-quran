@@ -10,7 +10,9 @@ import android.view.KeyEvent
 import android.view.Window
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -57,7 +59,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -129,7 +133,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -386,6 +393,14 @@ private fun QuranApp(
     var quickAction by remember(currentPage, mode, selected?.number, openRevision) {
         mutableStateOf<AyahActionTarget?>(null)
     }
+    // Quick actions can highlight a verse without opening its panel, changing
+    // the reading position or taking ownership of the playing verse.
+    var actionHighlight by remember(currentPage, mode, selected?.number, openRevision) {
+        mutableStateOf<VerseReference?>(null)
+    }
+    val shareLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        actionHighlight = null
+    }
     var pageTranslationRetry by remember { mutableIntStateOf(0) }
     // A shared page keeps its cards and scroll position when Listen changes surah.
     var pageTranslations by remember(currentPage, selected != null, pageTranslationRetry) {
@@ -485,7 +500,7 @@ private fun QuranApp(
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, text)
         }
-        context.startActivity(Intent.createChooser(intent, ui(R.string.share)))
+        shareLauncher.launch(Intent.createChooser(intent, ui(R.string.share)))
     }
 
     LaunchedEffect(listRetry) {
@@ -937,6 +952,7 @@ private fun QuranApp(
                         currentPage, night, hitMap, previews,
                         selectedAyah = focusedAyah?.let { VerseReference(readerSurah.number, it.number) }
                             ?: pendingFocusedAyah
+                            ?: actionHighlight
                             ?: playbackRef?.takeIf { player.active }
                             ?: bookmarkedTarget,
                         chromeVisible = chromeVisible,
@@ -949,6 +965,10 @@ private fun QuranApp(
                     quickAction?.let { target ->
                         val ref = target.ref
                         val targetSurah = surahs.getOrNull(ref.surah - 1) ?: return@let
+                        fun dismissActions() {
+                            quickAction = null
+                            actionHighlight = null
+                        }
                         var sharing by remember(target) { mutableStateOf(false) }
                         if (sharing) LaunchedEffect(target) {
                             // A page may contain several surahs. Never share a verse
@@ -963,19 +983,26 @@ private fun QuranApp(
                                 throw cancelled
                             } catch (_: Exception) {
                                 android.widget.Toast.makeText(context, ui(R.string.chapter_error), android.widget.Toast.LENGTH_SHORT).show()
-                                quickAction = null
+                                dismissActions()
                                 return@LaunchedEffect
                             }
+                            // Keep the highlight behind the chooser until it returns.
                             quickAction = null
                             shareAyah(targetSurah, verse, source)
                         }
                         AyahQuickActions(
                             target, "${ref.surah}:${ref.ayah}" in bookmarks,
-                            dismiss = { quickAction = null },
-                            bookmark = { toggleBookmark(ref.surah, ref.ayah) },
-                            share = { sharing = true },
+                            dismiss = ::dismissActions,
+                            bookmark = {
+                                actionHighlight = ref
+                                toggleBookmark(ref.surah, ref.ayah)
+                            },
+                            share = {
+                                actionHighlight = ref
+                                sharing = true
+                            },
                             showPanel = {
-                                quickAction = null
+                                dismissActions()
                                 openPageAyah(ref)
                             }
                         )
@@ -1783,29 +1810,17 @@ private fun ArabicDisclosure(
         label = "Arabic disclosure"
     )
     val visible by remember(progress) { derivedStateOf { progress.value > 0f } }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        val tint = MaterialTheme.colorScheme.onSurfaceVariant
-        Row(
-            Modifier.weight(1f).semantics {
-                stateDescription = ui(if (expanded) R.string.expanded else R.string.collapsed)
-            }.clickable(role = Role.Button, onClick = toggle).heightIn(min = 48.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(ui(if (expanded) R.string.hide_arabic else R.string.show_arabic),
-                Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge, color = tint)
-            Text("▾", color = tint, fontSize = 16.sp,
-                modifier = Modifier.padding(start = 8.dp).clearAndSetSemantics {}
-                    .graphicsLayer { rotationZ = 180f * progress.value })
-        }
-        val canListen = audioReady || listening
-        IconButton(onClick = listen, enabled = canListen) {
-            Icon(
-                painterResource(R.drawable.ic_ayah_listen),
-                ui(if (listening) R.string.stop else R.string.listen),
-                Modifier.size(34.dp).background(DarkLine, CircleShape).padding(7.dp),
-                tint = if (canListen) TextWhite else TextWhite.copy(alpha = 0.55f)
-            )
-        }
+    val tint = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier.fillMaxWidth().semantics {
+            stateDescription = ui(if (expanded) R.string.expanded else R.string.collapsed)
+        }.clickable(role = Role.Button, onClick = toggle).heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(ui(if (expanded) R.string.hide_arabic else R.string.show_arabic),
+            Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = tint)
+        Text("▾", color = tint, fontSize = 16.sp,
+            modifier = Modifier.clearAndSetSemantics {}.graphicsLayer { rotationZ = 180f * progress.value })
     }
     if (expanded || visible) {
         val reveal = Modifier
@@ -1815,15 +1830,42 @@ private fun ArabicDisclosure(
                 val height = (passage.height * progress.value).roundToInt()
                 layout(passage.width, height) { passage.placeRelative(0, 0) }
             }
-        ArabicPassage(ayah.arabic, night, reveal.heightIn(max = maxHeight).verticalScroll(rememberScrollState()))
+        ArabicPassage(ayah.arabic, night, reveal.heightIn(max = maxHeight).verticalScroll(rememberScrollState())) {
+            val canListen = audioReady || listening
+            IconButton(onClick = listen, enabled = canListen) {
+                Icon(
+                    painterResource(R.drawable.ic_ayah_listen),
+                    ui(if (listening) R.string.stop else R.string.listen),
+                    Modifier.size(32.dp).background(DarkLine, CircleShape).padding(7.dp),
+                    tint = if (canListen) TextWhite else TextWhite.copy(alpha = 0.55f)
+                )
+            }
+        }
     }
 }
 
 @Composable
-internal fun ArabicPassage(arabic: String, night: Boolean, modifier: Modifier = Modifier) {
+internal fun ArabicPassage(
+    arabic: String, night: Boolean, modifier: Modifier = Modifier, endAction: (@Composable () -> Unit)? = null
+) {
     Column(modifier) {
+        // Inline placement follows the final RTL word as the text wraps. Keep
+        // the touch target in dp even when the reader changes the font scale.
+        val text = buildAnnotatedString {
+            append(arabic)
+            if (endAction != null) {
+                append('\u2060')
+                appendInlineContent("listen", "\u00A0")
+            }
+        }
+        val inline = if (endAction == null) emptyMap() else {
+            val size = with(LocalDensity.current) { 48.dp.toSp() }
+            mapOf("listen" to InlineTextContent(Placeholder(size, size, PlaceholderVerticalAlign.Center)) {
+                endAction()
+            })
+        }
         Text(
-            arabic, Modifier.fillMaxWidth().padding(vertical = 10.dp),
+            text, Modifier.fillMaxWidth().padding(vertical = 10.dp), inlineContent = inline,
             color = if (night) TextWhite else ArabicBlack,
             textAlign = TextAlign.Right, fontSize = 29.sp, lineHeight = 53.sp,
             style = TextStyle(textDirection = TextDirection.Rtl, fontFamily = QuranArabicFont)
