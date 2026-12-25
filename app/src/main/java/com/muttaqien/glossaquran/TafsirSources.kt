@@ -1,18 +1,14 @@
 package com.muttaqien.glossaquran
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -84,17 +80,15 @@ internal fun StudyNote.sourcesJson() = JSONArray().apply {
 
 private const val DisclosureMillis = 200
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TafsirDisclosure(
-    label: String, revealDescription: Boolean = false, content: @Composable ColumnScope.() -> Unit
+    label: String, content: @Composable ColumnScope.() -> Unit
 ) {
     val ui = LocalUi.current
     val tint = MaterialTheme.colorScheme.onSurfaceVariant
     var expanded by remember { mutableStateOf(false) }
     val rotation = animateFloatAsState(if (expanded) 180f else 0f, tween(DisclosureMillis), label = "Tafsir arrow")
-    val requester = remember { BringIntoViewRequester() }
-    Column(Modifier.fillMaxWidth().bringIntoViewRequester(requester)) {
+    Column(Modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().clickable(role = Role.Button) { expanded = !expanded }
                 .semantics { stateDescription = ui(if (expanded) R.string.expanded else R.string.collapsed) }
@@ -110,10 +104,6 @@ private fun TafsirDisclosure(
             exit = shrinkVertically(tween(DisclosureMillis), shrinkTowards = Alignment.Top) + fadeOut(tween(DisclosureMillis))
         ) {
             Column(Modifier.fillMaxWidth(), content = content)
-            // Scroll the short description into view only after expansion has settled.
-            if (revealDescription && expanded && transition.currentState == EnterExitState.Visible) {
-                LaunchedEffect(Unit) { requester.bringIntoView() }
-            }
         }
     }
 }
@@ -121,9 +111,11 @@ private fun TafsirDisclosure(
 @Composable
 internal fun TafsirInfo() {
     val ui = LocalUi.current
-    TafsirDisclosure(ui(R.string.tafsir_context_title), revealDescription = true) {
-        Text(ui(R.string.tafsir_context), Modifier.padding(bottom = 8.dp),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(ui(R.string.tafsir_context_title), style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface)
+        Text(ui(R.string.tafsir_context), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

@@ -328,8 +328,7 @@ internal fun LunaSettings(
                     Switch(autoNotes, null, enabled = !busy, modifier = Modifier.scale(0.78f))
                 }
                 if (provider == null) {
-                    TafsirInfo()
-                    TafsirSources(lastSources)
+                    if (manageKey) TafsirInfo() else TafsirSources(lastSources)
                 }
                 if (manageKey && provider != null) {
                     Text(ui(R.string.api_key, provider.company), Modifier.padding(top = 8.dp), style = type.labelLarge, color = colors.onSurface)
