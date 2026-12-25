@@ -329,6 +329,40 @@ test('local retrieval is verse-scoped and respects editorial constraints', () =>
   assert.ok(parts.every(s => s.excerpt.length <= 460 && text.startsWith(s.excerpt, s.offset)));
 });
 
+test('the three main-message starters rank the selected verse without rewriting the conversation', () => {
+  const ref = '2:26';
+  const history = [{ question: 'Earlier topic?', answer: 'Earlier answer.' }];
+  for (const question of ['what is the main message of this ayah', 'What is the main message of this ayah?',
+    'Apa pesan utama ayat ini?', 'ما المعنى الرئيس لهذه الآية؟', 'What is the main message of this ayah about guidance?']) {
+    const body = { ref, question, history };
+    let query;
+    const req = ground(prepare(book, 'chat', body), body, {
+      retrieve: (...args) => { query = args[2]; return []; }
+    });
+    assert.equal(query, question.includes('guidance') ? question + ' Earlier topic?' : book.get(ref).arabic);
+    assert.equal(req.input.at(-1).content, question);
+    assert.equal(req.input[1].content, history[0].question);
+  }
+});
+
+test('a transient index fault preserves verse context and does not cache the outage', async () => {
+  const events = [];
+  let attempts = 0;
+  const f = fixture({ index: { retrieve() {
+    if (++attempts === 1) throw Error('private data');
+    return [example];
+  } }, report: e => events.push(e), generate: async (_, req) => {
+    const context = JSON.parse(req.input[0].content);
+    assert.equal(context.arabic, book.get(chat.ref).arabic);
+    assert.equal(context.evidence.length, attempts - 1);
+    return { supplemented: true, answer: 'Explanation' };
+  } });
+  assert.equal((await f.run('chat', chat)).body.usage.remaining.chat, 249);
+  assert.equal((await f.run('chat', chat)).body.usage.remaining.chat, 248);
+  assert.equal(attempts, 2);
+  assert.deepEqual(events, [{ event: 'retrieval_failed', feature: 'chat' }]);
+});
+
 test('missing index keeps the public smoke image closed for study but not search', async () => {
   const closed = fixture({ index: undefined });
   assert.equal((await closed.run('chat', chat)).body.error, 'knowledge_unavailable');
@@ -462,6 +496,52 @@ test('false citations and incomplete split evidence never reach the reader', asy
   const f = fixture({ generate });
   assert.equal((await f.run('chat', chat)).status, 502);
   assert.equal(calls, 1);
+});
+
+test('2:26 keeps only the independent answer when its supporting paragraph fails checks', async () => {
+  const body = { ref: '2:26', question: 'What is the main message of this ayah?' };
+  const overview = 'Even a tiny creature can carry an important lesson.';
+  for (const valid of [true, false]) {
+    let count = 0;
+    const generate = openAI('dummy', book, async (_, opts) => {
+      count++;
+      assert.equal(JSON.parse(opts.body).text.format.schema.required[0], 'overview');
+      const text = JSON.stringify({ overview, claims: valid ? claims : [{ statement: 'Unverified', citations: ['T9.1'] }],
+        reflection: '', save_as_note: true, note_title: 'A lesson', follow_ups: suggestions });
+      return Response.json({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text }] }] });
+    });
+    const { run } = fixture({ generate, index: { retrieve: () => [{ ...example, source: body.ref, anchor: body.ref }] } });
+    const { result, usage } = (await run('chat', body)).body;
+    assert.equal(count, 1);
+    assert.equal(usage.remaining.chat, 249);
+    assert.equal(result.supplemented, true);
+    if (valid) {
+      assert.equal(result.answer, overview + '\n\nExample [T1]');
+      assert.equal(result.grounding, 'tafsir');
+      assert.equal(result.references[0].ref, body.ref);
+      assert.deepEqual(result.follow_ups, ordered);
+      assert.equal(result.save_as_note, true);
+    } else {
+      assert.deepEqual(result, { answer: overview, references: [], supplemented: true, save_as_note: false, note_title: '' });
+    }
+  }
+});
+
+test('only a complete independent opening survives a token limit, never a refusal or fabricated attribution', async () => {
+  const req = ground(prepare(book, 'daily', daily), daily, index);
+  const overview = 'A complete explanation with a "quoted" term.';
+  const partial = JSON.stringify({ overview, claims }).slice(0, -10);
+  const call = (text, reason = 'max_output_tokens', type = 'output_text') =>
+    openAI('dummy', book, async () => Response.json({ status: 'incomplete', incomplete_details: { reason },
+      output: [{ type: 'message', content: [{ type, text }] }] }))('daily', req);
+  assert.deepEqual(await call(partial),
+    { answer: overview, references: [], supplemented: true, save_as_note: false, note_title: '' });
+  for (const text of ['{"overview":"Too short', '{"overview":"Forged [T1]",', '{"overview":"Al-Tabari says",',
+    '{"overview":"https://example.org",', '{"overview":"",', '{"other":{"overview":"Wrong field",']) {
+    await assert.rejects(call(text), /Incomplete/);
+  }
+  await assert.rejects(call(partial, 'content_filter'), /Incomplete/);
+  await assert.rejects(call(partial, 'max_output_tokens', 'refusal'), /Incomplete/);
 });
 
 test('daily citations select exact marked commentary without reproducing or exposing model quotes', () => {

@@ -20,6 +20,7 @@ internal fun googleAccount(context: Context): GlossaAccount? = FirebaseAccount(
 private class FirebaseAccount(
     private val auth: FirebaseAuth, override val endpoint: String?
 ) : GlossaAccount {
+    override val signInLogo = com.google.android.gms.base.R.drawable.googleg_standard_color_18
     override val user get() = auth.currentUser?.let { GlossaUser(it.uid, it.email.orEmpty()) }
 
     override suspend fun idToken(uid: String): String {

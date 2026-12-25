@@ -76,7 +76,15 @@ export function handler({ book, db, verify, invited, maxTotal, generate, index, 
             return send(200, { result: hit.result, usage: await usageFor(undefined, id) });
           }
         }
-        request = ground(request, body, index);
+        try {
+          request = ground(request, body, index);
+        } catch {
+          // Keep the validated ayah and its neighbors during a retrieval failure.
+          // Do not cache a degraded response when the index might recover.
+          request = ground(request, body, { retrieve: () => [] });
+          cacheKey = undefined;
+          try { report?.({ event: 'retrieval_failed', feature }); } catch { /* Best effort. */ }
+        }
       }
       const usage = await usageFor(feature, id);
       // Reserve before dispatch. Never retry a potentially billable call.
@@ -108,6 +116,16 @@ export function handler({ book, db, verify, invited, maxTotal, generate, index, 
   };
 }
 
+// The opening has its own provenance. Never strip a failed citation and reuse
+// its statement as if it were independent, or keep metadata from discarded text.
+function openingOnly(overview, request) {
+  if (typeof overview !== 'string' || !overview.trim()) return null;
+  try {
+    const result = resolveClaims({ claims: [{ statement: overview, citations: [] }] }, request);
+    return { ...result, save_as_note: false, note_title: '' };
+  } catch { return null; }
+}
+
 export function openAI(key, book, transport = fetch) {
   return async (feature, request) => {
     const { instructions, input, schema } = request;
@@ -134,11 +152,23 @@ export function openAI(key, book, transport = fetch) {
     let data;
     try { data = await response.json(); }
     catch { throw new GenerationFailure(signal.aborted ? 'timeout' : 'response', 'Invalid response'); }
+    const parts = Array.isArray(data?.output)
+      ? data.output.filter(item => item?.type === 'message').flatMap(item => item.content) : [];
     if (data?.status !== 'completed') {
+      // Only a closed first JSON string is usable on a token limit. Never
+      // recover a partial paragraph, a refusal, or content-filtered output.
+      if (!search && data?.status === 'incomplete' && data.incomplete_details?.reason === 'max_output_tokens' &&
+          parts.length === 1 && parts[0]?.type === 'output_text' && typeof parts[0].text === 'string') {
+        const match = /^\s*\{\s*"overview"\s*:\s*("(?:[^"\\]|\\.)*")\s*,/u.exec(parts[0].text);
+        if (match) {
+          try {
+            const opening = openingOnly(JSON.parse(match[1]), request);
+            if (opening) return opening;
+          } catch { /* Not a complete JSON string. */ }
+        }
+      }
       throw new GenerationFailure('incomplete', 'Incomplete response');
     }
-    const parts = Array.isArray(data.output)
-      ? data.output.filter(item => item?.type === 'message').flatMap(item => item.content) : [];
     if (parts.length !== 1 || parts[0]?.type !== 'output_text') {
       throw new GenerationFailure('format', 'Incomplete response');
     }
@@ -156,9 +186,18 @@ export function openAI(key, book, transport = fetch) {
       }
       return { matches: value.matches.map(({ ref, cue }) => ({ ref, cue })) };
     }
+    const opening = openingOnly(value.overview, request);
     let verified;
     try { verified = resolveClaims(value, request); }
-    catch { throw new GenerationFailure('validation', 'Invalid tafsir attribution'); }
+    catch {
+      if (opening) return opening;
+      throw new GenerationFailure('validation', 'Invalid tafsir attribution');
+    }
+    if (opening && opening.answer !== verified.answer) {
+      const answer = opening.answer + '\n\n' + verified.answer;
+      if (answer.length > 4000) return opening;
+      verified = { ...verified, answer, supplemented: true };
+    }
     if (!nonempty(verified.answer)) throw new Error('Missing answer');
     const save = value.save_as_note === true && nonempty(value.note_title) &&
       value.note_title.length <= 100 && !/[\r\n]/.test(value.note_title);

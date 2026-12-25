@@ -20,7 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,11 +39,9 @@ internal fun GrammarPage(
 ) {
     val ui = LocalUi.current
     var guideOpen by rememberSaveable { mutableStateOf(false) }
-    val guideState = rememberSaveableStateHolder()
+    // Keep progress through rotation only while the guide is open.
     if (guideOpen) {
-        guideState.SaveableStateProvider("arabic-guide") {
-            ArabicStarterPanel { guideOpen = false }
-        }
+        ArabicStarterPanel { guideOpen = false }
     }
     ThemedPage {
         Column(Modifier.fillMaxSize()) {
