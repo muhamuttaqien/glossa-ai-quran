@@ -1,6 +1,8 @@
 package com.muttaqien.glossaquran
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,6 +28,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -35,12 +38,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
@@ -127,7 +132,7 @@ internal fun LunaSettings(access: LunaAccess, manageKey: Boolean = false, dismis
     val token = if (manageKey && provider != null) draft.trim() else ""
     val canToggle = provider != null && !busy && (manageKey || access.configured)
     val valid = selection.canSave(token, configured)
-    fun runAction(testing: Boolean = false, block: suspend () -> Unit) {
+    fun runAction(failure: Int? = R.string.key_update_failed, block: suspend () -> Unit) {
         if (busy) return
         busy = true
         notice = null
@@ -135,7 +140,7 @@ internal fun LunaSettings(access: LunaAccess, manageKey: Boolean = false, dismis
             try { block() }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) {
-                notice = if (testing) ui(lunaNotice(e)) else ui(R.string.key_update_failed)
+                notice = if (failure == null) ui(lunaNotice(e)) else ui(failure)
             } finally { busy = false }
         }
     }
@@ -199,7 +204,42 @@ internal fun LunaSettings(access: LunaAccess, manageKey: Boolean = false, dismis
                         }
                     }
                 }
-                if (provider == null && manageKey) GlossaLimits()
+                if (provider == null && manageKey) {
+                    val account = remember { googleAccount() }
+                    if (account != null) {
+                        val context = LocalContext.current
+                        var email by remember(account) { mutableStateOf(account.email) }
+                        DisposableEffect(account) {
+                            val unsubscribe = account.observe { email = it }
+                            onDispose { unsubscribe() }
+                        }
+                        email?.let {
+                            Text(it, style = type.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        val signedIn = email != null
+                        OutlinedButton(
+                            onClick = {
+                                if (signedIn) runAction(R.string.google_clear_failed) {
+                                    account.signOut(context)
+                                } else runAction(R.string.google_sign_in_failed) {
+                                    val activity = generateSequence(context) { (it as? ContextWrapper)?.baseContext }
+                                        .filterIsInstance<Activity>().first()
+                                    account.signIn(activity)
+                                }
+                            },
+                            enabled = !busy,
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(ui(if (signedIn) R.string.google_sign_out else R.string.google_sign_in),
+                                color = colors.onSurface)
+                        }
+                        notice?.let {
+                            Text(it, Modifier.padding(bottom = 10.dp), style = type.bodySmall, color = colors.error)
+                        }
+                    }
+                    GlossaLimits(account != null)
+                }
                 ChoiceRow(
                     ui(R.string.reply_language), LunaLanguage.entries, language,
                     label = { item ->
@@ -246,7 +286,7 @@ internal fun LunaSettings(access: LunaAccess, manageKey: Boolean = false, dismis
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         TextButton(enabled = valid && !busy, onClick = {
                             removing = false
-                            runAction(testing = true) {
+                            runAction(failure = null) {
                                 access.test(provider, token.ifEmpty { null })
                                 notice = ui(R.string.verify_success)
                             }
@@ -291,7 +331,7 @@ internal fun LunaSettings(access: LunaAccess, manageKey: Boolean = false, dismis
 }
 
 @Composable
-private fun GlossaLimits() {
+private fun GlossaLimits(hasSignIn: Boolean) {
     val ui = LocalUi.current
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
@@ -308,7 +348,7 @@ private fun GlossaLimits() {
                     Text(ui(R.string.glossa_limit, feature.limit), style = type.labelLarge)
                 }
             }
-            Text(ui(R.string.glossa_invite), Modifier.padding(top = 10.dp),
+            Text(ui(if (hasSignIn) R.string.glossa_account_hint else R.string.glossa_invite), Modifier.padding(top = 10.dp),
                 style = type.bodySmall, color = colors.onSurfaceVariant)
         }
     }

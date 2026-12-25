@@ -16,3 +16,6 @@ __pycache__/
 /server/*credentials*.json
 /server/*adminsdk*.json
 **/google-services.json
+
+/server/.firebase/
+/server/*-debug.log*

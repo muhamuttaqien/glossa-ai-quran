@@ -64,6 +64,8 @@ Choose **Settings → Bookmarks → Back up bookmarks** and select a destination
 
 **Glossa AI API** is a preview in **Settings → Smart Assistant → Glossa AI**. It is selected by default on new installations. You can save it without a personal key. Search uses local data, and both chat panels explain how to select another provider. The app never uses a saved personal key as a fallback.
 
+In Firebase test builds, select **Glossa AI API → Sign in with Google** to choose a Google account for Firebase Authentication. The settings panel displays the signed-in email. Sign-in and sign-out take effect immediately, independently of **Save** and **Cancel**. Switching providers keeps the session, so use **Sign out** before handing over a shared device. Sign-in does not upload bookmarks, chats, searches or personal API keys. Service access will require an invitation when the backend is available.
+
 The planned service will use invited Google accounts. The three daily limits of 10 apply independently to AI Search, Ayah Chat and Ayah of the Day. These figures show planned limits only. Sign-in, live balances and enforcement await the service connection. Local lookups do not use an AI request.
 
 To use a personal key now, follow these steps.

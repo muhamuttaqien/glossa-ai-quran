@@ -20,6 +20,11 @@
     <string name="glossa_chat">Tanya Jawab Ayat</string>
     <string name="glossa_limit">%1$d</string>
     <string name="glossa_invite">Saat layanan tersedia, masuk dengan akun Google yang diundang. Anda tidak memerlukan kunci API pribadi.</string>
+    <string name="google_sign_in">Masuk dengan Google</string>
+    <string name="google_sign_out">Keluar</string>
+    <string name="google_sign_in_failed">Gagal masuk. Periksa koneksi dan akun Google Anda, lalu coba lagi.</string>
+    <string name="google_clear_failed">Anda sudah keluar dari Glossa. Google gagal menghapus pilihan akun.</string>
+    <string name="glossa_account_hint">Anda dapat mencoba masuk sekarang. Akun yang diundang bisa menggunakan AI setelah layanan tersedia.</string>
     <string name="glossa_pending">Glossa AI API akan segera hadir. Untuk bertanya sekarang, pilih penyedia lain di Pengaturan → Asisten Cerdas.</string>
     <string name="glossa_local">Glossa AI API akan segera hadir. Saat ini pencarian menggunakan data di perangkat.</string>
     <string name="cost_info">Estimasi Biaya</string>

@@ -1,7 +1,27 @@
+import groovy.json.JsonSlurper
+
+// A clean checkout builds the offline reader without Firebase credentials or plugins.
+buildscript {
+    if (file("google-services.json").isFile) {
+        repositories { google(); mavenCentral() }
+        dependencies { classpath("com.google.gms:google-services:4.4.4") }
+    }
+}
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+}
+
+val firebaseConfig = file("google-services.json")
+val withFirebase = firebaseConfig.isFile
+if (withFirebase) {
+    val config = JsonSlurper().parse(firebaseConfig) as Map<*, *>
+    require((config["project_info"] as? Map<*, *>)?.get("project_id") == "glossa-ai-quran") {
+        "Use the Glossa Firebase Android configuration in app/google-services.json."
+    }
+    apply(plugin = "com.google.gms.google-services")
 }
 
 android {
@@ -16,6 +36,9 @@ android {
         versionName = "1.5.3"
     }
 
+    sourceSets.getByName("main").java.srcDir(
+        if (withFirebase) "src/firebase/java" else "src/standalone/java"
+    )
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -25,6 +48,14 @@ android {
 }
 
 dependencies {
+    if (withFirebase) {
+        implementation(platform("com.google.firebase:firebase-bom:33.16.0"))
+        implementation("com.google.firebase:firebase-auth")
+        implementation("androidx.credentials:credentials:1.3.0")
+        implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+        implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+        implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
+    }
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20250517")
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
