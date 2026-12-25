@@ -339,6 +339,10 @@ private fun QuranApp(
         onDispose { unsubscribe?.invoke() }
     }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    // Only a launcher start can schedule the tour. A reminder takes priority.
+    var showTour by rememberSaveable {
+        mutableStateOf(opening != null && !preferences.getBoolean("tour_seen", false))
+    }
     val hitMap = repository.hitMap
     var reciter by remember {
         mutableStateOf(Reciter.fromKey(preferences.getString("reciter", null)))
@@ -725,6 +729,7 @@ private fun QuranApp(
     val dailyBanner: @Composable () -> Unit = if (surahs.isEmpty()) ({}) else
         rememberDailyAyahBanner(repository, settings, surahs, downloads, reciter, luna, openDaily) {
             if (selected != null) backToIndex()
+            showTour = false
             showSettings = false
             if (searchInput != null) closeSearch()
             dailyOpened()
@@ -1012,7 +1017,14 @@ private fun QuranApp(
     }
 
     // Keep the underlying list composed so Back restores the exact reading position.
+    if (showTour && opening == null && !openDaily) {
+        GlossaTour {
+            preferences.edit { putBoolean("tour_seen", true) }
+            showTour = false
+        }
+    }
     if (showSettings) AppSettingsPage(settings, luna, back = { showSettings = false },
+        openTour = { showTour = true },
         bookmarkActions = {
             BookmarkActions(repository, bookmarks) { imported ->
                 val merged = bookmarks + imported

@@ -48,6 +48,13 @@
     <string name="github_unavailable">GitHub tidak dapat dibuka. Pastikan peramban tersedia.</string>
     <string name="version">Versi %1$s</string>
     <string name="release_date">Dirilis pada 1 Ramadan 1448 H</string>
+    <string name="tour_name">Tur Glossa AI</string>
+    <string name="tour_skip">Lewati</string>
+    <string name="tour_next">Lanjut</string>
+    <string name="tour_done">Selesai</string>
+    <string name="tour_daily">Ketuk banner Ayat Hari Ini untuk mendengarkan ayat dan membaca terjemahannya. Pilih Glossa AI untuk melihat kaitannya dengan topik hari ini.</string>
+    <string name="tour_search">Buka pencarian dan ketuk G. untuk mencari berdasarkan makna. Coba ketik “%1$s”, lalu tekan Cari.</string>
+    <string name="tour_chat">Tekan lama ayat di mushaf, lalu buka tab Glossa AI. Coba tanyakan “Apa pesan utama ayat ini?”</string>
     <string name="index_caption">EDISI AL-QUR\'AN</string>
     <string name="surah_tab">SURAH</string>
     <string name="juz_tab">JUZ</string>
