@@ -6,17 +6,6 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DailyAyahTest {
-    @Test fun manualTestUsesItsOwnNotificationAndStillRequiresPermission() {
-        assertNotEquals(DailyAlert.Scheduled.notificationId, DailyAlert.Test.notificationId)
-        for (alert in DailyAlert.entries) {
-            assertFalse(alert.canPost(enabled = false, allowed = true, due = true))
-            assertFalse(alert.canPost(enabled = true, allowed = false, due = true))
-            assertTrue(alert.canPost(enabled = true, allowed = true, due = true))
-        }
-        assertTrue(DailyAlert.Test.canPost(enabled = true, allowed = true, due = false))
-        assertFalse(DailyAlert.Scheduled.canPost(enabled = true, allowed = true, due = false))
-    }
-
     @Test fun remindersFollowLocalCalendarAndCustomTime() {
         val now = ZonedDateTime.parse("2026-12-31T04:59:00+09:00[Asia/Tokyo]")
         val morning = now.plusMinutes(1)

@@ -7,7 +7,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -24,8 +23,6 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import java.util.Locale
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 
 @Composable
 internal fun DailyReminderSetting(settings: AppPreferences) {
@@ -38,8 +35,6 @@ internal fun DailyReminderSetting(settings: AppPreferences) {
     var minute by remember { mutableIntStateOf(reminder.minute) }
     var blocked by rememberSaveable { mutableStateOf(false) }
     var choosing by rememberSaveable { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    var testing by remember { mutableStateOf(false) }
 
     fun enableIfAllowed() {
         blocked = !reminder.allowed()
@@ -99,30 +94,6 @@ internal fun DailyReminderSetting(settings: AppPreferences) {
             style = type.titleSmall, color = colors.onSurface)
         Spacer(Modifier.width(8.dp))
         NextChevron()
-    }
-    if (enabled && !blocked) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = ::openNotificationSettings, modifier = Modifier.weight(1f)) {
-                Text(ui(R.string.daily_popup))
-            }
-            TextButton(enabled = !testing, modifier = Modifier.weight(1f), onClick = {
-                testing = true
-                scope.launch {
-                    try {
-                        if (!reminder.sendTest()) {
-                            blocked = !reminder.allowed()
-                            if (!blocked) Toast.makeText(context, ui(R.string.daily_test_failed), Toast.LENGTH_SHORT).show()
-                        }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        Toast.makeText(context, ui(R.string.daily_test_failed), Toast.LENGTH_SHORT).show()
-                    } finally {
-                        testing = false
-                    }
-                }
-            }) { Text(ui(R.string.daily_test)) }
-        }
     }
     if (choosing) {
         DisposableEffect(context, settings.theme, ui) {
