@@ -1,6 +1,7 @@
 package com.muttaqien.glossaquran
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -18,10 +19,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -58,7 +64,7 @@ private val draftSaver = listSaver<NoteDraft?, String>(
 
 @Composable
 internal fun LibraryPage(
-    notes: StudyNotes, bookmarks: Set<String>, surahs: List<Surah>, modifier: Modifier,
+    notes: StudyNotes, bookmarks: Set<String>, surahs: List<Surah>, settings: AppPreferences, modifier: Modifier,
     readingHeader: @Composable () -> Unit, open: (Surah, Int) -> Unit
 ) {
     var section by rememberSaveable { mutableStateOf(LibrarySection.Notes) }
@@ -145,14 +151,16 @@ internal fun LibraryPage(
     }
     val ui = LocalUi.current
     val density = LocalDensity.current
-    val saved = remember(bookmarks, surahs) { bookmarkEntries(bookmarks, surahs) }
-    val noteGroups = groups
+    val sort = settings.librarySort
+    val newestFirst = if (sort == LibrarySort.DateAdded) settings.bookmarkOrder else emptyList()
+    val saved = remember(bookmarks, surahs, newestFirst) { bookmarkEntries(bookmarks, surahs, newestFirst) }
+    val noteGroups = remember(groups, sort) { groups?.orderedBy(sort) }
     // Both sections share the same scrolling header, just like Surah and Juz.
     LazyColumn(modifier.fillMaxWidth(), state = listState, contentPadding = PaddingValues(bottom = 12.dp)) {
         item("readingHeader") {
             Column {
                 readingHeader()
-                LibraryFilter(section) { next ->
+                LibraryFilter(section, sort, settings::chooseLibrarySort) { next ->
                     if (next != section) {
                         val layout = listState.layoutInfo
                         val header = layout.visibleItemsInfo.firstOrNull { it.key == "readingHeader" }
@@ -221,7 +229,57 @@ private fun EmptyLibrary(message: String) {
 }
 
 @Composable
-private fun LibraryFilter(selected: LibrarySection, onSelect: (LibrarySection) -> Unit) {
+private fun LibraryFilter(
+    selected: LibrarySection, sort: LibrarySort, onSort: (LibrarySort) -> Unit, onSelect: (LibrarySection) -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 18.dp, end = 14.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        LibrarySections(selected, onSelect, Modifier.weight(1f))
+        LibrarySortMenu(sort, onSort)
+    }
+}
+
+@Composable
+private fun LibrarySortMenu(sort: LibrarySort, onSort: (LibrarySort) -> Unit) {
+    val ui = LocalUi.current
+    val tint = MaterialTheme.colorScheme.onSurfaceVariant
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(
+            onClick = { expanded = true },
+            modifier = Modifier.semantics {
+                contentDescription = ui(R.string.library_sort)
+                stateDescription = ui(sort.label)
+            }
+        ) {
+            Canvas(Modifier.size(20.dp)) {
+                val stroke = 1.8.dp.toPx()
+                for (i in 0..2) {
+                    val y = size.height * (0.24f + i * 0.26f)
+                    drawLine(tint, Offset(stroke, y), Offset(size.width * (0.91f - i * 0.22f), y),
+                        strokeWidth = stroke, cap = StrokeCap.Round)
+                }
+            }
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            LibrarySort.entries.forEach { option ->
+                val active = option == sort
+                ChoiceMenuItem(active,
+                    text = { Text(ui(option.label)) },
+                    onClick = {
+                        expanded = false
+                        if (!active) onSort(option)
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibrarySections(selected: LibrarySection, onSelect: (LibrarySection) -> Unit, modifier: Modifier) {
     val ui = LocalUi.current
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(50)
@@ -229,8 +287,8 @@ private fun LibraryFilter(selected: LibrarySection, onSelect: (LibrarySection) -
     val sections = if (LocalLayoutDirection.current == LayoutDirection.Rtl)
         LibrarySection.entries.asReversed() else LibrarySection.entries
     Row(
-        Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 6.dp)
-            .background(colors.surfaceVariant, shape).padding(3.dp).selectableGroup(),
+        modifier.background(colors.surfaceVariant, shape).padding(3.dp)
+            .height(IntrinsicSize.Min).selectableGroup(),
         verticalAlignment = Alignment.CenterVertically
     ) {
         sections.forEach { section ->
@@ -241,7 +299,7 @@ private fun LibraryFilter(selected: LibrarySection, onSelect: (LibrarySection) -
             )
             Text(
                 ui(section.label),
-                Modifier.weight(1f).clip(shape)
+                Modifier.weight(1f).fillMaxHeight().clip(shape)
                     .background(fill)
                     .selectable(active, role = Role.RadioButton) { onSelect(section) }
                     .heightIn(min = 48.dp).wrapContentHeight().padding(horizontal = 8.dp, vertical = 6.dp),
@@ -255,7 +313,7 @@ private fun LibraryFilter(selected: LibrarySection, onSelect: (LibrarySection) -
 }
 
 @Composable
-private fun NotesRetry(retry: () -> Unit) {
+internal fun NotesRetry(retry: () -> Unit) {
     val ui = LocalUi.current
     Text(ui(R.string.note_error), Modifier.padding(16.dp))
     TextButton(onClick = retry) { Text(ui(R.string.retry)) }

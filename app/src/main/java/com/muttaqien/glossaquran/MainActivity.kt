@@ -45,8 +45,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -77,6 +75,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -147,6 +146,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
@@ -380,7 +380,7 @@ private fun QuranApp(
     val night = settings.theme == ReadingTheme.Dark
     val context = androidx.compose.ui.platform.LocalContext.current
     val preferences = remember { context.getSharedPreferences("reader", Context.MODE_PRIVATE) }
-    val luna = remember { LunaAccess(context.applicationContext) }
+    val luna = remember(repository) { LunaAccess(context.applicationContext, repository::studyWords) }
     DisposableEffect(luna) {
         val unsubscribe = luna.observeAccount()
         onDispose { unsubscribe?.invoke() }
@@ -523,11 +523,18 @@ private fun QuranApp(
         }
     }
 
+    fun replaceBookmarks(updated: Set<String>) {
+        bookmarkedTarget?.let { target ->
+            val key = "${target.surah}:${target.ayah}"
+            if (key in bookmarks && key !in updated) bookmarkedTarget = null
+        }
+        settings.saveBookmarks(bookmarks, updated)
+        bookmarks = updated
+    }
+
     fun toggleBookmark(surah: Int, ayah: Int) {
         val key = "$surah:$ayah"
-        bookmarks = if (key in bookmarks) bookmarks - key else bookmarks + key
-        if (bookmarkedTarget == VerseReference(surah, ayah) && key !in bookmarks) bookmarkedTarget = null
-        preferences.edit { putStringSet("bookmarks", bookmarks) }
+        replaceBookmarks(if (key in bookmarks) bookmarks - key else bookmarks + key)
     }
 
     fun shareAyah(surah: Surah, ayah: Ayah, sourceChapter: Chapter?, choice: TranslationLanguage = language) {
@@ -572,6 +579,10 @@ private fun QuranApp(
             listError = UiMessage(R.string.surahs_error)
         }
     }
+    // Restore saved editions during the opening, off the UI thread and without network access.
+    LaunchedEffect(repository, surahs) {
+        if (surahs.isNotEmpty()) repository.translationsReady()
+    }
     LaunchedEffect(selected?.number, openRevision, chapterRetry, surahs) {
         val surah = selected ?: return@LaunchedEffect
         if (surahs.isEmpty()) return@LaunchedEffect
@@ -590,15 +601,17 @@ private fun QuranApp(
         }
         if (audioError != null) chromeVisible = true
     }
-    LaunchedEffect(mode, currentPage, selected?.number, chapter, chapterError, pageTranslationRetry, surahs) {
+    LaunchedEffect(mode, currentPage, selected?.number, openRevision, chapterRetry, pageTranslationRetry, surahs) {
         if (mode != 1 || surahs.isEmpty() || pageTranslations.isNotEmpty()) return@LaunchedEffect
         val selectedSurah = selected ?: return@LaunchedEffect
-        val selectedChapter = chapter
-        if (selectedChapter == null && chapterError == null) return@LaunchedEffect
         pageTranslationError = null
         val references = hitMap.versesOn(currentPage)
         val chapters = availablePageChapters(references) { number ->
-            if (number == selectedSurah.number) selectedChapter else repository.chapter(number)
+            // Start other surahs immediately, while the reader loads its selected chapter.
+            if (number != selectedSurah.number) repository.chapter(number)
+            else snapshotFlow { chapter to chapterError }.first { (ready, error) ->
+                ready != null || error != null
+            }.first
         }
         val cards = references.mapNotNull { reference ->
             val source = chapters[reference.surah] ?: return@mapNotNull null
@@ -1139,13 +1152,13 @@ private fun QuranApp(
         },
         openTour = { showTour = true },
         bookmarkActions = {
-            BookmarkActions(repository, bookmarks) { imported ->
+            BookmarkActions(repository, bookmarks, settings.bookmarkOrder, clear = { expected ->
+                check(bookmarks == expected)
+                replaceBookmarks(emptySet())
+            }) { imported ->
                 val merged = bookmarks + imported
                 val added = merged.size - bookmarks.size
-                if (added > 0) {
-                    preferences.edit { putStringSet("bookmarks", merged) }
-                    bookmarks = merged
-                }
+                if (added > 0) replaceBookmarks(merged)
                 added
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -1177,14 +1190,14 @@ private fun QuranApp(
                     var choosing by remember { mutableStateOf(false) }
                     Box {
                         TextButton(onClick = { choosing = true }) {
-                            Text("$hint  ▾")
+                            Text(hint, Modifier.weight(1f, fill = false))
+                            DisclosureArrow(tint = LocalContentColor.current)
                         }
                         DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
                             rangeOptions.forEach { first ->
                                 val option = surahs.first { it.number == first.surah }
-                                DropdownMenuItem(
+                                ChoiceMenuItem(targetSurah == option,
                                     text = { Text(option.displayName(ui.language)) },
-                                    trailingIcon = { if (targetSurah == option) Text("✓") },
                                     onClick = { choosing = false; selectRangeSurah(first) }
                                 )
                             }
@@ -1194,23 +1207,31 @@ private fun QuranApp(
                     Text(hint, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                 }
                 Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(
-                        value = rangeStartInput,
-                        onValueChange = { rangeStartInput = it.filter { digit -> digit.isDigit() }.take(3) },
-                        label = { Text(ui(R.string.from_ayah)) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = rangeEndInput,
-                        onValueChange = { rangeEndInput = it.filter { digit -> digit.isDigit() }.take(3) },
-                        label = { Text(ui(R.string.to_ayah)) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val start = ui(R.string.from_ayah)
+                    val end = ui(R.string.to_ayah)
+                    val field: @Composable (String, String, Modifier, (String) -> Unit) -> Unit =
+                        { label, value, modifier, change ->
+                            OutlinedTextField(
+                                value = value,
+                                onValueChange = { change(it.filter(Char::isDigit).take(3)) },
+                                label = { Text(label) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true, modifier = modifier
+                            )
+                        }
+                    if (labelsFit(listOf(start, end), MaterialTheme.typography.bodyLarge,
+                            (maxWidth - 12.dp) / 2 - 32.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            field(start, rangeStartInput, Modifier.weight(1f)) { rangeStartInput = it }
+                            field(end, rangeEndInput, Modifier.weight(1f)) { rangeEndInput = it }
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            field(start, rangeStartInput, Modifier.fillMaxWidth()) { rangeStartInput = it }
+                            field(end, rangeEndInput, Modifier.fillMaxWidth()) { rangeEndInput = it }
+                        }
+                    }
                 }
                 if (!validRange) {
                     Text(ui(R.string.range_error, count), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
@@ -1226,6 +1247,7 @@ private fun QuranApp(
                         playReference(VerseReference(targetSurah.number, range.first + 1), range)
                     },
                     enabled = validRange && canStart,
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.actionFill),
                     modifier = Modifier.align(AbsoluteAlignment.Right).heightIn(min = 48.dp)
                 ) {
                     Text(ui(R.string.play_range))
@@ -1256,13 +1278,17 @@ private fun QuranApp(
                     Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                     fontWeight = FontWeight.Bold
                 )
+                var words by remember { mutableStateOf<List<MorphologyWord>?>(null) }
+                LaunchedEffect(reference) { words = repository.studyWords(reference) }
                 AyahStudyPanel(
-                    ayah.morphology,
+                    words,
                     Modifier.weight(1f, fill = false),
                     panelSize = panelSize,
                     onOpenWord = { index ->
                         val title = "${surah.displayName(ui.language)} · $referenceLabel · ${ui(R.string.word, index + 1)}"
-                        context.startActivity(GrammarActivity.intent(context, title, ayah.morphology[index]))
+                        words?.getOrNull(index)?.let { word ->
+                            context.startActivity(GrammarActivity.intent(context, title, word))
+                        }
                     },
                     lunaPage = { active, viewport ->
                         key(luna.keyVersion) { LunaChat(luna, surah, ayah, active, viewport) }
@@ -1320,11 +1346,14 @@ private fun RangeRepeatSelector(totalPlays: Int?, onSelect: (Int?) -> Unit) {
     val options = listOf(1, 2, 3, 5, 10, null)
     val selector: @Composable () -> Unit = {
         Box {
-            TextButton(onClick = { expanded = true }) { Text("${label(totalPlays)}  ▾") }
+            TextButton(onClick = { expanded = true }) {
+                Text(label(totalPlays), Modifier.weight(1f, fill = false))
+                DisclosureArrow(tint = LocalContentColor.current)
+            }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 options.forEach { count ->
-                    DropdownMenuItem(
-                        text = { Text(if (count == totalPlays) "✓  ${label(count)}" else label(count)) },
+                    ChoiceMenuItem(count == totalPlays,
+                        text = { Text(label(count)) },
                         onClick = {
                             onSelect(count)
                             expanded = false
@@ -1337,8 +1366,9 @@ private fun RangeRepeatSelector(totalPlays: Int?, onSelect: (Int?) -> Unit) {
     val title = ui(R.string.repeat_range)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // Reserve the longest count so choosing another repeat keeps Play in place.
-        val fits = labelsFit(listOf(title) + options.map { "${label(it)}  ▾" },
-            MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), maxWidth / 2 - 8.dp)
+        val fits = labelsFit(listOf(title), MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+            maxWidth / 2 - 8.dp) && labelsFit(options.map(::label), MaterialTheme.typography.labelLarge,
+            maxWidth / 2 - 44.dp)
         if (fits) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f), fontWeight = FontWeight.Medium)
@@ -1423,7 +1453,7 @@ private fun IndexScreen(
                 1 -> {
                     JuzList(openJuz, openSectionPage, Modifier.weight(1f), readingHeader)
                 }
-                else -> LibraryPage(luna.notes, bookmarks, surahs, Modifier.weight(1f), readingHeader, openBookmarked)
+                else -> LibraryPage(luna.notes, bookmarks, surahs, settings, Modifier.weight(1f), readingHeader, openBookmarked)
             }
         }
     }
@@ -1508,7 +1538,7 @@ private fun JuzList(
                         val tint = if (expanded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                         Text(ui(R.string.hizb_label), color = tint)
                         Spacer(Modifier.size(6.dp))
-                        Text("▾", Modifier.graphicsLayer { rotationZ = angle }, fontSize = 14.sp, color = tint)
+                        DisclosureArrow(Modifier.graphicsLayer { rotationZ = angle }, tint)
                     }
                 }
                 transition.AnimatedVisibility(
@@ -1565,7 +1595,7 @@ internal fun SurahRow(surah: Surah, open: () -> Unit) {
                     Text(
                         ui(R.string.verse_count, surah.ayahCount,
                             ui(if (surah.revelationType == "Meccan") R.string.meccan else R.string.medinan)),
-                        fontSize = 12.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                        fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -1592,7 +1622,34 @@ internal fun SurahRow(surah: Surah, open: () -> Unit) {
     HorizontalDivider(Modifier.padding(horizontal = 22.dp), color = MaterialTheme.colorScheme.outlineVariant)
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ReaderTitle(surah: Surah, modifier: Modifier) {
+    val latin = LocalUi.current.language != AppLanguage.Arabic
+    val nameStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+    val arabicStyle = TextStyle(
+        fontFamily = QuranArabicFont, fontWeight = FontWeight.SemiBold,
+        fontSize = 19.sp, letterSpacing = 0.sp, textDirection = TextDirection.Rtl
+    )
+    val measure = rememberTextMeasurer()
+    BoxWithConstraints(modifier.semantics(mergeDescendants = true) {}, contentAlignment = Alignment.Center) {
+        val name = surah.name + " —"
+        val inline = latin && measure.measure(name, nameStyle, softWrap = false).size.width +
+            measure.measure(surah.arabicName, arabicStyle, softWrap = false).size.width +
+            with(LocalDensity.current) { 6.dp.roundToPx() } <= constraints.maxWidth
+        if (inline) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(name, style = nameStyle, color = TextWhite)
+                Text(surah.arabicName, style = arabicStyle, color = TextWhite)
+            }
+        } else {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                if (latin) Text(surah.name, style = nameStyle, color = TextWhite, textAlign = TextAlign.Center)
+                Text(surah.arabicName, style = arabicStyle, color = TextWhite, textAlign = TextAlign.Center)
+            }
+        }
+    }
+}
+
 @Composable
 private fun ReaderHeader(
     surah: Surah, back: () -> Unit, openSettings: () -> Unit,
@@ -1608,27 +1665,7 @@ private fun ReaderHeader(
     Surface(color = SurfaceBlack) {
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             BackButton(ui(R.string.back_to_index), back)
-            FlowRow(
-                modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {},
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
-            ) {
-                if (ui.language != AppLanguage.Arabic) {
-                    Text(
-                        "${surah.name}\u00A0—", Modifier.align(Alignment.CenterVertically),
-                        color = TextWhite, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center
-                    )
-                }
-                Text(
-                    surah.arabicName,
-                    Modifier.align(Alignment.CenterVertically),
-                    color = TextWhite, textAlign = TextAlign.Center,
-                    style = TextStyle(
-                        fontFamily = QuranArabicFont, fontWeight = FontWeight.SemiBold,
-                        fontSize = 19.sp, letterSpacing = 0.sp,
-                        textDirection = TextDirection.Rtl
-                    )
-                )
-            }
+            ReaderTitle(surah, Modifier.weight(1f))
             Box {
                 MenuButton(ui(R.string.reader_menu)) { menuPage = 0; expanded = true }
                 DropdownMenu(expanded = expanded, onDismissRequest = { closeMenu() }) {
@@ -1636,9 +1673,8 @@ private fun ReaderHeader(
                         1 -> {
                             DropdownMenuItem(text = { Text(ui(R.string.back_to_menu)) }, onClick = { menuPage = 0 })
                             Reciter.entries.forEach { item ->
-                                DropdownMenuItem(
+                                ChoiceMenuItem(item == reciter,
                                     text = { Text(item.label) },
-                                    trailingIcon = { if (item == reciter) Text("✓", color = Brand) },
                                     onClick = { closeMenu(); onReciterSelect(item) }
                                 )
                             }
@@ -1647,7 +1683,7 @@ private fun ReaderHeader(
                             DropdownMenuItem(text = { Text(ui(R.string.back_to_menu)) }, onClick = { menuPage = 0 })
                             TranslationLanguage.entries.forEach { value ->
                                 val label = ui(value.label)
-                                DropdownMenuItem(text = { Text("${if (value == language) "✓  " else ""}$label") },
+                                ChoiceMenuItem(value == language, text = { Text(label) },
                                     onClick = { closeMenu(); onLanguageSelect(value) })
                             }
                         }
@@ -1881,8 +1917,7 @@ private fun ArabicDisclosure(
     ) {
         Text(ui(if (expanded) R.string.hide_arabic else R.string.show_arabic),
             Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = tint)
-        Text("▾", color = tint, fontSize = 16.sp,
-            modifier = Modifier.clearAndSetSemantics {}.graphicsLayer { rotationZ = 180f * progress.value })
+        DisclosureArrow(Modifier.graphicsLayer { rotationZ = 180f * progress.value })
     }
     if (expanded || visible) {
         val reveal = Modifier
@@ -1898,7 +1933,7 @@ private fun ArabicDisclosure(
                 Icon(
                     painterResource(R.drawable.ic_ayah_listen),
                     ui(if (listening) R.string.stop else R.string.listen),
-                    Modifier.size(32.dp).background(DarkLine, CircleShape).padding(7.dp),
+                    Modifier.size(30.dp).background(DarkLine, CircleShape).padding(7.dp),
                     tint = if (canListen) TextWhite else TextWhite.copy(alpha = 0.55f)
                 )
             }
@@ -2063,7 +2098,10 @@ private fun PlayerBar(
                 IconButton(onClick = onPrevious, enabled = canGoPrevious) {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, ui(R.string.previous_verse))
                 }
-                Button(onClick = onToggle, enabled = !audioLoading && (!player.loading || listening)) {
+                Button(
+                    onClick = onToggle, enabled = !audioLoading && (!player.loading || listening),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.actionFill)
+                ) {
                     Text(if (player.playing && !listening) ui(R.string.pause) else ui(R.string.play))
                 }
                 IconButton(onClick = onNext, enabled = canGoNext) {

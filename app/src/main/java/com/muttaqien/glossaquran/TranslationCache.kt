@@ -11,8 +11,33 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
+
+// Serialize only loads for the same surah. A slow download for one must never
+// hold up a different surah on the same page. Failures and cancellations are retryable.
+internal class RecentChapters {
+    private val locks = List(114) { Mutex() }
+    private val chapters = LinkedHashMap<Int, Chapter>(8, 0.75f, true)
+
+    @Synchronized fun peek(number: Int): Chapter? = chapters[number]
+
+    suspend fun get(number: Int, load: suspend () -> Chapter): Chapter {
+        peek(number)?.let { return it }
+        return locks[number - 1].withLock {
+            peek(number)?.let { return@withLock it }
+            val loaded = load()
+            currentCoroutineContext().ensureActive()
+            synchronized(this) {
+                chapters[number] = loaded
+                if (chapters.size > 8) chapters.remove(chapters.keys.first())
+            }
+            loaded
+        }
+    }
+}
 
 // All callers run on IO. Read and validate the local copy before checking connectivity.
 internal class TranslationCache(

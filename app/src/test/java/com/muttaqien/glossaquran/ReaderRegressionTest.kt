@@ -3,6 +3,7 @@ package com.muttaqien.glossaquran
 import android.content.Intent
 import android.view.KeyEvent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextLinkStyles
@@ -60,6 +61,16 @@ class ReaderRegressionTest {
         }
     }
 
+    @Test fun selectedStudyTabStaysValidIfMorphologyIsUnavailableAfterLoading() {
+        val all = StudyTab.forAyah(true)
+        val compact = StudyTab.forAyah(false)
+        for (page in all.indices) {
+            assertEquals(page, StudyTab.visibleIndex(page, all))
+            val tab = compact[StudyTab.visibleIndex(page, compact)]
+            assertEquals(if (page == 0) StudyTab.Translation else StudyTab.GlossaAI, tab)
+        }
+    }
+
     @Test fun pageSurfacesFollowTheThemeAndKeepBothTextLevelsReadable() {
         fun contrast(a: Color, b: Color): Float {
             val high = maxOf(a.luminance(), b.luminance())
@@ -68,13 +79,18 @@ class ReaderRegressionTest {
         }
         for (theme in ReadingTheme.entries) {
             val colors = readerPalette(theme)
+            assertTrue(theme.name, contrast(colors.actionFill, colors.onPrimary) >= 4.5f)
             val surfaces = listOf(colors.background, colors.surface, colors.surfaceContainer,
-                colors.surfaceVariant, colors.surfaceBright)
+                colors.surfaceVariant, colors.surfaceBright, colors.surfaceContainerLow,
+                colors.surfaceContainerHigh, colors.surfaceContainerHighest)
             for (surface in surfaces) {
                 assertEquals(theme.name, theme == ReadingTheme.Dark, surface.luminance() < 0.5f)
                 assertTrue(theme.name, contrast(surface, colors.onSurface) >= 4.5f)
                 assertTrue(theme.name, contrast(surface, colors.onSurfaceVariant) >= 4.5f)
             }
+        }
+        for (shade in bannerShade) {
+            assertTrue(contrast(Color.White, shade.compositeOver(Color.White)) >= 4.5f)
         }
         val light = readerPalette(ReadingTheme.Light).background
         val sepia = readerPalette(ReadingTheme.Sepia).background
@@ -153,7 +169,20 @@ class ReaderRegressionTest {
         val verses = Regex("\"([^\"]+)\"").findAll(text).map { it.groupValues[1] }.toList()
         init { assertEquals(6236, verses.size) }
         val concepts = ConceptIndex.read(assets.resolve("concepts.dat").inputStream(), chapters, verses)
-        fun finder(online: () -> Boolean = { true }) = AyahFinder(chapters, verses.map(::SearchText), { concepts }, online)
+        fun finder(online: () -> Boolean = { true }) = AyahFinder(chapters, { verses.map(::SearchText) }, { concepts }, online)
+    }
+
+    @Test fun aiSearchDispatchesBeforeLoadingTheCorpusAndStillVerifiesTheResult() = runBlocking {
+        var sent = false
+        val finder = AyahFinder(listOf(Surah(1, "", "", 1, "")), {
+            assertTrue(sent)
+            listOf(SearchText("بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ"))
+        }, { error("Unexpected concept scan") }, { true })
+        val result = finder.find("opening words", { error("Unexpected translation scan") }) {
+            sent = true
+            listOf(AyahCandidate("1:1", "بسم الله الرحمن"))
+        }
+        assertEquals(VerseReference(1, 1), result.destination)
     }
 
     @Test fun aiSearchUsesLocalParallelVersesAndReferencesWithoutApi() = runBlocking {
@@ -331,6 +360,47 @@ class ReaderRegressionTest {
         assertEquals(listOf("1:7", "2:2", "2:10", "2:255", "114:6"),
             rows.map { (surah, ayah) -> "${surah.number}:$ayah" })
         assertTrue(bookmarkEntries(emptySet(), chapters).isEmpty())
+    }
+
+    @Test fun dateOrderKeepsLegacyBookmarksInMushafOrderAndMovesOnlyNewEntries() {
+        val chapters = listOf(Surah(1, "", "", 7, ""), Surah(2, "", "", 286, ""))
+        val legacy = setOf("2:10", "2:2", "1:7")
+        var keys = legacy
+        var order = emptyList<String>()
+        fun save(updated: Set<String>) {
+            order = updatedBookmarkOrder(order, keys, updated)
+            keys = updated
+        }
+        fun displayed(recent: List<String>) = bookmarkEntries(keys, chapters, recent)
+            .map { (surah, verse) -> "${surah.number}:$verse" }
+        save(legacy + "2:255")
+        save(keys + "1:2")
+        assertEquals(listOf("1:2", "2:255", "1:7", "2:2", "2:10"), displayed(order))
+        assertEquals(listOf("1:2", "1:7", "2:2", "2:10", "2:255"), displayed(emptyList()))
+        save(keys - "2:255")
+        assertEquals(listOf("1:2"), order)
+        save(keys + "2:255")
+        assertEquals(listOf("2:255", "1:2"), order)
+        assertEquals(displayed(order), displayed(order + listOf("1:2", "2:8", "bad")))
+        val file = BookmarkBackup.encode(keys, order)
+        val restored = BookmarkBackup.read(file.inputStream(), chapters)
+        assertEquals(displayed(order), restored.toList())
+        save(keys + restored)
+        assertEquals(listOf("2:255", "1:2"), order)
+        save(keys + setOf("1:3", "1:2", "2:1"))
+        assertEquals(listOf("1:3", "2:1", "2:255", "1:2"), order)
+    }
+
+    @Test fun clearingBookmarksResetsDateOrderAndTheBackupCanStillBeRestored() {
+        val chapters = listOf(Surah(1, "", "", 7, ""))
+        val saved = linkedSetOf("1:1", "1:3", "1:2")
+        val order = listOf("1:3", "1:2", "1:1")
+        val backup = BookmarkBackup.encode(saved, order)
+        val cleared = updatedBookmarkOrder(order, saved, emptySet())
+        assertTrue(cleared.isEmpty())
+        val restored = BookmarkBackup.read(backup.inputStream(), chapters)
+        assertEquals(saved, restored)
+        assertEquals(order, updatedBookmarkOrder(cleared, emptySet(), restored))
     }
 
     @Test fun bookmarkBackupsRoundTripAndMergeWithoutDuplicates() {
@@ -623,6 +693,20 @@ class ReaderRegressionTest {
         assertEquals("ID", both.source)
         assertTrue(index.find(SearchQuery(" "), TranslationLanguage.Both).isEmpty())
         assertTrue(index.find(SearchQuery("missing"), TranslationLanguage.Both).isEmpty())
+    }
+
+    @Test fun abandonedScansStopAndPreparedSearchKeepsTheSameHighlight() {
+        val text = SearchText("A  KIND\tword")
+        val index = SearchIndex(listOf(Surah(1, "", "", 1, "")),
+            english = TranslationBook("EN", listOf(text)))
+        val cancelled = kotlinx.coroutines.Job().apply { cancel() }
+        val query = SearchQuery("kind word")
+        assertThrows(CancellationException::class.java) {
+            index.find(query, TranslationLanguage.Both, cancelled)
+        }
+        text.prepare()
+        val result = index.find(query, TranslationLanguage.Both).single()
+        assertEquals("KIND\tword", result.text.substring(result.match))
     }
 
     @Test fun searchHighlightPreservesMarksAndWhitespace() {

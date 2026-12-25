@@ -79,6 +79,9 @@
     <string name="daily_economics">Ekonomi</string>
     <string name="daily_politics">Politik</string>
     <string name="daily_arts">Seni</string>
+    <string name="library_sort">Urutkan berdasarkan</string>
+    <string name="library_date_added">Tanggal ditambahkan</string>
+    <string name="library_location">Urutan dalam Al-Qur’an</string>
     <string name="library_verse">Ayat %1$d • Juz %2$d</string>
     <string name="verse">Ayat %1$d</string>
     <string name="ayah">Ayat %1$d</string>
@@ -262,6 +265,13 @@
     <string name="bookmark_restore">Pulihkan penanda</string>
     <string name="bookmark_saved">Penanda yang dicadangkan: %1$d</string>
     <string name="bookmark_added">Penanda baru yang ditambahkan: %1$d</string>
+    <string name="bookmark_clear">Hapus semua penanda</string>
+    <string name="notes_clear">Hapus semua catatan</string>
+    <string name="library_clear_warning">Semua item dalam daftar ini akan dihapus secara permanen dari perangkat ini. Berkas cadangan tetap aman.</string>
+    <string name="library_delete_all">Hapus semua</string>
+    <string name="library_cleared">Item yang dihapus: %1$d</string>
+    <string name="library_clear_failed">Daftar ini gagal dikosongkan. Periksa kembali isinya lalu coba lagi.</string>
+    <string name="library_clear_title">%1$s (%2$d)</string>
     <string name="bookmark_file_error">Periksa berkas cadangan Glossa dan izin akses berkas, lalu coba lagi.</string>
     <string name="no_arabic_match">Tidak ada kata Arab yang cocok. Coba tab Terjemahan untuk mencari frasa.</string>
     <string name="arabic_search_error">Teks Arab tidak dapat dimuat untuk pencarian.</string>
@@ -287,7 +297,7 @@
     <string name="notes_saved">Catatan dicadangkan · %1$d</string>
     <string name="notes_added">Catatan baru ditambahkan · %1$d</string>
     <string name="tafsir_context_title">Rujukan tafsir</string>
-    <string name="tafsir_context">Untuk Tanya Jawab Ayat dan Ayat Hari Ini, Glossa AI memilih kutipan yang relevan dari enam kitab tafsir, termasuk karya Ibnu Katsir dan Ath-Thabari. Pencarian AI dan layanan dengan kunci API pribadi tidak menggunakan koleksi ini.</string>
+    <string name="tafsir_context">Tanya Jawab Ayat dan Ayat Hari Ini mengutamakan enam kitab tafsir, termasuk karya Ibnu Katsir dan Ath-Thabari. Model juga memakai pengetahuannya untuk memperjelas makna dan memberi contoh. Pencarian AI dan API pribadi tidak memakai koleksi ini.</string>
     <string name="tafsir_sources">Rujukan jawaban terakhir (%1$d)</string>
     <string name="original_sources">Rujukan asli (%1$d)</string>
     <string name="parallel_passage">Pembahasan terkait · %1$s</string>

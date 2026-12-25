@@ -68,8 +68,33 @@ internal enum class AppLanguage(val tag: String, val label: String, val defaultT
     Indonesian("id", "Indonesia", TranslationLanguage.Indonesian)
 }
 
+internal enum class LibrarySort(val key: String, @StringRes val label: Int) {
+    DateAdded("date", R.string.library_date_added),
+    Location("location", R.string.library_location)
+}
+
 internal class AppPreferences(context: Context) {
     private val prefs = context.getSharedPreferences("reader", Context.MODE_PRIVATE)
+    var librarySort by mutableStateOf(LibrarySort.entries.find { it.key == prefs.getString("library_sort", null) }
+        ?: LibrarySort.Location)
+        private set
+    var bookmarkOrder by mutableStateOf(prefs.getString("bookmark_order", null)
+        ?.split(',')?.filter(String::isNotEmpty).orEmpty())
+        private set
+
+    fun chooseLibrarySort(value: LibrarySort) {
+        librarySort = value
+        prefs.edit { putString("library_sort", value.key) }
+    }
+
+    fun saveBookmarks(previous: Set<String>, updated: Set<String>) {
+        bookmarkOrder = updatedBookmarkOrder(bookmarkOrder, previous, updated)
+        prefs.edit {
+            putStringSet("bookmarks", updated)
+            putString("bookmark_order", bookmarkOrder.joinToString(","))
+        }
+    }
+
     private val storedTheme = prefs.getString("theme", null)
     private val storedLanguage = prefs.getString("app_language", null)?.let { if (it == "ja") "ar" else it }
     var theme by mutableStateOf(ReadingTheme.entries.find { it.key == storedTheme }
@@ -245,20 +270,18 @@ internal fun AppSettingsPage(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text(ui(R.string.volume_nav), style = type.bodyMedium)
+                            Text(ui(R.string.volume_nav), style = type.titleSmall)
                             Text(ui(R.string.volume_nav_hint), Modifier.padding(top = 4.dp),
                                 style = type.bodySmall, color = colors.onSurfaceVariant)
                         }
-                        Switch(settings.volumeNavigation, onCheckedChange = null, modifier = Modifier.scale(0.8f),
-                            colors = SwitchDefaults.colors(checkedTrackColor = colors.primary))
+                        SettingSwitch(settings.volumeNavigation)
                     }
                     HorizontalDivider(color = colors.outlineVariant)
                     Row(Modifier.fillMaxWidth().toggleable(settings.keepAwake, role = Role.Switch,
                         onValueChange = settings::chooseKeepAwake).heightIn(min = 48.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Text(ui(R.string.keep_awake), Modifier.weight(1f).padding(end = 12.dp), style = type.bodyMedium)
-                        Switch(settings.keepAwake, onCheckedChange = null, modifier = Modifier.scale(0.8f),
-                            colors = SwitchDefaults.colors(checkedTrackColor = colors.primary))
+                        Text(ui(R.string.keep_awake), Modifier.weight(1f).padding(end = 12.dp), style = type.titleSmall)
+                        SettingSwitch(settings.keepAwake)
                     }
                 }
                 SettingsGroup(ui(R.string.library)) { bookmarkActions() }
@@ -399,6 +422,13 @@ private fun DailyTopicSetting(settings: AppPreferences) {
             confirmButton = { TextButton(onClick = { choosing = false }) { Text(ui(R.string.cancel)) } }
         )
     }
+}
+
+// The surrounding row owns the click and accessibility state.
+@Composable
+internal fun SettingSwitch(checked: Boolean, enabled: Boolean = true) {
+    Switch(checked, onCheckedChange = null, enabled = enabled, modifier = Modifier.scale(0.8f),
+        colors = SwitchDefaults.colors(checkedTrackColor = MaterialTheme.colorScheme.primary))
 }
 
 @Composable

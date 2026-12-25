@@ -12,6 +12,26 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AiProviderTest {
+    @Test fun clearingNotesRequiresTheSameNonemptyInventoryThatWasConfirmed() {
+        val confirmed = NoteInventory(count = 3, revision = 4L)
+        assertTrue(confirmed.canClear(confirmed.copy()))
+        assertFalse(confirmed.canClear(confirmed.copy(count = 4)))
+        // A new answer can replace a deleted note without changing the count.
+        assertFalse(confirmed.canClear(confirmed.copy(revision = 6L)))
+        val empty = NoteInventory(count = 0, revision = 7L)
+        assertFalse(empty.canClear(empty))
+    }
+
+    @Test fun libraryUsesTheMostRecentlyAddedNoteForEachAyahWithoutChangingCounts() {
+        val first = NoteGroup(VerseReference(2, 2), count = 5, lastAdded = 7L)
+        val second = NoteGroup(VerseReference(2, 10), count = 1, lastAdded = 2L)
+        val last = NoteGroup(VerseReference(10, 1), count = 2, lastAdded = 9L)
+        val groups = listOf(first, second, last)
+        assertEquals(listOf(last, first, second), groups.orderedBy(LibrarySort.DateAdded))
+        assertEquals(listOf(first, second, last), groups.orderedBy(LibrarySort.Location))
+        assertTrue(emptyList<NoteGroup>().orderedBy(LibrarySort.DateAdded).isEmpty())
+    }
+
     @Test fun editingKeepsIdentityHiddenCitationAndOriginalUntilSaved() {
         val original = StudyNote(VerseReference(2, 153), "Patience • 2:153", "Original")
         val bodyOnly = original.edited("Patience", "Patience", "  New body  ")
@@ -98,6 +118,41 @@ class AiProviderTest {
         val done = stream + "\ndata: {\"type\":\"response.completed\"}"
         readLunaStream(done.reader().buffered(), emptyList()) { replies.add(it) }
         assertEquals(listOf("Reading"), replies.mapNotNull { it.noteTitle })
+    }
+
+    @Test fun fixedLanguagePreviewWaitsForTheEntireAnswerAndNeverCreatesAPartialNote() = runBlocking {
+        val text = "The word \"peace\", in this verse, means peace."
+        val raw = JSONObject.quote(text)
+        val parts = listOf("{\"answer\":" + raw.substringBefore(",") + ",",
+            raw.substringAfter(","), ",\"save_as_note\":true,", "\"note_title\":\"Peace\"}")
+        val body = parts.joinToString("\n") { delta ->
+            "data: " + JSONObject().put("type", "response.output_text.delta").put("delta", delta)
+        }
+        val previews = mutableListOf<String>()
+        val replies = mutableListOf<LunaReply>()
+        try {
+            readLunaStream(body.reader().buffered(), emptyList(), { previews.add(it) }) { replies.add(it) }
+            fail("Expected an incomplete response")
+        } catch (_: LunaFailure) {
+            assertEquals(listOf(text), previews)
+            assertTrue(replies.isEmpty())
+        }
+    }
+
+    @Test fun wrongLanguageDoesNotFlashBeforeTheFinalCheck() = runBlocking {
+        val result = """{"answer":"Ini adalah pesan utama dalam ayat ini.","save_as_note":false,"note_title":""}"""
+        val client = LunaClient(AiProvider.OpenAI, { keys.getValue(AiProvider.OpenAI) }, { url ->
+            FakeConnection(url, response(AiProvider.OpenAI, result, true))
+        }, studyWords = { emptyList() }) { "" }
+        val seen = mutableListOf<LunaReply>()
+        try {
+            client.answer(Surah(2, "", "", 286, ""), Ayah(1, 8, 2, 1, "", "", ""),
+                LunaLanguage.English, emptyList(), "What does this mean?", false).toList(seen)
+            fail("Expected language mismatch")
+        } catch (error: LunaFailure) {
+            assertEquals(R.string.reply_mismatch, error.notice.id)
+            assertTrue(seen.isEmpty())
+        }
     }
 
     @Test fun noteBackupPreservesUnicodeAndRejectsInvalidOrIncompleteFiles() {
@@ -248,7 +303,17 @@ class AiProviderTest {
         assertFalse(calls.last().sent.toString("UTF-8").contains("[T1]"))
         result.put("answer", "This is a test. [T2]")
         assertTrue(runCatching { answer() }.isFailure)
-        result.put("answer", "I could not find enough support.").put("grounding", "insufficient")
+        result.put("answer", "This is a test. [T1]\n\nHere is a related point.").put("supplemented", true)
+        val mixed = answer()
+        assertEquals("This is a test.\n\nHere is a related point.", mixed.answer)
+        assertEquals(listOf(reference), mixed.sources)
+        result.remove("grounding")
+        result.put("answer", "Here is a related point.").put("references", JSONArray())
+        val independent = answer()
+        assertTrue(independent.sources.isEmpty())
+        assertEquals("Here is a related point.", independent.answer)
+        assertEquals("Reading", independent.noteTitle)
+        result.put("answer", "This is a reply from the previous server.").put("grounding", "insufficient")
         assertNull(answer().noteTitle)
     }
 
@@ -400,6 +465,9 @@ class AiProviderTest {
                     else -> response(provider, reply, true)
                 }
                 FakeConnection(url, result).also { calls.add(it) }
+            }, studyWords = { ref ->
+                assertEquals(VerseReference(2, 21), ref)
+                listOf(MorphologyWord("لفظ", "selected gloss", "selected grammar"))
             }) { "glossary" }
             client.test(null)
             assertEquals(provider.modelUrl, calls.single().url.toString())
@@ -414,13 +482,19 @@ class AiProviderTest {
                 precedingArabic = listOf("before1", "before2"), followingArabic = listOf("after1", "after2"))
             val turns = listOf(LunaTurn("prior", "The main message is patience."))
             val responses = client.answer(chapter, ayah, LunaLanguage.English, turns, "What is the message?", true).toList()
-            assertEquals(LunaReply("Patience brings peace.", listOf("How does patience help?", "Why use this verb form?"), "Patience"), responses.single())
+            assertEquals(LunaReply("Patience brings peace.", listOf("How does patience help?", "Why use this verb form?"), "Patience"), responses.last())
+            if (provider == AiProvider.OpenAI) {
+                assertEquals(listOf(LunaReply("Patience brings peace.")), responses.dropLast(1))
+            } else assertEquals(1, responses.size)
             val chat = calls.last().sent.toString("UTF-8")
             for (term in listOf("selected", "2:19", "2:23", "before1", "after2", "prior", "translationEN", "follow_ups", "main_message", "arabic_wording")) {
                 assertTrue(term, chat.contains(term))
             }
+            assertTrue(chat.contains("selected gloss") && chat.contains("selected grammar"))
             assertFalse(chat.contains("translationID"))
             assertTrue(chat.contains("everyday language"))
+            assertTrue(chat.contains("well-established general knowledge"))
+            assertTrue(chat.contains("Skip stock refusals"))
             assertTrue(chat.contains("without direct quotations"))
             val body = JSONObject(chat)
             when (provider) {
@@ -436,8 +510,10 @@ class AiProviderTest {
             }
             val disabled = client.answer(chapter, ayah, LunaLanguage.English, turns,
                 "Explain the Arabic wording.", false).toList()
-            assertTrue(disabled.single().followUps.isEmpty())
+            assertTrue(disabled.isNotEmpty() && disabled.all { it.followUps.isEmpty() })
             val grammar = calls.last().sent.toString("UTF-8")
+            assertTrue(grammar.contains("selected grammar"))
+            assertFalse(grammar.contains("selected gloss"))
             assertFalse(grammar.contains("translationEN"))
             assertFalse(grammar.contains("The main message is patience."))
             assertFalse(grammar.contains("follow_ups"))
@@ -467,7 +543,7 @@ class AiProviderTest {
             val client = LunaClient(provider, { key }, { url ->
                 calls++
                 FakeConnection(url, "", 401)
-            }) { "" }
+            }, studyWords = { error("Unexpected morphology lookup") }) { "" }
             val failure = assertThrows(LunaFailure::class.java) { runBlocking { client.findAyahs("query") } }
             assertEquals(R.string.api_key_rejected, failure.notice.id)
             assertEquals(1, calls)

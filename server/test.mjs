@@ -34,7 +34,12 @@ function fixture(options = {}) {
       const job = queue.then(async () => {
         const writes = new Map();
         const result = await fn({
-          get: async key => ({ data: () => structuredClone(rows.get(key)) }),
+          getAll: async (...keys) => {
+            assert.equal(keys.length, 2);
+            assert.match(keys[0], /^glossaAccounts\//);
+            assert.match(keys[1], /^glossaWeeks\//);
+            return keys.map(key => ({ data: () => structuredClone(rows.get(key)) }));
+          },
           set: (key, value) => writes.set(key, structuredClone(value))
         });
         for (const [key, value] of writes) rows.set(key, value);
@@ -324,23 +329,73 @@ test('local retrieval is verse-scoped and respects editorial constraints', () =>
   assert.ok(parts.every(s => s.excerpt.length <= 460 && text.startsWith(s.excerpt, s.offset)));
 });
 
-test('missing evidence, named works and context-only passages cannot silently fall back to model memory', async () => {
+test('missing index keeps the public smoke image closed for study but not search', async () => {
   const closed = fixture({ index: undefined });
   assert.equal((await closed.run('chat', chat)).body.error, 'knowledge_unavailable');
   assert.equal((await closed.run('search', search)).status, 200);
   assert.equal(closed.calls.length, 1);
-  for (const rows of [[], [example], [{ ...example, rule: 'parallel' }]]) {
-    const f = fixture({ index: { retrieve: () => rows } });
-    const result = await f.run('chat', { ...chat, language: 'id', question: 'Al-Tabari dan Al-Baghawi?' });
-    assert.equal(result.body.result.grounding, 'insufficient');
-    assert.match(result.body.result.answer, /belum menemukan/);
-    assert.equal(result.body.result.save_as_note, false);
-    assert.equal(result.body.usage.remaining.chat, 250);
-    assert.equal(f.calls.length + f.rows.size, 0);
+  await assert.rejects(openAI('dummy', book, () => assert.fail())('chat', prepare(book, 'chat', chat)),
+    /Missing tafsir retrieval/);
+});
+
+test('chat and daily can explain an ayah in one call without citing unsupported sources', async () => {
+  for (const [feature, input] of [['chat', chat], ['daily', daily]]) {
+    for (const rows of [[], [{ ...example, rule: 'parallel' }], [{ ...example, excerpt: '﴿عبارة للاختبار﴾' }]]) {
+      let count = 0;
+      const answer = 'The ayah draws attention to God’s care for creation.';
+      const generate = openAI('dummy', book, async (_, options) => {
+        count++;
+        const { input: turns, instructions, text: format } = JSON.parse(options.body);
+        const context = JSON.parse(turns[0].content);
+        assert.equal(context.arabic, book.get(input.ref).arabic);
+        assert.equal(context.neighbors.length, 4);
+        assert.deepEqual(context.evidence, []);
+        assert.match(instructions, /well-established general knowledge/);
+        assert.match(instructions, /Skip stock refusals/);
+        assert.match(instructions, /without attributing any view/);
+        const schema = format.format.schema.properties.claims;
+        assert.equal(schema.minItems, 1);
+        assert.deepEqual(schema.items.required, ['statement']);
+        const text = JSON.stringify({ claims: [{ statement: answer }], reflection: '',
+          follow_ups: suggestions, save_as_note: true, note_title: 'Care for creation' });
+        return Response.json({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text }] }] });
+      });
+      const { run } = fixture({ generate, index: { retrieve: () => rows } });
+      const response = await run(feature, input);
+      assert.equal(response.status, 200);
+      assert.deepEqual(response.body.result, { answer, references: [], supplemented: true,
+        save_as_note: true, note_title: 'Care for creation', follow_ups: ordered });
+      assert.equal(response.body.usage.remaining[feature], feature === 'chat' ? 249 : 49);
+      assert.deepEqual((await run(feature, input)).body, response.body);
+      assert.equal(count, 1);
+    }
   }
-  const f = fixture({ index: { retrieve: () => [{ ...example, rule: 'parallel' }] } });
-  assert.equal((await f.run('daily', daily)).body.result.grounding, 'insufficient');
-  assert.equal(f.calls.length, 0);
+});
+
+test('partial commentary and independent explanation remain separate, including named works', () => {
+  const body = { ...chat, language: 'id', question: 'Al-Tabari dan Al-Baghawi?' };
+  const req = ground(prepare(book, 'chat', body), body, index);
+  assert.match(req.instructions, /Indonesian/);
+  assert.match(req.instructions, /Use relevant tafsir first/);
+  const general = { statement: 'Penjelasan tambahan.', citations: [] };
+  const mixed = resolveClaims({ claims: [...claims, general] }, req);
+  assert.equal(mixed.answer, 'Example [T1]\n\nPenjelasan tambahan.');
+  assert.deepEqual(mixed.references.map(r => r.workId), [60]);
+  assert.equal(mixed.supplemented, true);
+  assert.equal(mixed.grounding, 'tafsir');
+  const independent = resolveClaims({ claims: [general] }, req);
+  assert.equal(independent.grounding, undefined);
+  assert.deepEqual(independent.references, []);
+  assert.equal(independent.answer, general.statement);
+  for (const statement of ['Menurut Al-Baghawi', 'Menurut Al-Tabari', 'Forged [T1]', 'https://invalid.example']) {
+    assert.throws(() => resolveClaims({ claims: [...claims, { statement, citations: [] }] }, req));
+  }
+  const language = { ...chat, wording: true, suggest: false };
+  const grammar = ground(prepare(book, 'chat', language), language, { retrieve: () => [] });
+  assert.match(grammar.instructions, /No reflection or translation/);
+  assert.equal(grammar.schema.properties.follow_ups, undefined);
+  assert.throws(() => resolveClaims({ claims }, grammar));
+  assert.throws(() => resolveClaims({ claims: [{ statement: 'According to Al-Tabari' }] }, grammar));
 });
 
 test('grounded responses come from one call, cached only for the same user and first turn', async () => {
@@ -394,7 +449,7 @@ test('false citations and incomplete split evidence never reach the reader', asy
   assert.throws(() => resolve([citation], 'Example', { ...req, requested: [40] }));
   assert.throws(() => resolve([citation], 'Example', { ...req, evidence: [{ ...example, rule: 'split' }] }));
   assert.throws(() => resolveClaims({ claims, reflection: 'Additional content' }, { ...req, wording: true }));
-  assert.equal(resolveClaims({ claims: [], save_as_note: true }, req).save_as_note, false);
+  assert.throws(() => resolveClaims({ claims: [], save_as_note: true }, req));
   const lexical = { ...example, rule: 'lexical', excerpt: 'كَلِمَةٌ﴾ شرح' };
   const gloss = ground(prepare(book, 'chat', chat), chat, { retrieve: () => [lexical] });
   assert.equal(resolve(['T1.1'], 'A gloss', gloss).references[0].rule, 'lexical');
@@ -427,11 +482,11 @@ test('daily citations select exact marked commentary without reproducing or expo
   }
 });
 
-test('non-citable fragments never cause a billed call or an empty enum', async () => {
+test('a short fragment provides no keys and cannot fabricate citations', () => {
   for (const excerpt of ['﴿عبارة للاختبار﴾', 'داخل﴾ قصر ﴿كلمة', '123456789']) {
-    const f = fixture({ index: { retrieve: () => [{ ...example, excerpt }] } });
-    const response = await f.run('daily', daily);
-    assert.equal(response.body.result.grounding, 'insufficient');
-    assert.equal(f.calls.length + f.rows.size, 0);
+    const req = ground(prepare(book, 'daily', daily), daily, { retrieve: () => [{ ...example, excerpt }] });
+    assert.equal(req.spans.size, 0);
+    assert.equal(req.schema.properties.claims.items.properties.citations, undefined);
+    assert.throws(() => resolveClaims({ claims }, req));
   }
 });

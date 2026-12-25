@@ -67,7 +67,7 @@ internal fun AyahQuickActions(
                         Icon(
                             painterResource(if (bookmarked) R.drawable.ic_ayah_saved else R.drawable.ic_ayah_bookmark),
                             ui(if (bookmarked) R.string.remove_bookmark else R.string.bookmark),
-                            Modifier.size(20.dp), tint = colors.onSurface
+                            Modifier.size(if (bookmarked) 18.dp else 20.dp), tint = colors.onSurface
                         )
                     }
                     IconButton(onClick = share) {

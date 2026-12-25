@@ -46,12 +46,15 @@ export async function quota(db, uid, date, maxTotal, feature, requestId, timeZon
   return db.runTransaction(async tx => {
     // Each UID shares one weekly balance across devices. The first reservation
     // pins the zone until Monday. Reading usage never writes or locks a zone.
-    const previous = (await tx.get(userRef)).data();
+    // Both document IDs are known up front. Keep the reads in the transaction
+    // but avoid a second round trip between the pilot and Firestore.
+    const [account, service] = await tx.getAll(userRef, totalRef);
+    const previous = account.data();
     const state = previous && weekOf(date, previous.zone) <= previous.week ? previous : {
       zone: requestedZone, week: weekOf(date, requestedZone), search: 0, chat: 0, daily: 0, ids: []
     };
     const { week, zone } = state;
-    const total = (await tx.get(totalRef)).data()?.count ?? 0;
+    const total = service.data()?.count ?? 0;
     if (!Number.isSafeInteger(total) || total < 0 || !Array.isArray(state.ids) ||
         Object.keys(limits).some(k => !Number.isInteger(state[k]) || state[k] < 0 || state[k] > limits[k])) {
       throw new Error('Invalid quota record');

@@ -79,6 +79,9 @@
     <string name="daily_economics">Economics</string>
     <string name="daily_politics">Politics</string>
     <string name="daily_arts">Arts</string>
+    <string name="library_sort">Sort by</string>
+    <string name="library_date_added">Date added</string>
+    <string name="library_location">Location in Qur\'an</string>
     <string name="library_verse">Verse %1$d • Juz %2$d</string>
     <string name="verse">Verse %1$d</string>
     <string name="ayah">Ayah %1$d</string>
@@ -262,6 +265,13 @@
     <string name="bookmark_restore">Restore bookmarks</string>
     <string name="bookmark_saved">Bookmarks backed up: %1$d</string>
     <string name="bookmark_added">New bookmarks added: %1$d</string>
+    <string name="bookmark_clear">Clear bookmarks</string>
+    <string name="notes_clear">Clear notes</string>
+    <string name="library_clear_warning">This permanently deletes every item in this list from this device. Backup files will stay intact.</string>
+    <string name="library_delete_all">Delete all</string>
+    <string name="library_cleared">Items deleted: %1$d</string>
+    <string name="library_clear_failed">Could not clear this list. Check the current items and try again.</string>
+    <string name="library_clear_title">%1$s (%2$d)</string>
     <string name="bookmark_file_error">Check the Glossa backup file and file access, then try again.</string>
     <string name="no_arabic_match">No matching Arabic word. Try Translation to search for a phrase.</string>
     <string name="arabic_search_error">Could not load the Arabic text for search.</string>
@@ -287,7 +297,7 @@
     <string name="notes_saved">Notes backed up · %1$d</string>
     <string name="notes_added">New notes added · %1$d</string>
     <string name="tafsir_context_title">Tafsir references</string>
-    <string name="tafsir_context">For Ayah Chat and Ayah of the Day, Glossa AI draws on relevant passages from six tafsir works, including those by Ibn Kathir and Al-Tabari. AI Search and personal API keys do not use this collection.</string>
+    <string name="tafsir_context">Ayah Chat and Ayah of the Day draw on six tafsir works, including Ibn Kathir and Al-Tabari. The model uses its own knowledge to explain and illustrate their insights. AI Search and personal API keys do not use this collection.</string>
     <string name="tafsir_sources">Sources for the last answer (%1$d)</string>
     <string name="original_sources">Original sources (%1$d)</string>
     <string name="parallel_passage">Related passage · %1$s</string>

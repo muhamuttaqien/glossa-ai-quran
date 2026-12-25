@@ -112,8 +112,22 @@ internal fun completedReply(raw: String, asked: List<String>): LunaReply {
     return LunaReply(answer, followUps, title)
 }
 
+// A fixed-language preview must contain the whole answer field. JSONTokener
+// handles escaped quotes and split Unicode escapes. Never preview metadata.
+private fun closedAnswer(raw: StringBuilder): String? {
+    val start = answerStart.find(raw)?.range?.last ?: return null
+    return try {
+        val input = JSONTokener(raw.substring(start))
+        val text = input.nextValue() as? String ?: return null
+        if (input.nextClean() == ',') text.trim() else null
+    } catch (_: JSONException) {
+        null
+    }
+}
+
 internal suspend fun readLunaStream(
-    reader: BufferedReader, asked: List<String>, emit: suspend (LunaReply) -> Unit
+    reader: BufferedReader, asked: List<String>,
+    preview: (suspend (String) -> Unit)? = null, emit: suspend (LunaReply) -> Unit
 ) {
     val raw = StringBuilder()
     val refusal = StringBuilder()
@@ -127,7 +141,16 @@ internal suspend fun readLunaStream(
         val event = JSONObject(payload)
         when (event.optString("type")) {
             "response.output_text.delta" -> {
-                raw.append(event.getString("delta"))
+                val delta = event.getString("delta")
+                raw.append(delta)
+                if (preview != null) {
+                    if (displayed.isEmpty() && ',' in delta) {
+                        val answer = closedAnswer(raw) ?: continue
+                        displayed = answer
+                        preview(answer)
+                    }
+                    continue
+                }
                 val text = streamingAnswer(raw) ?: continue
                 if (text != displayed) {
                     displayed = text

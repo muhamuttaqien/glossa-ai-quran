@@ -1,6 +1,7 @@
 package com.muttaqien.glossaquran
 
 import android.content.Context
+import android.database.DatabaseUtils
 import android.database.sqlite.SQLiteDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -31,7 +32,12 @@ internal fun StudyNote.edited(heading: String, newTitle: String, newBody: String
         body = if (originalBody) body else newBody.trim())
 }
 
-internal data class NoteGroup(val ref: VerseReference, val count: Int)
+internal data class NoteGroup(val ref: VerseReference, val count: Int, val lastAdded: Long)
+
+internal fun List<NoteGroup>.orderedBy(sort: LibrarySort): List<NoteGroup> = when (sort) {
+    LibrarySort.DateAdded -> sortedByDescending { it.lastAdded }
+    LibrarySort.Location -> this // groups() already uses numeric surah and ayah order.
+}
 
 // Match only the selected ayah at a title boundary. Keep original wording and
 // diacritics in the topic, even when an older provider included a citation.
@@ -159,6 +165,10 @@ internal object NotesBackup {
     }
 }
 
+internal data class NoteInventory(val count: Int, val revision: Long) {
+    fun canClear(current: NoteInventory) = count > 0 && this == current
+}
+
 internal class StudyNotes(context: Context) {
     // Multiple screens can access the same database during an import or automatic save.
     private companion object { val databaseLock = Mutex() }
@@ -215,10 +225,26 @@ internal class StudyNotes(context: Context) {
         it.delete("notes", "id=?", arrayOf(note.id))
     }
 
+    private fun inventory(db: SQLiteDatabase) =
+        NoteInventory(DatabaseUtils.queryNumEntries(db, "notes").toInt(), revision.value)
+
+    suspend fun inventory() = db { inventory(it) }
+
+    suspend fun clear(expected: NoteInventory) = db(true) { db ->
+        // An automatic save may have completed while the confirmation was open.
+        check(expected.canClear(inventory(db)))
+        db.delete("note_sources", null, null)
+        // Use an explicit predicate so Android reports the affected row count.
+        check(db.delete("notes", "1", null) == expected.count)
+    }
+
     suspend fun groups() = db { db ->
-        db.rawQuery("SELECT s,a,count(*) FROM notes GROUP BY s,a ORDER BY s,a", null).use {
+        // Insertion order also works for existing notes. Editing a card leaves its rowid unchanged.
+        db.rawQuery("SELECT s,a,count(*),max(rowid) FROM notes GROUP BY s,a ORDER BY s,a", null).use {
             buildList {
-                while (it.moveToNext()) add(NoteGroup(VerseReference(it.getInt(0), it.getInt(1)), it.getInt(2)))
+                while (it.moveToNext()) {
+                    add(NoteGroup(VerseReference(it.getInt(0), it.getInt(1)), it.getInt(2), it.getLong(3)))
+                }
             }
         }
     }
