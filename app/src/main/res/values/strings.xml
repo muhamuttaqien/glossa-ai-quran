@@ -44,7 +44,7 @@
     <string name="cost_rate">Fixed rate · USD 1 = IDR %1$,d (23 Dec 2026)</string>
     <string name="assistant">Smart Assistant</string>
     <string name="about">About Glossa AI</string>
-    <string name="about_body">Read the Madinah Mushaf and listen to recitations. With Glossa AI, search by meaning, ask about an ayah, and reflect on a daily verse.</string>
+    <string name="about_body">Read the Madinah Mushaf, listen to recitations and explore the Qur’an with Glossa AI. Search by meaning, ask about an ayah and revisit insights in your Library.</string>
     <string name="github_unavailable">Cannot open GitHub. Check that a browser is available.</string>
     <string name="version">Version %1$s</string>
     <string name="release_date">Released on 1 Ramadan 1448 H</string>
@@ -59,7 +59,7 @@
     <string name="index_caption">QUR\'AN VERSION</string>
     <string name="surah_tab">SURAH</string>
     <string name="juz_tab">JUZ</string>
-    <string name="bookmarks_tab">BOOKMARKS</string>
+    <string name="library_tab">LIBRARY</string>
     <string name="continue_reading">Continue reading</string>
     <string name="daily_ayah">Ayah of the Day</string>
     <string name="daily_question">What is the main message of this ayah, and what is its relation to %1$s?</string>
@@ -255,4 +255,25 @@
     <string name="no_arabic_match">No matching Arabic word. Try Translation to search for a phrase.</string>
     <string name="arabic_search_error">Could not load the Arabic text for search.</string>
     <string name="suggest_questions">Suggest questions</string>
+    <string name="library">Library</string>
+    <string name="notes">Notes</string>
+    <string name="tour_notes">Glossa AI can save relevant answers by ayah. Open Library → Notes to read them offline, edit them or return to the ayah.</string>
+    <string name="auto_notes">Automatically save notes</string>
+    <string name="auto_notes_hint">Relevant answers are saved on this device in Library → Notes. Your questions are not saved.</string>
+    <string name="no_notes">No notes yet. Relevant answers from Ayah Chat and Ayah of the Day appear here when automatic saving is on.</string>
+    <string name="notes_legacy">This server does not support saving notes yet.</string>
+    <string name="notes_count">Notes · %1$d</string>
+    <string name="note_read">Read ayah</string>
+    <string name="note_edit">Edit</string>
+    <string name="note_delete">Delete</string>
+    <string name="note_confirm">Delete this note?</string>
+    <string name="note_title">Title</string>
+    <string name="note_saved">Saved to Library → Notes</string>
+    <string name="note_duplicate">Already in Notes</string>
+    <string name="note_error">Could not access or save the note. Check for duplicates and available storage.</string>
+    <string name="notes_backup">Back up notes</string>
+    <string name="notes_restore">Restore notes</string>
+    <string name="notes_backup_hint">Notes are exported as plain text. Keep this file private. Restoring adds only new notes.</string>
+    <string name="notes_saved">Notes backed up · %1$d</string>
+    <string name="notes_added">New notes added · %1$d</string>
 </resources>

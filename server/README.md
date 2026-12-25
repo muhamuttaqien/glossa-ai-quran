@@ -48,6 +48,8 @@ Send a Firebase ID token in the HTTPS `Authorization: Bearer` header. Only verif
 
 Chat and daily accept optional `language` (auto, en, id), `suggest` (default true), `wording` (default false), and up to four `history` entries with question and answer strings. Use the daily route throughout a daily conversation. The server reads the selected verse and up to two neighbors on either side from the same surah. The current server omits translation and morphology notes. Search results still need the reader’s Arabic cue verification before navigation.
 
+Chat and daily results include a boolean `save_as_note` and a short `note_title` in the same model response, independent of follow-up suggestions. The server does not persist notes. Older clients ignore the extra fields. New clients skip automatic saving when talking to older server revisions. No change to the search schema or quota policy is required.
+
 A successful POST returns `result` and `usage`. Each account gets 250 chat, 50 daily reflection and 50 search requests per local calendar week. Android sends the device time zone in `X-Time-Zone` on usage checks and requests. The server uses its own clock. The first reservation fixes the account zone until Monday at 00:00 there, across devices. Missing or unsupported zones default to Asia/Tokyo. The weekly rollout starts with fresh counters and leaves earlier daily records untouched.
 
 Firestore stores the active week, zone, counts and request IDs in `glossaAccounts/{hashedUid}`. A separate counter in `glossaWeeks/{week}` enforces the service-wide cap on the Tokyo calendar, with no daily cap. It stores no chat text or search phrases. Plan retention for these documents before wider testing.

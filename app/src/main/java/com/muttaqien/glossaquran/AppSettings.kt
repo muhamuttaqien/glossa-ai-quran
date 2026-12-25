@@ -254,7 +254,7 @@ internal fun AppSettingsPage(
                             colors = SwitchDefaults.colors(checkedTrackColor = colors.primary))
                     }
                 }
-                SettingsGroup(ui(R.string.bookmark_settings)) { bookmarkActions() }
+                SettingsGroup(ui(R.string.library)) { bookmarkActions() }
                 SettingsGroup(ui(R.string.about)) {
                     Text(ui(R.string.about_body), style = type.bodyMedium, lineHeight = 22.sp)
                     Text(ui(R.string.version, version), Modifier.padding(top = 10.dp),

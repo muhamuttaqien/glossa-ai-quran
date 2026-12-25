@@ -12,6 +12,62 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AiProviderTest {
+    @Test fun onlyCompleteRelevantAnswersAreEligibleForNotes() {
+        val ref = VerseReference(2, 153)
+        val question = "Why patience?"
+        val raw = JSONObject().put("answer", "Patience brings peace.").put("note_title", "Patience")
+        fun parse() = completedReply(raw.toString(), listOf(question))
+        assertNull(parse().noteTitle)
+        raw.put("save_as_note", "true")
+        assertNull(parse().noteTitle)
+        raw.put("save_as_note", false)
+        assertNull(parse().noteTitle)
+        raw.put("save_as_note", true)
+        assertNull(parse().toNote(ref, false))
+        val note = requireNotNull(parse().toNote(ref, true))
+        assertEquals(ref, note.ref)
+        assertEquals("Patience brings peace.", note.body)
+        assertEquals("Patience", note.title)
+        for (invalid in listOf(" ", "a".repeat(101), "Why patience", question, "sk-" + "x".repeat(24))) {
+            raw.put("note_title", invalid)
+            assertNull(parse().noteTitle)
+        }
+        raw.put("note_title", "Test").put("answer", "sk-" + "f".repeat(25))
+        assertNull(parse().noteTitle)
+    }
+
+    @Test fun incompleteStreamsCannotSaveEvenIfTheJsonAlreadyLooksComplete() = runBlocking {
+        val raw = """{"answer":"Study.","save_as_note":true,"note_title":"Reading"}"""
+        val stream = "data: " + JSONObject().put("type", "response.output_text.delta").put("delta", raw)
+        val replies = mutableListOf<LunaReply>()
+        try {
+            readLunaStream(stream.reader().buffered(), emptyList()) { replies.add(it) }
+            fail("Expected a closed stream")
+        } catch (_: LunaFailure) {
+            assertTrue(replies.isNotEmpty() && replies.all { it.noteTitle == null })
+        }
+        val done = stream + "\ndata: {\"type\":\"response.completed\"}"
+        readLunaStream(done.reader().buffered(), emptyList()) { replies.add(it) }
+        assertEquals(listOf("Reading"), replies.mapNotNull { it.noteTitle })
+    }
+
+    @Test fun noteBackupPreservesUnicodeAndRejectsInvalidOrIncompleteFiles() {
+        val chapters = listOf(Surah(1, "Al-Faatiha", "", 7, ""))
+        val notes = listOf(StudyNote(VerseReference(1, 2), "Makna", "الحمد لله\nBaris kedua"))
+        val output = ByteArrayOutputStream()
+        assertEquals(1, NotesBackup.write(output, notes.asSequence()))
+        fun read(raw: String) = buildList<StudyNote> {
+            NotesBackup.read(raw.byteInputStream(), chapters) { add(it) }
+        }
+        val file = output.toString("UTF-8")
+        assertEquals(notes, read(file))
+        assertFalse(file.contains("question"))
+        for (bad in listOf(file.substringBefore("End "), file.replace("End 1", "End 2"), file + "extra",
+            file.replace("\"ayah\":2", "\"ayah\":8"), "Glossa AI Quran bookmarks v1\nEnd 0\n")) {
+            assertTrue(runCatching { read(bad) }.isFailure)
+        }
+    }
+
     private val keys = mapOf(
         AiProvider.OpenAI to "sk-proj-", AiProvider.Claude to "sk-ant-api03-", AiProvider.Gemini to "AQ."
     ).mapValues { it.value + "x".repeat(28) }
@@ -97,7 +153,7 @@ class AiProviderTest {
             val reply = when (url.path) {
                 "/v1/usage" -> """{"limits":{"search":50,"chat":250,"daily":50},"remaining":{"search":3,"chat":4,"daily":5},"serviceLimitReached":false,"zone":"Asia/Jakarta"}"""
                 "/v1/search" -> """{"result":{"matches":[{"ref":"2:153","cue":"استعينوا بالصبر والصلاة"}]}}"""
-                else -> """{"result":{"answer":"Patience brings peace.","follow_ups":["How?"]}}"""
+                else -> """{"result":{"answer":"Patience brings peace.","follow_ups":["How?"],"save_as_note":true,"note_title":"Patience"}}"""
             }
             FakeConnection(url, reply).also { calls.add(it) }
         }
@@ -115,6 +171,7 @@ class AiProviderTest {
         val reply = client.answer(chapter, ayah, LunaLanguage.English, history,
             "What is the message?", true, DailyTopic.Theology).toList().single()
         assertEquals(listOf("How?"), reply.followUps)
+        assertEquals("Patience", reply.noteTitle)
         val payload = JSONObject(calls.last().sent.toString("UTF-8"))
         assertEquals("2:255", payload.getString("ref"))
         assertEquals("theology", payload.getString("topic"))
@@ -125,6 +182,7 @@ class AiProviderTest {
         val wording = client.answer(chapter, ayah, LunaLanguage.Auto, history,
             "Explain the Arabic wording.", false).toList().single()
         assertTrue(wording.followUps.isEmpty())
+        assertEquals("Patience", wording.noteTitle)
         val chat = JSONObject(calls.last().sent.toString("UTF-8"))
         assertFalse(chat.has("topic"))
         assertTrue(chat.getBoolean("wording"))
@@ -216,7 +274,7 @@ class AiProviderTest {
 
     @Test fun eachProviderTestsTheKeySearchesAndAnswersWithTheSameContext() = runBlocking {
         val data = """{"matches":[{"ref":"2:153","cue":"استعينوا بالصبر والصلاة"}]}"""
-        val reply = """{"answer":"Patience brings peace.","follow_ups":["Why?","Why?","How?"]}"""
+        val reply = """{"answer":"Patience brings peace.","follow_ups":["Why?","Why?","How?"],"save_as_note":true,"note_title":"Patience"}"""
         for ((provider, key) in keys) {
             val calls = mutableListOf<FakeConnection>()
             val client = LunaClient(provider, { key }, { url ->
@@ -240,7 +298,7 @@ class AiProviderTest {
                 precedingArabic = listOf("before1", "before2"), followingArabic = listOf("after1", "after2"))
             val turns = listOf(LunaTurn("prior", "The main message is patience."))
             val responses = client.answer(chapter, ayah, LunaLanguage.English, turns, "What is the message?", true).toList()
-            assertEquals(LunaReply("Patience brings peace.", listOf("Why?", "How?")), responses.single())
+            assertEquals(LunaReply("Patience brings peace.", listOf("Why?", "How?"), "Patience"), responses.single())
             val chat = calls.last().sent.toString("UTF-8")
             for (term in listOf("selected", "2:19", "2:23", "before1", "after2", "prior", "translationEN", "follow_ups")) {
                 assertTrue(term, chat.contains(term))
@@ -263,6 +321,8 @@ class AiProviderTest {
             assertFalse(grammar.contains("translationEN"))
             assertFalse(grammar.contains("The main message is patience."))
             assertFalse(grammar.contains("follow_ups"))
+            assertTrue(grammar.contains("save_as_note") && grammar.contains("note_title"))
+            assertFalse(search.contains("save_as_note"))
             assertEquals(4, calls.size)
             for (call in calls) {
                 assertTrue(call.closed)

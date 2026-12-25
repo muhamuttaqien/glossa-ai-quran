@@ -86,9 +86,12 @@ export function openAI(key, book, transport = fetch) {
       return { matches: value.matches.map(({ ref, cue }) => ({ ref, cue })) };
     }
     if (!nonempty(value.answer)) throw new Error('Missing answer');
-    if (!schema.properties.follow_ups) return { answer: value.answer };
+    const save = value.save_as_note === true && nonempty(value.note_title) &&
+      value.note_title.length <= 100 && !/[\r\n]/.test(value.note_title);
+    const reply = { answer: value.answer, save_as_note: save, note_title: save ? value.note_title.trim() : '' };
+    if (!schema.properties.follow_ups) return reply;
     if (!Array.isArray(value.follow_ups) || value.follow_ups.length !== 3 ||
         !value.follow_ups.every(nonempty)) throw new Error('Invalid suggestions');
-    return { answer: value.answer, follow_ups: value.follow_ups };
+    return { ...reply, follow_ups: value.follow_ups };
   };
 }

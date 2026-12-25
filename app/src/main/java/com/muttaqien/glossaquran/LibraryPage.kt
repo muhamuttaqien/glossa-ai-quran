@@ -1,0 +1,170 @@
+package com.muttaqien.glossaquran
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+
+@Composable
+internal fun LibraryPage(
+    notes: StudyNotes, bookmarks: Set<String>, surahs: List<Surah>, modifier: Modifier,
+    readingHeader: @Composable () -> Unit, open: (Surah, Int) -> Unit
+) {
+    val ui = LocalUi.current
+    val colors = MaterialTheme.colorScheme
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    val lists = rememberSaveableStateHolder()
+    val header: @Composable () -> Unit = {
+        Column {
+            readingHeader()
+            ReaderTabs(listOf(R.string.bookmark_settings, R.string.notes), tab) { tab = it }
+        }
+    }
+    val revision by notes.revision.collectAsState()
+    var selected by remember { mutableStateOf<VerseReference?>(null) }
+    val ref = selected
+    var retry by remember { mutableIntStateOf(0) }
+    var groups by remember { mutableStateOf<List<NoteGroup>?>(null) }
+    var entries by remember(ref) { mutableStateOf<List<StudyNote>?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    LaunchedEffect(tab, ref, revision, retry) {
+        if (tab != 1) return@LaunchedEffect
+        failed = false
+        try {
+            if (ref == null) groups = notes.groups()
+            else {
+                entries = notes.forVerse(ref)
+                if (entries.isNullOrEmpty()) selected = null
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            failed = true
+        }
+    }
+    BackHandler(ref != null) { selected = null }
+    if (ref != null) {
+        val chapter = surahs[ref.surah - 1]
+        Column(modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                BackButton(ui(R.string.back)) { selected = null }
+                Text(ui.verseLabel(chapter, ref.ayah), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                TextButton(onClick = { open(chapter, ref.ayah) }) { Text(ui(R.string.note_read)) }
+            }
+            if (failed) NotesRetry { retry++ }
+            else if (entries == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+            else LazyColumn(contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(entries.orEmpty(), key = { it.id }) { note -> NoteCard(note, notes) }
+            }
+        }
+        return
+    }
+    lists.SaveableStateProvider(tab) {
+        if (tab == 0) BookmarkList(bookmarks, surahs, modifier, header, open)
+        else LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 16.dp)) {
+            item("readingHeader") { header() }
+            if (failed) item { NotesRetry { retry++ } }
+            else if (groups == null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            else if (groups.isNullOrEmpty()) item {
+                Text(ui(R.string.no_notes), Modifier.padding(22.dp), color = colors.onSurfaceVariant)
+            }
+            items(groups.orEmpty(), key = { it.ref.surah * 1000 + it.ref.ayah }) { group ->
+                val verse = group.ref
+                Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { selected = verse }
+                    .heightIn(min = 68.dp).padding(horizontal = 22.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(ui.verseLabel(surahs[verse.surah - 1], verse.ayah), Modifier.weight(1f).padding(end = 8.dp),
+                        fontWeight = FontWeight.SemiBold)
+                    Text(ui(R.string.notes_count, group.count), style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant)
+                    NextChevron()
+                }
+                HorizontalDivider(Modifier.padding(horizontal = 22.dp), color = colors.outlineVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotesRetry(retry: () -> Unit) {
+    val ui = LocalUi.current
+    Text(ui(R.string.note_error), Modifier.padding(16.dp))
+    TextButton(onClick = retry) { Text(ui(R.string.retry)) }
+}
+
+@Composable
+private fun NoteCard(note: StudyNote, notes: StudyNotes) {
+    val ui = LocalUi.current
+    val scope = rememberCoroutineScope()
+    val type = MaterialTheme.typography
+    val colors = MaterialTheme.colorScheme
+    var edit by remember { mutableStateOf(false) }
+    var remove by remember { mutableStateOf(false) }
+    Surface(shape = RoundedCornerShape(16.dp), color = colors.surfaceContainer) {
+        Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 4.dp)) {
+            Text(note.title, style = type.titleMedium.copy(textDirection = TextDirection.Content),
+                fontWeight = FontWeight.SemiBold)
+            HorizontalDivider(Modifier.padding(vertical = 12.dp), color = colors.outlineVariant)
+            LunaAnswer(note.body)
+            Row(Modifier.align(Alignment.End)) {
+                TextButton(onClick = { edit = true }) { Text(ui(R.string.note_edit), color = colors.onSurface) }
+                TextButton(onClick = { remove = true }) { Text(ui(R.string.note_delete), color = colors.error) }
+            }
+        }
+    }
+    if (edit || remove) {
+        var title by remember { mutableStateOf(note.title) }
+        var body by remember { mutableStateOf(note.body) }
+        var busy by remember { mutableStateOf(false) }
+        var failed by remember { mutableStateOf(false) }
+        fun close() { edit = false; remove = false }
+        AlertDialog(
+            onDismissRequest = { if (!busy) close() },
+            title = { Text(ui(if (remove) R.string.note_confirm else R.string.note_edit)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (remove) Text(note.title) else {
+                        OutlinedTextField(title, { if (it.length <= 100) title = it },
+                            label = { Text(ui(R.string.note_title)) }, singleLine = true, enabled = !busy)
+                        OutlinedTextField(body, { if (it.length <= 16000) body = it },
+                            label = { Text(ui(R.string.notes)) }, minLines = 4, maxLines = 10, enabled = !busy)
+                    }
+                    if (failed) Text(ui(R.string.note_error), color = colors.error)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !busy && (remove || validNoteText(title, body)), onClick = {
+                    busy = true
+                    scope.launch {
+                        try {
+                            if (remove) notes.remove(note)
+                            else notes.update(note.copy(title = title.trim(), body = body.trim()))
+                            close()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            failed = true
+                        } finally { busy = false }
+                    }
+                }) { Text(ui(if (remove) R.string.note_delete else R.string.save)) }
+            },
+            dismissButton = { TextButton(enabled = !busy, onClick = ::close) { Text(ui(R.string.cancel)) } }
+        )
+    }
+}

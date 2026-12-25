@@ -79,6 +79,7 @@ internal fun LunaChat(
     var turns by remember { mutableStateOf(emptyList<LunaTurn>()) }
     // Suggestions belong only to the most recent response in the selected language.
     var followUps by remember(access.language, access.suggestQuestions) { mutableStateOf(emptyList<String>()) }
+    var noteStatus by remember { mutableStateOf<Int?>(null) }
     var pending by remember { mutableStateOf<LunaTurn?>(null) }
     var error by remember { mutableStateOf<UiMessage?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
@@ -104,17 +105,35 @@ internal fun LunaChat(
         draft = TextFieldValue()
         followUps = emptyList()
         pending = LunaTurn(question, "")
+        noteStatus = null
+        val autoNotes = access.autoNotes
         val language = access.language
         job = scope.launch {
             try {
+                var finalReply: LunaReply? = null
                 client.answer(surah, ayah, language, turns, question, access.suggestQuestions, dailyTopic).collect { reply ->
                     if (language != access.language) throw CancellationException()
+                    finalReply = reply
                     pending = LunaTurn(question, reply.answer)
                     followUps = reply.followUps
                 }
                 turns = turns + checkNotNull(pending)
+                pending = null
+                val note = finalReply?.toNote(VerseReference(surah.number, ayah.number), autoNotes && access.autoNotes)
+                if (autoNotes && access.autoNotes && finalReply?.legacyServer == true) {
+                    noteStatus = R.string.notes_legacy
+                } else if (note != null) {
+                    // A local write error must never trigger a second, billable chat request.
+                    noteStatus = try {
+                        if (access.notes.add(note)) R.string.note_saved else R.string.note_duplicate
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        R.string.note_error
+                    }
+                }
             } catch (cancelled: CancellationException) {
-                draft = TextFieldValue(question, selection = TextRange(question.length))
+                if (pending != null) draft = TextFieldValue(question, selection = TextRange(question.length))
                 throw cancelled
             } catch (failure: Exception) {
                 error = lunaNotice(failure)
@@ -151,6 +170,7 @@ internal fun LunaChat(
             if (turns.isNotEmpty() || error != null) {
                 TextButton(enabled = !busy, onClick = {
                     turns = emptyList()
+                    noteStatus = null
                     followUps = emptyList()
                     draft = TextFieldValue()
                     error = null
@@ -160,6 +180,13 @@ internal fun LunaChat(
                 Icon(Icons.Filled.Settings, ui(R.string.ai_settings), Modifier.size(21.dp))
             }
         }
+        if (active && access.enabled && access.autoNotes && access.showNotesHint && noteStatus != R.string.notes_legacy) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(ui(R.string.auto_notes_hint), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant)
+                TextButton(onClick = access::dismissNotesHint) { Text(ui(R.string.tour_done)) }
+            }
+        }
         LazyColumn(
             state = list, modifier = Modifier.weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(top = 4.dp, bottom = 8.dp),
@@ -167,6 +194,10 @@ internal fun LunaChat(
         ) {
             val initial = turns.isEmpty() && pending == null && error == null
             items(turns) { turn -> LunaExchange(turn) }
+            noteStatus?.let { status ->
+                item { Text(ui(status), style = MaterialTheme.typography.bodySmall,
+                    color = if (status == R.string.note_error) colors.error else colors.onSurfaceVariant) }
+            }
             pending?.let { item { LunaExchange(it) } }
             error?.let { message ->
                 item { Text(ui(message), color = colors.error, style = MaterialTheme.typography.bodySmall) }
@@ -284,7 +315,7 @@ private fun LunaExchange(turn: LunaTurn) {
 }
 
 @Composable
-private fun LunaAnswer(answer: String) {
+internal fun LunaAnswer(answer: String) {
     val lines = remember(answer) { replyLines(answer) }
     SelectionContainer {
         Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {

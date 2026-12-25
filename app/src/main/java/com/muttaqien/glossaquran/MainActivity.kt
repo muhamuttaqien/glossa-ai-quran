@@ -1035,6 +1035,8 @@ private fun QuranApp(
                 }
                 added
             }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            NoteBackupActions(repository, luna.notes)
         }
     ) { close ->
         AudioDownloadsPage(
@@ -1309,7 +1311,7 @@ private fun IndexScreen(
     modifier: Modifier = Modifier
 ) = ReaderChrome(containerColor = Background) {
     val ui = LocalUi.current
-    val tabs = listOf(R.string.surah_tab, R.string.juz_tab, R.string.bookmarks_tab)
+    val tabs = listOf(R.string.surah_tab, R.string.juz_tab, R.string.library_tab)
     val focus = LocalFocusManager.current
     Column(modifier.fillMaxSize()) {
         if (searchInput != null && surahs.isNotEmpty()) {
@@ -1365,7 +1367,7 @@ private fun IndexScreen(
                 1 -> {
                     JuzList(openJuz, openSectionPage, Modifier.weight(1f), readingHeader)
                 }
-                else -> BookmarkList(bookmarks, surahs, Modifier.weight(1f), readingHeader, openBookmarked)
+                else -> LibraryPage(luna.notes, bookmarks, surahs, Modifier.weight(1f), readingHeader, openBookmarked)
             }
         }
     }
