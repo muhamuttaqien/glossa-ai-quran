@@ -119,13 +119,6 @@ internal class LunaAccess(context: Context) {
         private set
     var autoNotes by mutableStateOf(prefs.getBoolean("auto_notes", true))
         private set
-    var showNotesHint by mutableStateOf(!prefs.getBoolean("notes_hint_seen", false))
-        private set
-
-    fun dismissNotesHint() {
-        showNotesHint = false
-        prefs.edit { putBoolean("notes_hint_seen", true) }
-    }
 
     var keyVersion by mutableIntStateOf(0)
         private set
@@ -316,10 +309,8 @@ internal fun LunaSettings(access: LunaAccess, manageKey: Boolean = false, dismis
                         .toggleable(autoNotes, enabled = !busy, role = Role.Switch) { autoNotes = it },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text(ui(R.string.auto_notes), style = type.labelLarge)
-                        Text(ui(R.string.auto_notes_hint), style = type.bodySmall, color = colors.onSurfaceVariant)
-                    }
+                    Text(ui(R.string.auto_notes), Modifier.weight(1f).padding(end = 8.dp),
+                        style = type.labelLarge, color = colors.onSurface)
                     Switch(autoNotes, null, enabled = !busy, modifier = Modifier.scale(0.78f))
                 }
                 if (manageKey && provider != null) {

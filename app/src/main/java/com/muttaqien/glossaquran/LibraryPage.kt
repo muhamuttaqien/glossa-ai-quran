@@ -15,9 +15,14 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -60,17 +65,14 @@ internal fun LibraryPage(
     }
     BackHandler(ref != null) { selected = null }
     if (ref != null) {
-        val chapter = surahs[ref.surah - 1]
         Column(modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                BackButton(ui(R.string.back)) { selected = null }
-                Text(ui.verseLabel(chapter, ref.ayah), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                TextButton(onClick = { open(chapter, ref.ayah) }) { Text(ui(R.string.note_read)) }
-            }
             if (failed) NotesRetry { retry++ }
             else if (entries == null) LinearProgressIndicator(Modifier.fillMaxWidth())
             else LazyColumn(contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(entries.orEmpty(), key = { it.id }) { note -> NoteCard(note, notes) }
+                items(entries.orEmpty(), key = { it.id }) { note ->
+                    val chapter = surahs[note.ref.surah - 1]
+                    NoteCard(note, notes, chapter) { open(chapter, note.ref.ayah) }
+                }
             }
         }
         return
@@ -91,8 +93,11 @@ internal fun LibraryPage(
                     verticalAlignment = Alignment.CenterVertically) {
                     Text(ui.verseLabel(surahs[verse.surah - 1], verse.ayah), Modifier.weight(1f).padding(end = 8.dp),
                         fontWeight = FontWeight.SemiBold)
-                    Text(ui(R.string.notes_count, group.count), style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant)
+                    Text(
+                        String.format(Locale.forLanguageTag(ui.language.tag), "%d", group.count),
+                        Modifier.clearAndSetSemantics { text = AnnotatedString(ui(R.string.notes_count, group.count)) },
+                        style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
+                    )
                     NextChevron()
                 }
                 HorizontalDivider(Modifier.padding(horizontal = 22.dp), color = colors.outlineVariant)
@@ -109,27 +114,48 @@ private fun NotesRetry(retry: () -> Unit) {
 }
 
 @Composable
-private fun NoteCard(note: StudyNote, notes: StudyNotes) {
+private fun NoteCard(note: StudyNote, notes: StudyNotes, surah: Surah, read: () -> Unit) {
     val ui = LocalUi.current
+    val topic = remember(note.title, surah) { note.topic(surah) }
+    val heading = topic.ifBlank { ui(R.string.note_fallback) }
     val scope = rememberCoroutineScope()
     val type = MaterialTheme.typography
     val colors = MaterialTheme.colorScheme
+    var menu by remember { mutableStateOf(false) }
     var edit by remember { mutableStateOf(false) }
     var remove by remember { mutableStateOf(false) }
     Surface(shape = RoundedCornerShape(16.dp), color = colors.surfaceContainer) {
-        Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 4.dp)) {
-            Text(note.title, style = type.titleMedium.copy(textDirection = TextDirection.Content),
-                fontWeight = FontWeight.SemiBold)
-            HorizontalDivider(Modifier.padding(vertical = 12.dp), color = colors.outlineVariant)
-            LunaAnswer(note.body)
-            Row(Modifier.align(Alignment.End)) {
-                TextButton(onClick = { edit = true }) { Text(ui(R.string.note_edit), color = colors.onSurface) }
-                TextButton(onClick = { remove = true }) { Text(ui(R.string.note_delete), color = colors.error) }
+        Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 16.dp)) {
+            Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(heading, Modifier.weight(1f), style = type.titleMedium.copy(textDirection = TextDirection.Content),
+                    fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Box {
+                    MenuButton(ui(R.string.note_actions)) { menu = true }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text(ui(R.string.note_edit)) }, onClick = {
+                            menu = false
+                            edit = true
+                        })
+                        DropdownMenuItem(text = { Text(ui(R.string.note_delete), color = colors.error) }, onClick = {
+                            menu = false
+                            remove = true
+                        })
+                        DropdownMenuItem(text = { Text(ui(R.string.note_read)) }, onClick = {
+                            menu = false
+                            read()
+                        })
+                    }
+                }
+            }
+            Column(Modifier.padding(horizontal = 18.dp)) {
+                HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 12.dp), color = colors.outlineVariant)
+                LunaAnswer(note.body)
             }
         }
     }
     if (edit || remove) {
-        var title by remember { mutableStateOf(note.title) }
+        var title by remember { mutableStateOf(heading) }
         var body by remember { mutableStateOf(note.body) }
         var busy by remember { mutableStateOf(false) }
         var failed by remember { mutableStateOf(false) }
@@ -139,7 +165,7 @@ private fun NoteCard(note: StudyNote, notes: StudyNotes) {
             title = { Text(ui(if (remove) R.string.note_confirm else R.string.note_edit)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (remove) Text(note.title) else {
+                    if (remove) Text(heading) else {
                         OutlinedTextField(title, { if (it.length <= 100) title = it },
                             label = { Text(ui(R.string.note_title)) }, singleLine = true, enabled = !busy)
                         OutlinedTextField(body, { if (it.length <= 16000) body = it },
@@ -154,7 +180,10 @@ private fun NoteCard(note: StudyNote, notes: StudyNotes) {
                     scope.launch {
                         try {
                             if (remove) notes.remove(note)
-                            else notes.update(note.copy(title = title.trim(), body = body.trim()))
+                            else {
+                                val savedTitle = if (title == heading) note.title else title.trim()
+                                notes.update(note.copy(title = savedTitle, body = body.trim()))
+                            }
                             close()
                         } catch (e: CancellationException) {
                             throw e
