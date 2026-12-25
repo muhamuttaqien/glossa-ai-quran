@@ -12,6 +12,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AiProviderTest {
+    @Test fun libraryUsesTheMostRecentlyAddedNoteForEachAyahWithoutChangingCounts() {
+        val first = NoteGroup(VerseReference(2, 2), count = 5, lastAdded = 7L)
+        val second = NoteGroup(VerseReference(2, 10), count = 1, lastAdded = 2L)
+        val last = NoteGroup(VerseReference(10, 1), count = 2, lastAdded = 9L)
+        val groups = listOf(first, second, last)
+        assertEquals(listOf(last, first, second), groups.orderedBy(LibrarySort.DateAdded))
+        assertEquals(listOf(first, second, last), groups.orderedBy(LibrarySort.Location))
+        assertTrue(emptyList<NoteGroup>().orderedBy(LibrarySort.DateAdded).isEmpty())
+    }
+
     @Test fun editingKeepsIdentityHiddenCitationAndOriginalUntilSaved() {
         val original = StudyNote(VerseReference(2, 153), "Patience • 2:153", "Original")
         val bodyOnly = original.edited("Patience", "Patience", "  New body  ")

@@ -346,6 +346,35 @@ class ReaderRegressionTest {
         assertTrue(bookmarkEntries(emptySet(), chapters).isEmpty())
     }
 
+    @Test fun dateOrderKeepsLegacyBookmarksInMushafOrderAndMovesOnlyNewEntries() {
+        val chapters = listOf(Surah(1, "", "", 7, ""), Surah(2, "", "", 286, ""))
+        val legacy = setOf("2:10", "2:2", "1:7")
+        var keys = legacy
+        var order = emptyList<String>()
+        fun save(updated: Set<String>) {
+            order = updatedBookmarkOrder(order, keys, updated)
+            keys = updated
+        }
+        fun displayed(recent: List<String>) = bookmarkEntries(keys, chapters, recent)
+            .map { (surah, verse) -> "${surah.number}:$verse" }
+        save(legacy + "2:255")
+        save(keys + "1:2")
+        assertEquals(listOf("1:2", "2:255", "1:7", "2:2", "2:10"), displayed(order))
+        assertEquals(listOf("1:2", "1:7", "2:2", "2:10", "2:255"), displayed(emptyList()))
+        save(keys - "2:255")
+        assertEquals(listOf("1:2"), order)
+        save(keys + "2:255")
+        assertEquals(listOf("2:255", "1:2"), order)
+        assertEquals(displayed(order), displayed(order + listOf("1:2", "2:8", "bad")))
+        val file = BookmarkBackup.encode(keys, order)
+        val restored = BookmarkBackup.read(file.inputStream(), chapters)
+        assertEquals(displayed(order), restored.toList())
+        save(keys + restored)
+        assertEquals(listOf("2:255", "1:2"), order)
+        save(keys + setOf("1:3", "1:2", "2:1"))
+        assertEquals(listOf("1:3", "2:1", "2:255", "1:2"), order)
+    }
+
     @Test fun bookmarkBackupsRoundTripAndMergeWithoutDuplicates() {
         val chapters = listOf(Surah(1, "", "", 7, ""), Surah(2, "", "", 286, ""))
         val original = setOf("2:255", "1:1", "1:7")

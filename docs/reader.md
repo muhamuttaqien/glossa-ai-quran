@@ -46,6 +46,7 @@ The app checks suggested references and Arabic excerpts against the bundled Hafs
 ## Bookmarks
 
 - Library opens with **Notes** on the left and **Bookmarks** on the right. The banners and selector scroll with the list, just as the banners do in Surah and Juz. Switching between Notes and Bookmarks keeps the visible header in place.
+- Use the sort icon beside the selector to choose **Date added** (newest first) or **Location in Qur'an** (surah then ayah, the default). Both sections remember the same choice. A new note moves its group to the top in date order. Editing a note keeps its place. Bookmarks saved before Glossa tracked addition order follow newer entries in Mushaf order.
 - In **Library → Bookmarks**, each row shows the surah name above the verse number, with a solid ribbon that contrasts with the page. Tap the row to open the saved ayah in the Mushaf.
 - **Settings → Library** can back up verse references to a local text file and restore them without replacing existing bookmarks. Only references are exported.
 - Save verse bookmarks, resume from the last selected or played verse or the last swiped Mushaf page, share a verse, and switch between Light, Sepia and Dark. Each translation card’s ⋮ menu lists Bookmark, Share and Listen in that order. Listen is red when available and plays only that card’s ayah once, even if a repeating range was playing. Light is the default.
@@ -73,7 +74,7 @@ The reader handles orientation and window size changes in place so the active pa
 
 ## Bookmark files
 
-Choose **Settings → Library → Back up bookmarks** and select a destination in the Android file picker. To move to another device, transfer the saved text file, choose **Restore bookmarks** on that device and select the file. Glossa validates the file before merging it. Restoring the same backup twice preserves a single copy of each reference. The file contains no API key, chat history, reading position or recordings.
+Choose **Settings → Library → Back up bookmarks** and select a destination in the Android file picker. To move to another device, transfer the saved text file, choose **Restore bookmarks** on that device and select the file. Glossa validates the file before merging it. Newly restored entries follow the order of the file, with existing bookmarks keeping their relative positions. Restoring the same backup twice preserves a single copy of each reference. The file contains no API key, chat history, reading position or recordings.
 
 ## Glossa AI for personal use
 

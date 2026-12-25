@@ -16,14 +16,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-internal fun bookmarkEntries(keys: Set<String>, surahs: List<Surah>): List<Pair<Surah, Int>> {
+// A SharedPreferences StringSet cannot represent addition order. Track just
+// the references, newest first, and leave untracked legacy entries in Mushaf order.
+internal fun updatedBookmarkOrder(order: List<String>, previous: Set<String>, updated: Set<String>): List<String> =
+    (updated - previous).toList() + order.filter { it in previous && it in updated }
+
+internal fun bookmarkEntries(
+    keys: Set<String>, surahs: List<Surah>, newestFirst: List<String> = emptyList()
+): List<Pair<Surah, Int>> {
     val chapters = surahs.associateBy { it.number }
-    return keys.mapNotNull { key ->
+    val rows = keys.mapNotNull { key ->
         val number = key.substringBefore(':').toIntOrNull() ?: return@mapNotNull null
         val ayah = key.substringAfter(':', "").toIntOrNull() ?: return@mapNotNull null
         val surah = chapters[number] ?: return@mapNotNull null
         if (ayah in 1..surah.ayahCount) surah to ayah else null
     }.distinct().sortedWith(compareBy({ it.first.number }, { it.second }))
+    if (newestFirst.isEmpty()) return rows
+    val remaining = rows.associateByTo(linkedMapOf()) { (surah, ayah) -> "${surah.number}:$ayah" }
+    return newestFirst.mapNotNull { remaining.remove(it) } + remaining.values
 }
 
 internal fun canonicalBookmarks(keys: Set<String>, surahs: List<Surah>): Set<String> =

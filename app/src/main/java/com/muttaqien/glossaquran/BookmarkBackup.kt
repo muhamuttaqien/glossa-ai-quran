@@ -23,9 +23,13 @@ internal object BookmarkBackup {
     private const val HEADER = "Glossa AI Quran bookmarks v1"
     private val reference = Regex("([1-9][0-9]{0,2}):([1-9][0-9]{0,2})")
 
-    fun encode(keys: Set<String>): ByteArray = buildString {
+    // v1 readers already accept references in any order. Keep the newest entries
+    // first so restoring a new backup also restores their relative order.
+    fun encode(keys: Set<String>, newestFirst: List<String> = emptyList()): ByteArray = buildString {
         appendLine(HEADER)
-        keys.sortedWith(compareBy({ it.substringBefore(':').toInt() }, { it.substringAfter(':').toInt() }))
+        val remaining = keys.toMutableSet()
+        newestFirst.forEach { if (remaining.remove(it)) appendLine(it) }
+        remaining.sortedWith(compareBy({ it.substringBefore(':').toInt() }, { it.substringAfter(':').toInt() }))
             .forEach { appendLine(it) }
         appendLine("End ${keys.size}")
     }.toByteArray()
@@ -55,12 +59,12 @@ internal object BookmarkBackup {
 
 @Composable
 internal fun BookmarkActions(
-    repository: QuranRepository, bookmarks: Set<String>, merge: (Set<String>) -> Int
+    repository: QuranRepository, bookmarks: Set<String>, newestFirst: List<String>, merge: (Set<String>) -> Int
 ) {
     BackupActions(R.string.bookmark_backup, R.string.bookmark_restore, "Glossa-bookmarks.txt",
         uiHint = LocalUi.current(R.string.bookmark_hint, bookmarks.size), canExport = bookmarks.isNotEmpty(),
         export = { output ->
-            output.write(BookmarkBackup.encode(bookmarks))
+            output.write(BookmarkBackup.encode(bookmarks, newestFirst))
             UiMessage(R.string.bookmark_saved, bookmarks.size)
         },
         restore = { input ->
