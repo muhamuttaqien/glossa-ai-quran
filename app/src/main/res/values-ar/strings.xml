@@ -55,7 +55,7 @@
     <string name="tour_intro">يساعدك Glossa AI على قراءة القرآن وفهمه. اقرأ ترجمات معاني الآيات، واستمع إلى التلاوات، وضع علامة على أي آية للرجوع إليها.</string>
     <string name="tour_daily">اضغط على بطاقة آية اليوم للاستماع إلى الآية وقراءة ترجمتها. اختر Glossa AI لاستكشاف صلتها بموضوع اليوم.</string>
     <string name="tour_search">افتح البحث واضغط على ⁦G.⁩ للبحث بالمعنى. جرّب كتابة «%1$s» ثم اضغط على زر البحث.</string>
-    <string name="tour_chat">اضغط مطولًا على آية في المصحف، ثم افتح تبويب Glossa AI واسأل «ما الرسالة الأساسية لهذه الآية؟»</string>
+    <string name="tour_chat">اضغط مطولًا على آية، ثم اضغط على رمز اللوحة واختر Glossa AI. اسأل «ما الرسالة الأساسية لهذه الآية؟»</string>
     <string name="index_caption">إصدار القرآن الكريم</string>
     <string name="surah_tab">السور</string>
     <string name="juz_tab">الأجزاء</string>
@@ -131,7 +131,7 @@
     <string name="show_controls">إظهار أدوات القراءة</string>
     <string name="next_page">الصفحة التالية</string>
     <string name="previous_page">الصفحة السابقة</string>
-    <string name="page_description">مصحف المدينة برواية حفص، الصفحة %1$d. اضغط لإظهار أدوات القراءة أو إخفائها. اضغط مطوّلًا على آية لاختيارها. اسحب إلى اليمين للصفحة التالية أو إلى اليسار للصفحة السابقة.</string>
+    <string name="page_description">مصحف المدينة برواية حفص، الصفحة %1$d. اضغط لإظهار أدوات القراءة أو إخفائها. اضغط مطوّلًا على آية لعرض خياراتها. اسحب إلى اليمين للصفحة التالية أو إلى اليسار للصفحة السابقة.</string>
     <string name="range_title">تشغيل مقطع</string>
     <string name="range_hint">%1$s • اختر الآيات من ١ إلى %2$d</string>
     <string name="from_ayah">من الآية</string>
@@ -150,6 +150,8 @@
     <string name="next_verse">الآية التالية</string>
     <string name="pause">إيقاف مؤقت</string>
     <string name="play">تشغيل</string>
+    <string name="show_panel">عرض اللوحة</string>
+    <string name="remove_bookmark">إزالة العلامة</string>
     <string name="ayah_actions">خيارات الآية</string>
     <string name="bookmark">وضع علامة</string>
     <string name="bookmarked">تم وضع علامة</string>

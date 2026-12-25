@@ -55,7 +55,7 @@
     <string name="tour_intro">Glossa AI membantu Anda membaca dan memahami Al-Qur’an. Baca terjemahan, dengarkan tilawah, dan tandai ayat untuk dibaca kembali.</string>
     <string name="tour_daily">Ketuk banner Ayat Hari Ini untuk mendengarkan ayat dan membaca terjemahannya. Pilih Glossa AI untuk melihat kaitannya dengan topik hari ini.</string>
     <string name="tour_search">Buka pencarian dan ketuk G. untuk mencari berdasarkan makna. Coba ketik “%1$s”, lalu tekan Cari.</string>
-    <string name="tour_chat">Tekan lama ayat di mushaf, lalu buka tab Glossa AI. Coba tanyakan “Apa pesan utama ayat ini?”</string>
+    <string name="tour_chat">Tekan lama ayat, ketuk ikon panel, lalu pilih Glossa AI. Coba tanyakan “Apa pesan utama ayat ini?”</string>
     <string name="index_caption">EDISI AL-QUR\'AN</string>
     <string name="surah_tab">SURAH</string>
     <string name="juz_tab">JUZ</string>
@@ -131,7 +131,7 @@
     <string name="show_controls">Tampilkan kontrol</string>
     <string name="next_page">Halaman berikutnya</string>
     <string name="previous_page">Halaman sebelumnya</string>
-    <string name="page_description">Mushaf Madinah Hafs halaman %1$d. Ketuk untuk menampilkan atau menyembunyikan kontrol. Tekan lama untuk memilih ayat. Geser ke kanan untuk halaman berikutnya atau ke kiri untuk halaman sebelumnya.</string>
+    <string name="page_description">Mushaf Madinah Hafs halaman %1$d. Ketuk untuk menampilkan atau menyembunyikan kontrol. Tekan lama pada ayat untuk membuka opsi. Geser ke kanan untuk halaman berikutnya atau ke kiri untuk halaman sebelumnya.</string>
     <string name="range_title">Putar rentang ayat</string>
     <string name="range_hint">%1$s • Pilih ayat 1 hingga %2$d</string>
     <string name="from_ayah">Dari ayat</string>
@@ -150,6 +150,8 @@
     <string name="next_verse">Ayat berikutnya</string>
     <string name="pause">Jeda</string>
     <string name="play">Putar</string>
+    <string name="show_panel">Tampilkan panel</string>
+    <string name="remove_bookmark">Hapus penanda</string>
     <string name="ayah_actions">Opsi ayat</string>
     <string name="bookmark">Tandai</string>
     <string name="bookmarked">Ditandai</string>
