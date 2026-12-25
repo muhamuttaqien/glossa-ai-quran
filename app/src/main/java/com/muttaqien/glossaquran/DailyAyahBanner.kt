@@ -42,7 +42,7 @@ internal val bannerShade = listOf(Color(0xB8000000), Color(0x99000000), Color(0x
 @Composable
 internal fun ReadingBanner(
     title: String, subtitle: String, containerColor: Color,
-    image: Painter? = null, onClick: () -> Unit
+    image: Painter? = null, imageAlignment: Alignment = Alignment.Center, onClick: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
     val foreground = if (image == null) colors.onSurface else Color.White
@@ -56,7 +56,7 @@ internal fun ReadingBanner(
                 val rtl = LocalUi.current.language == AppLanguage.Arabic
                 Image(
                     image, contentDescription = null,
-                    modifier = Modifier.matchParentSize(), contentScale = ContentScale.Crop
+                    modifier = Modifier.matchParentSize(), contentScale = ContentScale.Crop, alignment = imageAlignment
                 )
                 Box(Modifier.matchParentSize().background(Brush.horizontalGradient(if (rtl) bannerShade.reversed() else bannerShade)))
             }
