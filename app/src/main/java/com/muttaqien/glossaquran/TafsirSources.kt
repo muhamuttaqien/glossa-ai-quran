@@ -1,13 +1,19 @@
 package com.muttaqien.glossaquran
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -68,6 +74,41 @@ internal fun StudyNote.sourcesJson() = JSONArray().apply {
 }
 
 @Composable
+private fun TafsirHeading(label: String, expanded: Boolean, toggle: () -> Unit) {
+    val ui = LocalUi.current
+    val tint = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = toggle)
+            .semantics { stateDescription = ui(if (expanded) R.string.expanded else R.string.collapsed) }
+            .heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, Modifier.weight(1f).padding(end = 8.dp), style = MaterialTheme.typography.labelLarge, color = tint)
+        Text(if (expanded) "▴" else "▾", Modifier.clearAndSetSemantics {}, color = tint)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun TafsirInfo() {
+    val ui = LocalUi.current
+    var expanded by remember { mutableStateOf(false) }
+    val requester = remember { BringIntoViewRequester() }
+    Column(Modifier.fillMaxWidth().bringIntoViewRequester(requester)) {
+        TafsirHeading(ui(R.string.tafsir_context_title), expanded) { expanded = !expanded }
+        if (expanded) {
+            Text(ui(R.string.tafsir_context), Modifier.padding(bottom = 8.dp),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            LaunchedEffect(Unit) {
+                // Wait for the newly visible description to be measured before scrolling.
+                withFrameNanos { }
+                requester.bringIntoView()
+            }
+        }
+    }
+}
+
+@Composable
 internal fun TafsirSources(sources: List<TafsirSource>, original: Boolean = false) {
     if (sources.isEmpty()) return
     val ui = LocalUi.current
@@ -75,12 +116,8 @@ internal fun TafsirSources(sources: List<TafsirSource>, original: Boolean = fals
     var expanded by remember(sources) { mutableStateOf(false) }
     var selected by remember(sources) { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { expanded = !expanded }
-            .heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(ui(if (original) R.string.original_sources else R.string.tafsir_sources, sources.size),
-                Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
-            Text(if (expanded) "▴" else "▾", color = colors.onSurfaceVariant)
-        }
+        val title = ui(if (original) R.string.original_sources else R.string.tafsir_sources, sources.size)
+        TafsirHeading(title, expanded) { expanded = !expanded }
         if (expanded) for (source in sources) {
             val visible = selected == source.id
             HorizontalDivider(color = colors.outlineVariant)
