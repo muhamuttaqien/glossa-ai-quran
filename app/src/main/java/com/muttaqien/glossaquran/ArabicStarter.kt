@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -17,6 +16,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAbsoluteAlignment
@@ -24,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -42,22 +44,23 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
 
-// The text stays on the left in all locales. Lighten the paper beyond its edge.
-private val starterShade = Brush.horizontalGradient(
+// Shade the paper under the chevron as well as the text on the left.
+internal val starterShadeStops = listOf(
     0f to Color.Black,
-    0.32f to Color(0xF2000000),
-    0.55f to Color(0xD6000000),
-    0.67f to Color(0xB3000000),
-    0.83f to Color(0x85000000),
-    1f to Color(0x6B000000)
+    0.32f to Color(0xF8000000),
+    0.55f to Color(0xE8000000),
+    0.67f to Color(0xCC000000),
+    0.83f to Color(0xAD000000),
+    1f to Color(0x93000000)
 )
+private val starterShade = Brush.horizontalGradient(*starterShadeStops.toTypedArray())
 
 @Composable
 internal fun ArabicStarterBanner(onClick: () -> Unit) {
     val ui = LocalUi.current
     val rtl = ui.language == AppLanguage.Arabic
-    val maxHeight = 90.dp
-    val aspectRatio = 4.2f
+    val maxHeight = 86.dp
+    val aspectRatio = 4.4f
     Surface(
         onClick = onClick, color = Color.Black, contentColor = Color.White,
         shape = RoundedCornerShape(14.dp),
@@ -70,18 +73,18 @@ internal fun ArabicStarterBanner(onClick: () -> Unit) {
                 Modifier.matchParentSize().wrapContentSize(AbsoluteAlignment.CenterRight)
                     .widthIn(max = maxHeight * aspectRatio).fillMaxSize()
             ) {
-                // Keep the pen tip and the bottom stroke of قلم inside the shallow crop.
+                // Keep قلم clear of the chevron when larger text makes the crop taller.
                 Image(
                     painterResource(R.drawable.arabic_starter), contentDescription = null,
                     modifier = Modifier.matchParentSize(), contentScale = ContentScale.Crop,
-                    alignment = BiasAbsoluteAlignment(0.6f, 0.65f)
+                    alignment = BiasAbsoluteAlignment(0.76f, 0.65f)
                 )
                 Spacer(Modifier.matchParentSize().background(starterShade))
             }
             Column(
                 Modifier.align(AbsoluteAlignment.CenterLeft).fillMaxWidth(0.68f)
-                    .absolutePadding(left = if (rtl) 44.dp else 16.dp, right = 6.dp, top = 8.dp, bottom = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                    .absolutePadding(left = if (rtl) 44.dp else 16.dp, right = 6.dp, top = 7.dp, bottom = 7.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
                     ui(R.string.starter_title), fontSize = 16.sp, lineHeight = 22.sp,
@@ -101,9 +104,15 @@ internal fun ArabicStarterBanner(onClick: () -> Unit) {
     }
 }
 
+// Reopening or rotating mid-swipe should restore a whole lesson, never a partial offset.
+internal val starterPagerSaver = Saver<PagerState, Int>(
+    save = { it.settledPage },
+    restore = { PagerState(currentPage = it.coerceIn(starterLessons.indices)) { starterLessons.size } }
+)
+
 @Composable
 internal fun ArabicStarterPanel(onDismiss: () -> Unit) {
-    val pager = rememberPagerState { starterLessons.size }
+    val pager = rememberSaveable(saver = starterPagerSaver) { PagerState { starterLessons.size } }
     val ui = LocalUi.current
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
@@ -121,7 +130,9 @@ internal fun ArabicStarterPanel(onDismiss: () -> Unit) {
                 .widthIn(max = 560.dp).fillMaxWidth().heightIn(min = 320.dp).fillMaxHeight(0.72f),
             shape = RoundedCornerShape(22.dp), color = colors.surface, contentColor = colors.onSurface
         ) {
-            Column {
+            // Leave room to read between the header and controls in short windows with large text.
+            val minimum = with(LocalDensity.current) { 88.dp + 24.sp.toDp() * 5 }
+            AdaptiveListColumn(Modifier.fillMaxSize(), minimum) {
                 Row(
                     Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
