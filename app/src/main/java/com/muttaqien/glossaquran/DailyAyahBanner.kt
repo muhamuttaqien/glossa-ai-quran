@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
@@ -160,7 +161,7 @@ private fun DailyAyahDialog(
     var started by rememberSaveable { mutableStateOf(false) }
     var chat by rememberSaveable { mutableStateOf(false) }
     // A restored dialog must never resubmit an API request.
-    var question by remember { mutableStateOf<String?>(null) }
+    var askAboutTopic by remember { mutableStateOf(false) }
     DisposableEffect(player, url) {
         if (!started && !chat) {
             started = true
@@ -193,6 +194,12 @@ private fun DailyAyahDialog(
         }
     }
     if (chat) {
+        val context = LocalContext.current
+        val promptLanguage = luna.language.promptLanguage(ui.language)
+        val question = if (askAboutTopic) remember(ui, context, promptLanguage, pick.topic) {
+            val strings = if (promptLanguage == ui.language) ui else localizedUi(context, promptLanguage)
+            strings(R.string.daily_question, strings(pick.topic.label))
+        } else null
         var local by remember { mutableStateOf<Ayah?>(null) }
         LaunchedEffect(loaded, retry) {
             if (loaded == null && local == null) {
@@ -220,7 +227,7 @@ private fun DailyAyahDialog(
                     key(luna.keyVersion) {
                         LunaChat(
                             luna, surah, studyAyah, true, Modifier.weight(1f),
-                            dailyTopic = pick.topic, initialQuestion = question, onQuestionStarted = { question = null }
+                            dailyTopic = pick.topic, initialQuestion = question, onQuestionStarted = { askAboutTopic = false }
                         )
                     }
                 } else {
@@ -263,7 +270,7 @@ private fun DailyAyahDialog(
                 TextButton(onClick = close) { Text(ui(R.string.daily_close)) }
                 TextButton(onClick = {
                     player.stop()
-                    question = pick.question
+                    askAboutTopic = true
                     chat = true
                 }) { Text(ui(R.string.ai_name)) }
             }

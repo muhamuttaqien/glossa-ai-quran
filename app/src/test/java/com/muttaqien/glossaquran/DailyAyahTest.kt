@@ -72,13 +72,21 @@ class DailyAyahTest {
         val specific = pickDailyAyah(example.asSequence(), DailyTopic.Education, 2L, 1L)
         assertEquals(VerseReference(2, 20), first.ref)
         assertEquals(first.ref, specific.ref)
-        assertEquals("What is the main message of this ayah, and what is its relation to Ethics?", first.question)
-        assertEquals("What is the main message of this ayah, and what is its relation to Education?", specific.question)
+        assertEquals(DailyTopic.Ethics, first.topic)
+        assertEquals(DailyTopic.Education, specific.topic)
         val pools = DailyTopic.entries.drop(1).associateWith { topic ->
             dailyPool(rows.asSequence(), topic).map { it.ref }.toSet()
         }
         dailyPool(rows.asSequence(), DailyTopic.All).forEach {
             assertTrue(it.ref in pools.getValue(it.topic))
+        }
+    }
+
+    @Test fun generatedPromptsUseTheSelectedReplyLanguageOrTheInterfaceForAuto() {
+        for (app in AppLanguage.entries) {
+            assertEquals(app, LunaLanguage.Auto.promptLanguage(app))
+            assertEquals(AppLanguage.English, LunaLanguage.English.promptLanguage(app))
+            assertEquals(AppLanguage.Indonesian, LunaLanguage.Indonesian.promptLanguage(app))
         }
     }
 
