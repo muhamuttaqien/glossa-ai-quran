@@ -53,6 +53,10 @@
     <string name="bookmarks_tab">BOOKMARKS</string>
     <string name="continue_reading">Continue reading</string>
     <string name="daily_ayah">Ayah of the Day</string>
+    <string name="daily_reminder">Daily reminder</string>
+    <string name="daily_reminder_hint">Get a notification for the Ayah of the Day.</string>
+    <string name="daily_allow">Allow notifications in device settings</string>
+    <string name="daily_time">Reminder time</string>
     <string name="daily_choose">Choose a topic</string>
     <string name="daily_close">Close</string>
     <string name="daily_all">All topics</string>
