@@ -90,7 +90,9 @@ internal class LunaAccess(
             token = { auth.idToken(uid) }, current = { auth.user?.uid == uid })
     }
 
-    fun observeAccount() = account?.observe { next ->
+    fun observeAccount() = account?.observe(::updateAccount)
+
+    private fun updateAccount(next: GlossaUser?) {
         if (user?.uid != next?.uid) {
             hosted = clientFor(next)
             if (selection == AiSelection.Glossa) {
@@ -100,6 +102,26 @@ internal class LunaAccess(
             }
         }
         user = next
+    }
+
+    // A restored session must respect an explicit Off choice. Only an interactive
+    // login with a verified invitation can turn the hosted provider on automatically.
+    suspend fun signIn(activity: Activity): Pair<GlossaClient, GlossaUsage>? {
+        val auth = account ?: return null
+        auth.signIn(activity)
+        val identity = auth.user ?: return null
+        updateAccount(identity)
+        val client = hosted ?: return null
+        val usage = client.usage()
+        if (auth.user?.uid != identity.uid || hosted !== client) return null
+        activate(client)
+        return client to usage
+    }
+
+    suspend fun activate(client: GlossaClient) {
+        if (hosted === client && account?.user?.uid == user?.uid) {
+            save(AiSelection.Glossa, "", true, language, suggestQuestions, autoNotes)
+        }
     }
 
     val client: StudyClient? get() = when {
@@ -179,11 +201,14 @@ internal fun LunaSettings(
     var language by remember { mutableStateOf(access.language) }
     var autoNotes by remember { mutableStateOf(access.autoNotes) }
     var suggest by remember { mutableStateOf(access.suggestQuestions) }
-    var enable by remember(selection, access.user) {
+    var enable by remember(selection, access.user, access.selection, access.enabled) {
         mutableStateOf(if (provider == null) access.selection == selection && access.enabled
             else (manageKey && !access.configured) || access.enabled)
     }
     var busy by remember { mutableStateOf(false) }
+    var signingIn by remember { mutableStateOf(false) }
+    var signInError by remember { mutableStateOf<Pair<GlossaClient, UiMessage>?>(null) }
+    var signedInUsage by remember { mutableStateOf<Pair<GlossaClient, GlossaUsage>?>(null) }
     var notice by remember(selection) { mutableStateOf<String?>(null) }
     var removing by remember(selection) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -283,7 +308,17 @@ internal fun LunaSettings(
                                 } else runAction(R.string.google_sign_in_failed) {
                                     val activity = generateSequence(context) { (it as? ContextWrapper)?.baseContext }
                                         .filterIsInstance<Activity>().first()
-                                    account.signIn(activity)
+                                    signInError = null
+                                    signingIn = true
+                                    try {
+                                        signedInUsage = access.signIn(activity)
+                                    } catch (e: LunaFailure) {
+                                        val client = access.hosted
+                                        if (client == null) notice = ui(e.notice)
+                                        else signInError = client to e.notice
+                                    } finally {
+                                        signingIn = false
+                                    }
                                 }
                             },
                             enabled = !busy,
@@ -297,7 +332,7 @@ internal fun LunaSettings(
                             Text(it, Modifier.padding(bottom = 10.dp), style = type.bodySmall, color = colors.error)
                         }
                     }
-                    GlossaLimits(access)
+                    if (!signingIn) GlossaLimits(access, signedInUsage, signInError)
                 }
                 ChoiceRow(
                     ui(R.string.reply_language), LunaLanguage.entries, language,
@@ -400,16 +435,19 @@ internal fun LunaSettings(
 }
 
 @Composable
-private fun GlossaLimits(access: LunaAccess) {
+private fun GlossaLimits(
+    access: LunaAccess, signedIn: Pair<GlossaClient, GlossaUsage>?, failed: Pair<GlossaClient, UiMessage>?
+) {
     val client = access.hosted
-    var usage by remember(client) { mutableStateOf<GlossaUsage?>(null) }
-    var error by remember(client) { mutableStateOf<UiMessage?>(null) }
+    var usage by remember(client) { mutableStateOf(signedIn?.takeIf { it.first === client }?.second) }
+    var error by remember(client) { mutableStateOf(failed?.takeIf { it.first === client }?.second) }
     var retry by remember(client) { mutableIntStateOf(0) }
     LaunchedEffect(client, retry) {
-        if (client == null) return@LaunchedEffect
+        if (client == null || usage != null || (error != null && retry == 0)) return@LaunchedEffect
         error = null
         try {
             usage = client.usage()
+            if (failed?.first === client) access.activate(client)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

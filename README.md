@@ -2,7 +2,7 @@
 
 **v1.8.5 · Android 8.0+ · Kotlin and Jetpack Compose**
 
-Read the 604-page Madinah Mushaf in Uthmani script, following the Hafs reading from Asim. Search for an ayah from memory, explore its Arabic grammar, or reflect on a daily verse. The first three pages are included. Save the rest over Wi-Fi in **Settings → Reading → Offline Mushaf** or download a group of pages as you read. You can also connect your preferred AI provider.
+Read the 604-page Madinah Mushaf in Uthmani script, following the Hafs reading from Asim. Search for an ayah from memory, explore its Arabic grammar, or reflect on a daily verse. Pages 1–3 and Al-Fatihah audio for all six reciters are included. After the opening, the app queues the remaining pages and both translations over Wi-Fi. Choose individual five-juz packs in **Settings → Reading → Offline Mushaf**. You can also connect your preferred AI provider.
 
 [Reader guide](docs/reader.md) · [AI setup](#choose-an-ai-provider) · [v1.8.5 preview](preview/glossa-quran-v1.8.5-preview.png) · [Credits](#credits) · [Build and test](#build-and-test)
 
@@ -47,7 +47,7 @@ Turn on **Daily reminder** in **Settings → Reading** and choose a local time (
 - **Read offline.** A circle beside the juz number marks the current section (¼, ½, ¾, or full). Enable **Volume Key Navigation** in Reading settings to slide between pages with the volume buttons. Browse by surah or juz, jump to `2:255`, or search Arabic text. In **Arabic** search, terms such as `human` and `manusia` find the same verses using a built-in index of word meanings and synonyms.
 - **Library → Bookmarks.** Tapping the bookmark icon closes the menu. Saved ayahs stay highlighted in the Mushaf and appear with a solid ribbon. Sort both Bookmarks and Notes by **Date added** (newest first) or **Location in Qur'an** (the default).
 - **Library → Notes.** Revisit AI answers grouped by ayah. Use ⋮ to edit a note directly on its card, delete it or read the ayah. The model suggests a title and decides relevance in the same response. The app saves the answer locally without your question. Turn off **Automatically save notes** in Glossa AI settings at any time. The hosted option needs a [compatible server](server/README.md).
-- **Translation** offers English, Indonesian, or both. Use **Settings → Reading → Offline translations → Download** to save all 114 surahs. The reader and translation search share the same files. The reader saves translations as you open each surah. Search can show matches from saved surahs while the full editions download.
+- **Translation** offers English, Indonesian, or both. Each offline pack includes English and Indonesian. The reader and translation search share the same files. The reader saves translations as you open each surah. Search can show matches from saved surahs while the full editions download.
 - **Morphology** covers 77,429 word entries across all 30 juz. Tap a word or open **Full glossary** to explore 169 grammar terms. Tap the [Basic Arabic Language banner](preview/glossa-quran-v1.8.5-preview.png) above the cards for seven short offline lessons. Swipe or tap **Next** to continue and **Done** to return to the cards.
 - Pull the ayah panel’s handle up for more space in any tab. In **Translation**, tap **Show Arabic**, then the speaker at the end of the ayah to listen and reveal the audio controls. **Play** continues through the surah. Select one of six reciters, repeat an ayah range, adjust listening speed, or download recitations over Wi-Fi for offline use. If Wi-Fi drops, reconnect and resume to skip saved ayahs. Streaming can still use mobile data.
 
@@ -55,7 +55,7 @@ Choose English, Indonesian, or Arabic for the interface. Light, Sepia and Dark a
 
 ## Choose an AI provider
 
-Open **Settings → Smart Assistant → Glossa AI**. New installations default to **Glossa AI API**. Standalone builds show **Coming soon** and keep search local. The [invitation-only pilot](server/README.md) requires a Firebase build with a verified server URL, Google sign-in and activation in Settings.
+Open **Settings → Smart Assistant → Glossa AI**. New installations default to **Glossa AI API**. Standalone builds show **Coming soon** and keep search local. The [invitation-only pilot](server/README.md) requires a Firebase build with a verified server URL. Signing in with an invited Google account activates Glossa AI API once access is confirmed.
 
 Each pilot account has weekly limits of 250 Ayah Chat requests, 50 Ayah of the Day requests and 50 AI searches. All accounts share a service limit of 350 requests per week. Personal quotas reset on Monday at 00:00 in the device time zone used for the first request of the week. Check your balance in **Settings → Smart Assistant → Glossa AI** without spending a request.
 
@@ -101,9 +101,11 @@ Google sign-in is optional. To build with Firebase Authentication, register the 
 
 Find the debug APK in `app/build/outputs/apk/debug/`.
 
+The first build with assets needs internet access to fetch seven Al-Fatihah ayahs for each of six reciters from EveryAyah. Gradle verifies the 42 recordings against `tools/fatihah.sha256` and caches them in the Gradle user home. Review the recording permissions before distributing an APK.
+
 ### Mushaf page packs
 
-Gradle bundles the first three pages and a pinned manifest. The reader downloads the remaining 601 pages from [GitHub Releases](https://github.com/muhamuttaqien/glossa-ai-quran/releases/tag/mushaf-2600-v1) in 20 packs (about 218 MB total). Updates from the full APK also need this download. The app checks SHA-256 before saving each pack and verifies each PNG when opening it. Pages are read directly from the ZIPs in private storage.
+Gradle bundles the first three pages and a pinned manifest. The reader downloads the remaining 601 pages from [GitHub Releases](https://github.com/muhamuttaqien/glossa-ai-quran/releases/tag/mushaf-2600-v1) in 20 packs (about 218 MB total). The six five-juz choices reuse these ZIPs, including any shared boundary files. Updates from the full APK also need this download. The app checks SHA-256 before saving each pack and verifies each PNG when opening it. Pages are read directly from the ZIPs in private storage.
 
 To reproduce the release locally, run `python3 tools/mushaf_release.py build` with Python 3.10 or newer. Under `build/mushaf-delivery/`, `assets/` contains pages 1–3, the manifest, all reading maps and the other offline data. Only `release/` is intended for [GitHub Releases](https://github.com/muhamuttaqien/glossa-ai-quran/releases/tag/mushaf-2600-v1). It contains the manifest and 20 ZIP files for pages 4–604.
 

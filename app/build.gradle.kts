@@ -1,5 +1,10 @@
 import groovy.json.JsonSlurper
 import java.security.MessageDigest
+import java.net.URL
+import java.net.HttpURLConnection
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 // A clean checkout builds the offline reader without Firebase credentials or plugins.
 buildscript {
@@ -36,9 +41,73 @@ if (withFirebase) {
     apply(plugin = "com.google.gms.google-services")
 }
 
+// Use the same EveryAyah recordings as normal playback. Cache by digest
+// outside the checkout so clean builds can reuse already verified audio.
+abstract class FatihahAssets : DefaultTask() {
+    @get:InputFile abstract val checksums: RegularFileProperty
+    @get:OutputDirectory abstract val output: DirectoryProperty
+    @get:Internal abstract val cache: DirectoryProperty
+    @get:Internal abstract val offline: Property<Boolean>
+
+    private fun matches(file: File, expected: String): Boolean =
+        file.isFile && file.length() in 512L..2_000_000L &&
+            MessageDigest.getInstance("SHA-256").digest(file.readBytes())
+                .joinToString("") { "%02x".format(it) } == expected
+
+    private fun fetch(path: String, file: File, expected: String) {
+        if (matches(file, expected)) return
+        check(!offline.get()) { "Build online once to cache Al-Fatihah ($path)." }
+        file.parentFile.mkdirs()
+        repeat(3) { attempt ->
+            val temp = File.createTempFile("ayah-", ".part", file.parentFile)
+            val connection = URL("https://everyayah.com/data/$path").openConnection() as HttpURLConnection
+            try {
+                connection.connectTimeout = 12_000
+                connection.readTimeout = 20_000
+                if (connection.responseCode != 200) throw IOException("HTTP ${connection.responseCode}")
+                connection.inputStream.use { temp.writeBytes(it.readNBytes(2_000_001)) }
+                check(matches(temp, expected)) { "Unexpected Al-Fatihah recording: $path" }
+                Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                return
+            } catch (e: IOException) {
+                if (attempt == 2) throw GradleException("Could not fetch Al-Fatihah ($path)", e)
+                Thread.sleep(1000L shl attempt)
+            } finally {
+                connection.disconnect()
+                temp.delete()
+            }
+        }
+    }
+
+    @TaskAction fun stage() {
+        val targets = checksums.get().asFile.readLines().map { line ->
+            val (digest, path) = line.split("  ")
+            require(digest.matches(Regex("[0-9a-f]{64}")))
+            require(path.matches(Regex("[A-Za-z0-9_-]+/00100[1-7][.]mp3")))
+            path to digest
+        }.toMap()
+        check(targets.size == 42 && targets.keys.groupBy { it.substringBefore('/') }.size == 6)
+        val dest = output.get().asFile
+        if (dest.exists()) check(dest.deleteRecursively())
+        targets.forEach { (path, digest) ->
+            val file = cache.file("$digest.mp3").get().asFile
+            fetch(path, file, digest)
+            file.copyTo(dest.resolve(path))
+        }
+    }
+}
+
+val fatihahAssets = tasks.register<FatihahAssets>("prepareFatihahAudio") {
+    checksums.set(rootProject.layout.projectDirectory.file("tools/fatihah.sha256"))
+    cache.set(gradle.gradleUserHomeDir.resolve("caches/glossa/fatihah"))
+    offline.set(gradle.startParameter.isOffline)
+    output.set(layout.buildDirectory.dir("generated/fatihahAudio"))
+}
+
 // Keep the original artwork in source control for reproducible data releases.
 // Generate a clean asset tree so even incremental builds omit the external PNGs.
 abstract class ReaderAssets : DefaultTask() {
+    @get:InputDirectory abstract val audio: DirectoryProperty
     @get:InputDirectory abstract val source: DirectoryProperty
     @get:InputFile abstract val checksum: RegularFileProperty
     @get:OutputDirectory abstract val output: DirectoryProperty
@@ -60,6 +129,7 @@ abstract class ReaderAssets : DefaultTask() {
         }
         fs.sync {
             from(assets)
+            from(audio) { into("fatihah") }
             exclude((4..604).map { "mushaf/$it.png" })
             into(output)
         }
@@ -83,6 +153,7 @@ android {
     sourceSets.getByName("main").java.srcDir(
         if (withFirebase) "src/firebase/java" else "src/standalone/java"
     )
+    androidResources { noCompress += "mp3" }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -93,6 +164,7 @@ android {
 
 androidComponents.onVariants { variant ->
     val readerAssets = tasks.register<ReaderAssets>("stage${variant.name.replaceFirstChar { it.uppercase() }}ReaderAssets") {
+        audio.set(fatihahAssets.flatMap { it.output })
         source.set(layout.projectDirectory.dir("src/main/assets"))
         checksum.set(rootProject.layout.projectDirectory.file("tools/mushaf-2600-v1.sha256"))
     }

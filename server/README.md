@@ -53,7 +53,7 @@ npx --yes firebase-tools@14.22.0 emulators:exec --project demo-glossa --only aut
 
 Keep `glossaApiUrl` unset while billing is disabled. The standard Firebase build supports account testing without any service traffic. After an approved deployment, verify the exact HTTPS URL of the `glossa-api` service in `asia-southeast2` against Cloud Run. For Android Studio, put the verified HTTPS URL alone in `glossa-api-url.local` at the repository root, sync Gradle and rebuild. The Gradle property `-PglossaApiUrl="$VERIFIED_URL"` takes precedence. An explicit empty property disables the connection. The build accepts only the canonical hostname for the Firebase project number and rejects other destinations. Never put provider secrets or ID tokens into Gradle properties.
 
-Open the main Glossa AI settings and choose Glossa AI API. A signed-in user can check the balance before enabling AI. Each settings visit reads usage without reserving a slot. Reopen the panel after a quota or duplicate error to refresh the balance. Verify access using both an invited and a non-invited test account before distribution. The Android client does not retry failed POSTs or redirect Firebase credentials.
+Open the main Glossa AI settings and choose Glossa AI API. After an interactive Google sign-in the app checks the invitation via the usage endpoint, then activates the hosted provider. Restoring the same session respects a manual Off setting. Checking usage does not reserve a slot. Reopen the panel after a quota or duplicate error to refresh the balance. Verify access using both an invited and a non-invited test account before distribution. The Android client does not retry failed POSTs or redirect Firebase credentials.
 
 ## Access and weekly usage
 
@@ -80,7 +80,7 @@ The transaction reserves one slot before dispatch. Invalid input, rejected accou
 
 ## Prepare a locked source bundle
 
-The Firebase checks workflow builds an image locally on a GitHub runner and checks that an unsigned usage request returns HTTP 401 with networking disabled. It retains the tested source archive and SHA-256 checksum for 30 days. It has no deployment step or Google credentials. The public archive contains no tafsir data. Use it only for smoke testing. Never deploy that archive to the pilot. The archive pins npm dependencies for that build. Rebuilding from a new lock can change transitive versions.
+The Firebase checks workflow builds an image locally on a GitHub runner and checks that an unsigned usage request returns HTTP 401 with networking disabled. The runner uses synthetic credentials and no private tafsir index. It does not publish the server bundle or deploy it. Prepare a separate locked bundle locally for an approved deployment. Rebuilding from a new lock can change transitive versions.
 
 To produce a fresh bundle locally, use Node.js 22.13 or newer with public npm registry access and the validated private index above. Review the dependency lock before using it. From the repository root, run these commands.
 

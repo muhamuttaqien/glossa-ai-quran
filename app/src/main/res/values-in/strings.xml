@@ -47,7 +47,7 @@
     <string name="about_body">Baca Mushaf Madinah, dengarkan tilawah, dan pelajari Al-Qur’an bersama Glossa AI. Cari ayat berdasarkan makna, ajukan pertanyaan, dan baca kembali catatan di Pustaka.</string>
     <string name="github_unavailable">GitHub tidak dapat dibuka. Pastikan peramban tersedia.</string>
     <string name="version">Versi %1$s</string>
-    <string name="release_date">Dirilis pada 1 Ramadan 1448 H</string>
+    <string name="release_date">Dirilis pada 1 Ramadan 1448 H (Insya Allah)</string>
     <string name="tour_name">Tur Glossa AI</string>
     <string name="tour_skip">Lewati</string>
     <string name="tour_next">Lanjut</string>
@@ -297,7 +297,7 @@
     <string name="notes_saved">Catatan dicadangkan · %1$d</string>
     <string name="notes_added">Catatan baru ditambahkan · %1$d</string>
     <string name="tafsir_context_title">Rujukan tafsir</string>
-    <string name="tafsir_context">Tanya Jawab Ayat dan Ayat Hari Ini mengutamakan enam kitab tafsir, termasuk karya Ibnu Katsir dan Ath-Thabari. Model juga memakai pengetahuannya untuk memperjelas makna dan memberi contoh. Pencarian AI dan API pribadi tidak memakai koleksi ini.</string>
+    <string name="tafsir_context">Tanya Jawab Ayat dan Ayat Hari Ini mengutamakan enam kitab tafsir, termasuk karya Ibnu Katsir dan Ath-Thabari. Pencarian AI dan API pribadi tidak memakai koleksi ini.</string>
     <string name="tafsir_sources">Rujukan jawaban terakhir (%1$d)</string>
     <string name="original_sources">Rujukan asli (%1$d)</string>
     <string name="parallel_passage">Pembahasan terkait · %1$s</string>
