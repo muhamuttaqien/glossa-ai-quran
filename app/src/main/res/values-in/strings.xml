@@ -259,7 +259,7 @@
     <string name="suggest_questions">Tampilkan saran pertanyaan</string>
     <string name="library">Pustaka</string>
     <string name="notes">Catatan</string>
-    <string name="tour_notes">Buka Pustaka dan pilih Catatan untuk membaca kembali refleksi per ayat.</string>
+    <string name="tour_notes">Glossa AI dapat menyimpan jawaban yang relevan secara otomatis untuk tiap ayat. Buka Pustaka, lalu pilih Catatan untuk membaca kembali atau mengeditnya.</string>
     <string name="auto_notes">Simpan catatan otomatis</string>
     <string name="no_notes">Belum ada catatan.</string>
     <string name="notes_legacy">Server ini belum mendukung penyimpanan catatan.</string>

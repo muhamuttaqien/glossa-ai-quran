@@ -259,7 +259,7 @@
     <string name="suggest_questions">Suggest questions</string>
     <string name="library">Library</string>
     <string name="notes">Notes</string>
-    <string name="tour_notes">Open Library and select Notes to revisit your reflections by ayah.</string>
+    <string name="tour_notes">Glossa AI can automatically save relevant answers as notes for each ayah. Open Library and choose Notes to revisit or edit them.</string>
     <string name="auto_notes">Automatically save notes</string>
     <string name="no_notes">No notes yet.</string>
     <string name="notes_legacy">This server does not support saving notes yet.</string>
