@@ -80,7 +80,7 @@ jobs:
           docker build --tag glossa-test "$source_dir"
           container=$(docker run --detach --network none --env GOOGLE_CLOUD_PROJECT=demo-glossa \
             --env OPENAI_API_KEY=fixture --env INVITED_EMAILS=fixture@example.invalid \
-            --env SERVICE_DAILY_LIMIT=30 glossa-test)
+            --env SERVICE_WEEKLY_LIMIT=350 glossa-test)
           trap 'docker rm -f "$container" >/dev/null' EXIT
           docker exec "$container" node --input-type=module -e '
             import {setTimeout as wait} from "node:timers/promises";

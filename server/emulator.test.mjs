@@ -24,19 +24,19 @@ test('only the server can access quota records, even after sign-in', async t => 
   const { idToken } = await signup.json();
   const { uid } = await getAuth(app).verifyIdToken(idToken);
   const date = new Date('2026-12-25T10:00:00Z');
-  const reserve = () => quota(db, uid, date, 100, 'chat', randomUUID());
-  for (let i = 0; i < 9; i++) await reserve();
+  const reserve = () => quota(db, uid, date, 350, 'search', randomUUID());
+  for (let i = 0; i < 49; i++) await reserve();
   const race = await Promise.allSettled([reserve(), reserve()]);
   assert.equal(race.filter(r => r.status === 'fulfilled').length, 1);
   const rejection = race.find(r => r.status === 'rejected').reason;
   assert.equal(rejection.status, 429);
   assert.equal(rejection.message, 'feature_limit');
-  const usage = await quota(db, uid, date, 100);
-  assert.deepEqual(usage.remaining, { chat: 0, search: 10, daily: 10 });
-  const day = db.doc('glossaDays/' + usage.day);
-  const accounts = await day.collection('accounts').get();
+  const usage = await quota(db, uid, date, 350);
+  assert.deepEqual(usage.remaining, { chat: 250, search: 0, daily: 50 });
+  const week = db.doc('glossaWeeks/' + usage.week);
+  const accounts = await db.collection('glossaAccounts').get();
   assert.equal(accounts.size, 1);
-  for (const path of [day.path, accounts.docs[0].ref.path]) {
+  for (const path of [week.path, accounts.docs[0].ref.path]) {
     const url = 'http://' + dbHost + '/v1/projects/' + projectId + '/databases/(default)/documents/' + path;
     for (const headers of [{}, { Authorization: 'Bearer ' + idToken }]) {
       assert.equal((await fetch(url, { headers })).status, 403);
@@ -46,5 +46,5 @@ test('only the server can access quota records, even after sign-in', async t => 
       })).status, 403);
     }
   }
-  assert.equal((await day.get()).data().count, 10);
+  assert.equal((await week.get()).data().count, 50);
 });

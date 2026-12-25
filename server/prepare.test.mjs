@@ -6,7 +6,7 @@ test('initial plan keeps the service private and limits scale and usage', () => 
   const args = plan();
   for (const item of ['--project=glossa-ai-quran', '--region=asia-southeast2', '--source=.',
     '--no-allow-unauthenticated', '--invoker-iam-check', '--min=0', '--max=1',
-    '--set-env-vars=SERVICE_DAILY_LIMIT=30']) assert.ok(args.includes(item));
+    '--set-env-vars=SERVICE_WEEKLY_LIMIT=350']) assert.ok(args.includes(item));
   assert.ok(args.includes('--set-secrets=OPENAI_API_KEY=glossa-openai-key:1,INVITED_EMAILS=glossa-invited-emails:1'));
   assert.doesNotMatch(args.join(' '), /:latest|--allow-unauthenticated|--no-invoker-iam-check/);
 });

@@ -273,8 +273,8 @@ internal fun LunaSettings(access: LunaAccess, manageKey: Boolean = false, dismis
                             Text(it, Modifier.padding(bottom = 10.dp), style = type.bodySmall, color = colors.error)
                         }
                     }
-                    GlossaLimits(access)
                 }
+                if (provider == null) GlossaLimits(access)
                 ChoiceRow(
                     ui(R.string.reply_language), LunaLanguage.entries, language,
                     label = { item ->
@@ -405,19 +405,19 @@ private fun GlossaLimits(access: LunaAccess) {
             GlossaFeature.entries.forEach { feature ->
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(ui(feature.title), Modifier.weight(1f).padding(end = 8.dp), style = type.bodyMedium)
-                    val count = if (balance == null) ui(R.string.glossa_limit, feature.limit)
-                        else ui(R.string.glossa_balance, balance.remaining.getValue(feature), balance.limits.getValue(feature))
+                    val limit = balance?.limits?.getValue(feature) ?: feature.limit
+                    val count = ui(R.string.glossa_balance, balance?.remaining?.getValue(feature) ?: limit, limit)
                     Text(count, style = type.labelLarge)
                 }
             }
             val hint = when {
-                balance?.capped == true -> R.string.glossa_quota
-                balance != null -> R.string.glossa_privacy
-                access.hasEndpoint -> R.string.glossa_login
-                access.account != null -> R.string.glossa_account_hint
-                else -> R.string.glossa_invite
+                balance?.capped == true -> ui(R.string.glossa_service_limit)
+                balance != null -> ui(R.string.glossa_privacy, "\u2066${balance.zone}\u2069")
+                access.hasEndpoint -> ui(R.string.glossa_login)
+                access.account != null -> ui(R.string.glossa_account_hint)
+                else -> ui(R.string.glossa_invite)
             }
-            Text(ui(hint), Modifier.padding(top = 10.dp),
+            Text(hint, Modifier.padding(top = 10.dp),
                 style = type.bodySmall, color = colors.onSurfaceVariant)
         }
     }

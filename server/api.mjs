@@ -38,13 +38,14 @@ export function handler({ book, db, verify, invited, maxTotal, generate, now = (
       if (!user.uid || user.firebase?.sign_in_provider !== 'google.com' || user.email_verified !== true ||
           !user.email || !invited.has(user.email.toLowerCase())) throw new Failure(403, 'invite_required');
 
-      if (reading) return send(200, await quota(db, user.uid, now(), maxTotal));
+      const usageFor = (route, id) => quota(db, user.uid, now(), maxTotal, route, id, req.headers['x-time-zone']);
+      if (reading) return send(200, await usageFor());
       const id = req.headers['idempotency-key'];
       if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id ?? '')) {
         throw new Failure(400, 'request_id_required');
       }
       const request = prepare(book, feature, await parseBody(req));
-      const usage = await quota(db, user.uid, now(), maxTotal, feature, id);
+      const usage = await usageFor(feature, id);
       // Reserve before dispatch. Never retry a potentially billable call.
       try {
         const result = await generate(feature, request);

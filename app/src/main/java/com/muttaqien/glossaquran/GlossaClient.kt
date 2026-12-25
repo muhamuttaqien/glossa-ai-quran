@@ -2,6 +2,7 @@ package com.muttaqien.glossaquran
 
 import java.io.IOException
 import java.net.URL
+import java.util.TimeZone
 import java.util.UUID
 import javax.net.ssl.HttpsURLConnection
 import kotlinx.coroutines.CancellationException
@@ -25,7 +26,8 @@ internal interface StudyClient {
 }
 
 internal data class GlossaUsage(
-    val remaining: Map<GlossaFeature, Int>, val limits: Map<GlossaFeature, Int>, val capped: Boolean
+    val remaining: Map<GlossaFeature, Int>, val limits: Map<GlossaFeature, Int>,
+    val capped: Boolean, val zone: String
 )
 
 // One instance per signed-in session. The token is fetched from Firebase for each
@@ -46,7 +48,7 @@ internal class GlossaClient(
         val remaining = counts("remaining")
         val limits = counts("limits")
         require(GlossaFeature.entries.all { remaining.getValue(it) in 0..limits.getValue(it) })
-        return GlossaUsage(remaining, limits, data.getBoolean("serviceLimitReached"))
+        return GlossaUsage(remaining, limits, data.getBoolean("serviceLimitReached"), data.getString("zone"))
     }
 
     override suspend fun findAyahs(query: String): List<AyahCandidate> {
@@ -108,6 +110,7 @@ internal class GlossaClient(
                         readTimeout = 60_000
                         setRequestProperty("Authorization", "Bearer $bearer")
                         setRequestProperty("Accept", "application/json")
+                        setRequestProperty("X-Time-Zone", TimeZone.getDefault().id)
                         if (body != null) {
                             val bytes = body.toString().toByteArray()
                             require(bytes.size <= MAX_BODY)

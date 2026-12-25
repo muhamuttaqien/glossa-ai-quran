@@ -51,7 +51,7 @@ export function plan() {
     '--build-service-account=projects/' + project + '/serviceAccounts/' + identity('build'),
     '--no-allow-unauthenticated', '--invoker-iam-check',
     '--min=0', '--max=1', '--cpu=1', '--memory=512Mi', '--concurrency=4', '--timeout=90s',
-    '--set-env-vars=SERVICE_DAILY_LIMIT=' + cap,
+    '--set-env-vars=SERVICE_WEEKLY_LIMIT=' + cap,
     '--set-secrets=OPENAI_API_KEY=glossa-openai-key:1,INVITED_EMAILS=glossa-invited-emails:1'
   ];
 }

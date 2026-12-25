@@ -7,7 +7,7 @@ import androidx.annotation.StringRes
 internal data class AiSelection(val personal: AiProvider?) {
     val id get() = personal?.id ?: "glossa"
     val label get() = personal?.label ?: "Glossa AI API"
-    val name get() = personal?.company ?: label
+    val name get() = personal?.let { "${it.company} API" } ?: label
 
     fun configured(saved: Set<AiProvider>) = personal != null && personal in saved
 
@@ -29,9 +29,9 @@ internal data class AiSelection(val personal: AiProvider?) {
     }
 }
 
-// These are planned daily limits, never a locally inferred account balance.
+// These are weekly preview limits, never a locally inferred account balance.
 internal enum class GlossaFeature(@StringRes val title: Int, val limit: Int, val route: String) {
-    Search(R.string.glossa_search, 10, "search"),
-    Chat(R.string.glossa_chat, 10, "chat"),
-    Daily(R.string.daily_ayah, 10, "daily")
+    Chat(R.string.glossa_chat, 250, "chat"),
+    Daily(R.string.daily_ayah, 50, "daily"),
+    Search(R.string.glossa_search, 50, "search")
 }
