@@ -375,6 +375,18 @@ class ReaderRegressionTest {
         assertEquals(listOf("1:3", "2:1", "2:255", "1:2"), order)
     }
 
+    @Test fun clearingBookmarksResetsDateOrderAndTheBackupCanStillBeRestored() {
+        val chapters = listOf(Surah(1, "", "", 7, ""))
+        val saved = linkedSetOf("1:1", "1:3", "1:2")
+        val order = listOf("1:3", "1:2", "1:1")
+        val backup = BookmarkBackup.encode(saved, order)
+        val cleared = updatedBookmarkOrder(order, saved, emptySet())
+        assertTrue(cleared.isEmpty())
+        val restored = BookmarkBackup.read(backup.inputStream(), chapters)
+        assertEquals(saved, restored)
+        assertEquals(order, updatedBookmarkOrder(cleared, emptySet(), restored))
+    }
+
     @Test fun bookmarkBackupsRoundTripAndMergeWithoutDuplicates() {
         val chapters = listOf(Surah(1, "", "", 7, ""), Surah(2, "", "", 286, ""))
         val original = setOf("2:255", "1:1", "1:7")

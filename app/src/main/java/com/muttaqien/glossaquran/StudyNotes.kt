@@ -1,6 +1,7 @@
 package com.muttaqien.glossaquran
 
 import android.content.Context
+import android.database.DatabaseUtils
 import android.database.sqlite.SQLiteDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -164,6 +165,10 @@ internal object NotesBackup {
     }
 }
 
+internal data class NoteInventory(val count: Int, val revision: Long) {
+    fun canClear(current: NoteInventory) = count > 0 && this == current
+}
+
 internal class StudyNotes(context: Context) {
     // Multiple screens can access the same database during an import or automatic save.
     private companion object { val databaseLock = Mutex() }
@@ -218,6 +223,19 @@ internal class StudyNotes(context: Context) {
     suspend fun remove(note: StudyNote) = db(true) {
         it.delete("note_sources", "note_id=?", arrayOf(note.id))
         it.delete("notes", "id=?", arrayOf(note.id))
+    }
+
+    private fun inventory(db: SQLiteDatabase) =
+        NoteInventory(DatabaseUtils.queryNumEntries(db, "notes").toInt(), revision.value)
+
+    suspend fun inventory() = db { inventory(it) }
+
+    suspend fun clear(expected: NoteInventory) = db(true) { db ->
+        // An automatic save may have completed while the confirmation was open.
+        check(expected.canClear(inventory(db)))
+        db.delete("note_sources", null, null)
+        // Use an explicit predicate so Android reports the affected row count.
+        check(db.delete("notes", "1", null) == expected.count)
     }
 
     suspend fun groups() = db { db ->

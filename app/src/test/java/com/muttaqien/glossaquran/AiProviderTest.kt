@@ -12,6 +12,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AiProviderTest {
+    @Test fun clearingNotesRequiresTheSameNonemptyInventoryThatWasConfirmed() {
+        val confirmed = NoteInventory(count = 3, revision = 4L)
+        assertTrue(confirmed.canClear(confirmed.copy()))
+        assertFalse(confirmed.canClear(confirmed.copy(count = 4)))
+        // A new answer can replace a deleted note without changing the count.
+        assertFalse(confirmed.canClear(confirmed.copy(revision = 6L)))
+        val empty = NoteInventory(count = 0, revision = 7L)
+        assertFalse(empty.canClear(empty))
+    }
+
     @Test fun libraryUsesTheMostRecentlyAddedNoteForEachAyahWithoutChangingCounts() {
         val first = NoteGroup(VerseReference(2, 2), count = 5, lastAdded = 7L)
         val second = NoteGroup(VerseReference(2, 10), count = 1, lastAdded = 2L)

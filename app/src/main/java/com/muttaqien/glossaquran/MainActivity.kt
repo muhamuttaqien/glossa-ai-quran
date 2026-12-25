@@ -523,12 +523,18 @@ private fun QuranApp(
         }
     }
 
-    fun toggleBookmark(surah: Int, ayah: Int) {
-        val key = "$surah:$ayah"
-        val updated = if (key in bookmarks) bookmarks - key else bookmarks + key
+    fun replaceBookmarks(updated: Set<String>) {
+        bookmarkedTarget?.let { target ->
+            val key = "${target.surah}:${target.ayah}"
+            if (key in bookmarks && key !in updated) bookmarkedTarget = null
+        }
         settings.saveBookmarks(bookmarks, updated)
         bookmarks = updated
-        if (bookmarkedTarget == VerseReference(surah, ayah) && key !in bookmarks) bookmarkedTarget = null
+    }
+
+    fun toggleBookmark(surah: Int, ayah: Int) {
+        val key = "$surah:$ayah"
+        replaceBookmarks(if (key in bookmarks) bookmarks - key else bookmarks + key)
     }
 
     fun shareAyah(surah: Surah, ayah: Ayah, sourceChapter: Chapter?, choice: TranslationLanguage = language) {
@@ -1146,13 +1152,13 @@ private fun QuranApp(
         },
         openTour = { showTour = true },
         bookmarkActions = {
-            BookmarkActions(repository, bookmarks, settings.bookmarkOrder) { imported ->
+            BookmarkActions(repository, bookmarks, settings.bookmarkOrder, clear = { expected ->
+                check(bookmarks == expected)
+                replaceBookmarks(emptySet())
+            }) { imported ->
                 val merged = bookmarks + imported
                 val added = merged.size - bookmarks.size
-                if (added > 0) {
-                    settings.saveBookmarks(bookmarks, merged)
-                    bookmarks = merged
-                }
+                if (added > 0) replaceBookmarks(merged)
                 added
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
