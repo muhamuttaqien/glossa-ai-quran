@@ -1,6 +1,6 @@
 # Glossa AI API · test service
 
-This is the server for the Android **Glossa AI API** option. Configured Android builds support Google sign-in. The AI service stays in preview until deployment and connection to the backend. No cloud resources are created by running the tests or preparing the source directory.
+This is the server for the Android **Glossa AI API** option. Configured Android builds support Google sign-in. The Jakarta pilot requires an invited Google account. Standalone and sign-in-only builds keep the preview. No cloud resources are created by running the tests or preparing the source directory.
 
 ## Local checks
 
@@ -31,7 +31,7 @@ npx --yes firebase-tools@14.22.0 emulators:exec --project demo-glossa --only aut
 
 ## Android connection
 
-Keep `glossaApiUrl` unset while billing is disabled. The standard Firebase build supports account testing without any service traffic. After an approved deployment, verify the exact HTTPS URL of the `glossa-api` service in `asia-southeast2` against Cloud Run. Supply it at build time as `-PglossaApiUrl="$VERIFIED_URL"` or via a user-local Gradle property. The build accepts only the canonical hostname for the Firebase project number and rejects other destinations. Never put provider secrets or ID tokens into Gradle properties.
+Keep `glossaApiUrl` unset while billing is disabled. The standard Firebase build supports account testing without any service traffic. After an approved deployment, verify the exact HTTPS URL of the `glossa-api` service in `asia-southeast2` against Cloud Run. For Android Studio, put the verified HTTPS URL alone in `glossa-api-url.local` at the repository root, sync Gradle and rebuild. The Gradle property `-PglossaApiUrl="$VERIFIED_URL"` takes precedence. An explicit empty property disables the connection. The build accepts only the canonical hostname for the Firebase project number and rejects other destinations. Never put provider secrets or ID tokens into Gradle properties.
 
 Open the main Glossa AI settings and choose Glossa AI API. A signed-in user can check the balance before enabling AI. Each settings visit reads usage without reserving a slot. Reopen the panel after a quota or duplicate error to refresh the balance. Verify access using both an invited and a non-invited test account before distribution. The Android client does not retry failed POSTs or redirect Firebase credentials.
 
@@ -65,7 +65,7 @@ sh server/stage.sh
 
 The last command prints a temporary directory. The staging script accepts only the listed service files, a matching lock and three reader assets. The Dockerfile uses `npm ci`. Build and smoke test any new bundle before use.
 
-## Deployment checklist for later
+## Initial deployment checklist
 
 Keep billing off during preparation. Deployment is separate and requires approval for billing and service exposure.
 
