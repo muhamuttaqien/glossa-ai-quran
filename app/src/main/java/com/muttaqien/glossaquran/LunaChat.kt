@@ -87,7 +87,7 @@ internal fun LunaChat(
     var job by remember { mutableStateOf<Job?>(null) }
     val busy = job != null
     val canSend = access.enabled && active && !busy && draft.text.isNotBlank()
-    if (settings) LunaSettings(access) { settings = false }
+    if (settings) LunaSettings(access, lastSources = turns.lastOrNull()?.sources.orEmpty()) { settings = false }
     LaunchedEffect(access.language) { job?.cancel() }
     LaunchedEffect(active) { if (!active) focus.clearFocus() }
     LaunchedEffect(pending?.question, error) {
@@ -308,7 +308,6 @@ private fun LunaExchange(turn: LunaTurn) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             LunaAnswer(turn.answer)
-            TafsirSources(turn.sources)
         }
     }
 }
