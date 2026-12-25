@@ -1,0 +1,83 @@
+<resources>
+    <string name="starter_title">Arabic Starter Kit</string>
+    <string name="starter_duration">Beginner • %1$d min</string>
+    <string name="starter_section">Part %1$d of %2$d • %3$d min</string>
+    <string name="starter_show">Show answer</string>
+    <string name="starter_hide">Hide answer</string>
+    <string name="starter_apply">Try it with your cards</string>
+    <string name="starter_cards">Go back to this word’s cards. Pick a term you recognize and open Examples. Compare one example with your word. Do they belong to the same word class? Do they do the same job?</string>
+    <string name="starter_glossary">Return to the glossary and open Examples on the first three cards. Pick an Isim, a Fi‘il and a Harf. Can you put two of them together to make a meaningful phrase?</string>
+    <string name="starter_other_word">This entry has no grammar cards. Go back to Morphology and pick another word. Start by identifying its word class.</string>
+
+    <string name="starter_classes">Three kinds of words</string>
+    <string name="starter_classes_intro">Why can one word have so many cards? Each card answers a different question. Start with the simplest one. Does this word name something, tell you what happens, or connect other words?</string>
+    <string name="starter_isim">Isim (اِسْمٌ) · noun or name</string>
+    <string name="starter_isim_note">An Isim names a person, thing, quality or idea without expressing tense. Daftarun means “a notebook”. Names like Zayd, adjectives like “new” and pronouns like “he” also belong to this class.</string>
+    <string name="starter_verb">Fi‘il (فِعْلٌ) · verb</string>
+    <string name="starter_verb_note">Kataba means “he wrote”. You learn what happened and that it happened in the past. A Fi‘il can express an action or state in time. It can also give a command.</string>
+    <string name="starter_harf">Harf (حَرْفٌ) · particle</string>
+    <string name="starter_harf_note">Fī means “in”. In what? Daftarin completes the thought, giving us “in a notebook”. A Harf is a particle whose meaning or function becomes clear alongside other words.</string>
+    <string name="starter_classes_tip">Read from right to left. The sentence كَتَبَ زَيْدٌ فِي دَفْتَرٍ means “Zayd wrote in a notebook”. Find the action, the person and the place where he wrote. In the reading aids, a line over a vowel, as in ī, means you hold it a little longer.</string>
+    <string name="starter_classes_question">There are four words in that sentence. Which two belong to the Isim class?</string>
+    <string name="starter_classes_answer">Look for زَيْدٌ and دَفْتَرٍ. One names a person and the other names a thing. كَتَبَ is the Fi‘il and فِي is the Harf. Notice that an Isim can name the person doing an action.</string>
+
+    <string name="starter_noun">One book or several?</string>
+    <string name="starter_noun_intro">Once you recognize an Isim, look for number. Arabic has a special form for exactly two. Read these three examples and notice which parts of the word change.</string>
+    <string name="starter_one">Isim Mufrad · singular</string>
+    <string name="starter_one_note">A book. The doubled vowel mark at the end gives the sound -un. The extra n sound is called tanwīn. There is still just one book.</string>
+    <string name="starter_two">Isim Mutsanna · dual</string>
+    <string name="starter_two_note">Two books. Here the ending -āni tells you there are two. You will also meet the ending -ayni when a dual noun has a different role.</string>
+    <string name="starter_many">Jama‘ · plural</string>
+    <string name="starter_many_note">Books, three or more. The shape of the word changes inside, from kitāb to kutub. This kind of plural is called Jama‘ Taksir, or a broken plural.</string>
+    <string name="starter_noun_tip">Compare كِتَابٌ, a book, with الْكِتَابُ, the book. The prefix al- explains the card Isim Mu‘arraf bil Al. Another card, Isim Mudzakkar, tells you that the word for book is grammatically masculine. An example of a feminine noun, Isim Muannats, is مَدْرَسَةٌ, a school.</string>
+    <string name="starter_noun_question">When you refer to the same book as الْكِتَابُ, has the number of books changed?</string>
+    <string name="starter_noun_answer">It is still one. Isim Mufrad tells you how many. Isim Mu‘arraf bil Al tells you how the speaker marks the book as definite. The same word can have both cards.</string>
+
+    <string name="starter_verb_forms">When does it happen?</string>
+    <string name="starter_verb_forms_intro">Look for the three letters ك, ت and ب in each example. Together they form a root associated with writing. Say the words to yourself and listen for what changes.</string>
+    <string name="starter_past">Fi‘il Madhi · past</string>
+    <string name="starter_past_note">He wrote. Picture someone who has just finished writing a letter. You are telling a friend what he did.</string>
+    <string name="starter_present">Fi‘il Mudhari‘ · present or future</string>
+    <string name="starter_present_note">He writes or he is writing. Context can also point to the future. Add سَـ to get سَيَكْتُبُ, he will write.</string>
+    <string name="starter_command">Fi‘il Amr · command</string>
+    <string name="starter_command_note">Write! Now you are asking someone to write. This form addresses one male listener. You can tell who is being asked even though no name appears.</string>
+    <string name="starter_verb_forms_tip">The Fi‘il Tsulatsi card points to the three root letters in this example. When you see يَكْتُبُ, try to spot the root before counting all the letters. Here the initial ي helps form the verb.</string>
+    <string name="starter_verb_forms_question">You want your friend to write something. Would you say يَكْتُبُ or اُكْتُبْ?</string>
+    <string name="starter_verb_forms_answer">Say اُكْتُبْ to give an instruction. يَكْتُبُ tells us what he does. The root is the same, but the speaker has a different purpose.</string>
+
+    <string name="starter_roles">What job does the word do?</string>
+    <string name="starter_roles_intro">A word can do different jobs in different sentences. The term Jumlah means a sentence. Compare saying something about a book, identifying a particular book and describing an action.</string>
+    <string name="starter_topic">Mubtada and Khabar</string>
+    <string name="starter_topic_note">The book is new. Al-kitābu is the topic, the Mubtada. Jadīdun is the news about it, the Khabar. This is a nominal sentence, or Jumlah Ismiyyah. Arabic needs no separate word for “is” here.</string>
+    <string name="starter_adjective">Na‘at · describing a noun</string>
+    <string name="starter_adjective_note">“The new book”. This time al-jadīdu also has al- and tells you which book. What do you want to say about it? Add مُفِيدٌ and you get “The new book is useful”.</string>
+    <string name="starter_agent">Fa‘il and Maf‘ul Bih</string>
+    <string name="starter_agent_note">Zayd read a book. This sentence starts with a verb, so it is a Jumlah Fi‘liyyah. Who read? Zayd is the Fa‘il, the doer. What did he read? Kitāban is the Maf‘ul Bih, the direct object.</string>
+    <string name="starter_roles_tip">Look closely at the two card titles Fi‘il and Fa‘il. The Fi‘il expresses the action. The Fa‘il identifies who or what performs it. In this sentence Zayd is both an Isim and the Fa‘il.</string>
+    <string name="starter_roles_question">In كَتَبَ زَيْدٌ رِسَالَةً, Zayd wrote a letter. What job does رِسَالَةً do?</string>
+    <string name="starter_roles_answer">It is the Maf‘ul Bih. Ask what Zayd wrote. A letter is the answer. Ask who wrote it and you get Zayd, the Fa‘il.</string>
+
+    <string name="starter_case">Why does the ending change?</string>
+    <string name="starter_case_intro">Read the word for book in each example, pronouncing the final vowel even at a pause for practice. Listen for -u, -a and -i. A change in the ending to mark a grammatical role is called i‘rāb.</string>
+    <string name="starter_nominative">Marfu‘ · al-kitābu</string>
+    <string name="starter_nominative_note">The book is useful. Al-kitābu is the Mubtada. Here the sign of raf‘ is a ḍammah on the last letter, pronounced -u.</string>
+    <string name="starter_accusative">Manshub · al-kitāba</string>
+    <string name="starter_accusative_note">I opened the book. Al-kitāba is the object of the verb. Here the sign of naṣb is a fatḥah, pronounced -a.</string>
+    <string name="starter_genitive">Majrur · al-kitābi</string>
+    <string name="starter_genitive_note">In the book. Fī is a Harf Jar, a preposition. The noun that follows it is Majrur. Here its sign is a kasrah, pronounced -i.</string>
+    <string name="starter_case_tip">A noun that can change like this is an Isim Mu‘rab. An Isim Mabni such as هَذَا (“this”) keeps its form even when its job changes. Start with the vowels in these examples. Duals and plurals can have other signs.</string>
+    <string name="starter_case_question">What happens to the end of الْكِتَابُ when we put it after فِي?</string>
+    <string name="starter_case_answer">It becomes فِي الْكِتَابِ. The book is still singular and definite. Its position after a preposition explains the new ending and the Majrur card.</string>
+
+    <string name="starter_parts">Reading several cards together</string>
+    <string name="starter_parts_intro">Imagine pointing to a book that belongs to Zayd. First you call it “Zayd’s book”, then simply “his book”. Arabic can attach the part that means “his” directly to the word for book. One written word can contain several pieces.</string>
+    <string name="starter_possession">Mudhaf and Mudhaf Ilaih</string>
+    <string name="starter_possession_note">Zayd’s book. Kitābu names the thing that belongs to someone, the Mudhaf. Zaydin names its owner, the Mudhaf Ilaih. The link between the two nouns is called Idhafah.</string>
+    <string name="starter_suffix">Dhamir · pronoun</string>
+    <string name="starter_suffix_note">His book. The ending -hu takes the place of Zayd’s name. Dhamir Muttashil bil Isim means a pronoun attached to a noun. Cover هُ and look at what remains.</string>
+    <string name="starter_combined">Harf Jar and a pronoun</string>
+    <string name="starter_combined_note">In his book. After fī, kitāb ends in -i. After that sound the pronoun we pronounced -hu is read as -hi. The book still belongs to the same person.</string>
+    <string name="starter_parts_tip">As you read the cards, look for the word class first, then the form, then the job. If a particle or pronoun is attached, ask which part of the word each card describes. You can come back to the other terms later.</string>
+    <string name="starter_parts_question">How can كِتَابِهِ in the last example have the cards Majrur, Mudhaf and Dhamir Muttashil bil Isim all at once?</string>
+    <string name="starter_parts_answer">Majrur explains the position of kitāb after fī. Mudhaf explains how the book is linked to its owner. Dhamir Muttashil bil Isim explains the attached -hi that stands for the owner. Together with fī, the pieces mean “in his book”.</string>
+</resources>
