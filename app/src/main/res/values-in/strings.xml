@@ -79,6 +79,7 @@
     <string name="daily_economics">Ekonomi</string>
     <string name="daily_politics">Politik</string>
     <string name="daily_arts">Seni</string>
+    <string name="library_verse">Ayat %1$d • Juz %2$d</string>
     <string name="verse">Ayat %1$d</string>
     <string name="ayah">Ayat %1$d</string>
     <string name="ai_search">Pencarian Glossa AI</string>
