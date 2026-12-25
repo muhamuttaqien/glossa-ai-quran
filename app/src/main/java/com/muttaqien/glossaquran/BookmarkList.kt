@@ -66,7 +66,8 @@ internal fun LibraryVerseRow(
         Column(Modifier.weight(1f).padding(end = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(surah.displayName(ui.language), fontWeight = FontWeight.SemiBold,
                 fontSize = 16.sp, lineHeight = 23.sp, color = colors.onSurface)
-            Text(ui(R.string.verse, ayah), fontSize = 13.sp, lineHeight = 18.sp,
+            val juz = studyJuz(VerseReference(surah.number, ayah))
+            Text(ui(R.string.library_verse, ayah, juz), fontSize = 13.sp, lineHeight = 18.sp,
                 color = colors.onSurfaceVariant)
         }
         trailing()

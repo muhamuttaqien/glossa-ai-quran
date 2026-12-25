@@ -427,6 +427,23 @@ class ReaderRegressionTest {
         assertEquals(listOf(1, -1), directions)
     }
 
+    @Test fun volumeSwipesRespectReadingOrderAndStopAtTheMushafEdges() {
+        assertNull(volumeDestination(1, -1))
+        assertNull(volumeDestination(604, 1))
+        for (page in 1 until 604) {
+            assertEquals(page + 1, volumeDestination(page, 1))
+            assertEquals(page, volumeDestination(page + 1, -1))
+        }
+    }
+
+    @Test fun libraryJuzFollowsTheVerseWithinTheSameSurah() {
+        val baqara = Surah(2, "Al-Baqara", "", 286, "")
+        val rows = bookmarkEntries(setOf("2:253", "2:142", "2:10", "2:141"), listOf(baqara))
+        assertEquals(listOf(1, 1, 2, 3), rows.map { (chapter, ayah) ->
+            studyJuz(VerseReference(chapter.number, ayah))
+        })
+    }
+
     @Test fun readingPlanAndJuzBoundariesAreSeparate() {
         assertEquals(30, juzStarts.distinct().size)
         assertEquals(VerseReference(5, 82), juzStarts[6])

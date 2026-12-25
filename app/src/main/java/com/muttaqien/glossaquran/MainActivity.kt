@@ -13,7 +13,13 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.fadeIn
@@ -52,6 +58,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -201,6 +208,35 @@ private data class PendingPlayback(val reference: VerseReference, val range: Pla
 private data class PageTranslation(
     val reference: VerseReference, val surah: Surah, val ayah: Ayah, val chapter: Chapter
 )
+
+// Keep the departing page's cards and scroll position until it slides off screen.
+private data class TranslationFrame(
+    val page: Int, val cards: List<PageTranslation>, val error: UiMessage?,
+    val scroll: LazyListState, val showSurah: Boolean
+)
+
+@Composable
+private fun TranslationPages(
+    frame: TranslationFrame, keys: VolumeNavigation?, turnPage: (Int) -> Unit,
+    content: @Composable (TranslationFrame) -> Unit
+) {
+    var keyDestination by remember(keys) { mutableIntStateOf(0) }
+    val transition = updateTransition(frame, label = "Translation page")
+    VolumePageTurns(keys, frame.page, busy = transition.currentState.page != frame.page) { target ->
+        keyDestination = target
+        turnPage(target)
+    }
+    transition.AnimatedContent(
+        contentKey = { it.page },
+        transitionSpec = {
+            val direction = targetState.page.compareTo(initialState.page)
+            if (targetState.page == keyDestination && direction != 0) {
+                slideInHorizontally(tween(PageSwipeMillis)) { -direction * it } togetherWith
+                    slideOutHorizontally(tween(PageSwipeMillis)) { direction * it }
+            } else EnterTransition.None togetherWith ExitTransition.None
+        }
+    ) { content(it) }
+}
 
 @Composable
 private fun ReaderChrome(containerColor: Color = CardsBlack, content: @Composable () -> Unit) {
@@ -413,7 +449,7 @@ private fun QuranApp(
     var pageTranslationError by remember(currentPage, selected != null, pageTranslationRetry) {
         mutableStateOf<UiMessage?>(null)
     }
-    val verseListState = rememberLazyListState()
+    val verseListState = key(currentPage) { rememberLazyListState() }
 
     fun selectRangeSurah(first: VerseReference) {
         val target = surahs.firstOrNull { it.number == first.surah } ?: return
@@ -770,14 +806,9 @@ private fun QuranApp(
     // Retain complete results only for the current search, including a visit to the reader.
     val searchResults = remember(searchInput, language, luna.keyVersion, luna.enabled) { SearchResults() }
     val reading = selected != null && !showSettings
-    if (reading && settings.volumeNavigation && quickAction == null && focusedAyah == null && rangeSurah == null &&
-        pendingFocusedAyah == null && pendingListen == null && pendingPlay == null && !player.active
-    ) {
-        val turn by rememberUpdatedState(::turnPage)
-        DisposableEffect(volumeNavigation) {
-            volumeNavigation.turn = { delta -> turn(currentPage + delta) }
-            onDispose { volumeNavigation.turn = null }
-        }
+    val volumeKeys = volumeNavigation.takeIf {
+        reading && settings.volumeNavigation && quickAction == null && focusedAyah == null && rangeSurah == null &&
+            pendingFocusedAyah == null && pendingListen == null && pendingPlay == null && !player.active
     }
     SideEffect { window.decorView.keepScreenOn = reading && settings.keepAwake }
 
@@ -960,7 +991,7 @@ private fun QuranApp(
             Box(Modifier.fillMaxSize().padding(padding)) {
                 if (mode == 0) {
                     MushafPage(
-                        currentPage, night, hitMap, previews,
+                        currentPage, night, hitMap, previews, volumeKeys,
                         bookmarks = bookmarks,
                         selectedAyah = quickAction?.ref
                             ?: sharingTarget
@@ -1027,44 +1058,49 @@ private fun QuranApp(
                         .pointerInput(chromeVisible) {
                             detectTapGestures(onTap = { chromeVisible = !chromeVisible })
                         }
-                    if (translations.isEmpty()) {
-                        Box(viewport, contentAlignment = Alignment.Center) {
-                            if (translationFailure != null) {
-                                Failure(translationFailure, ::retryTranslations)
-                            } else Loading()
-                        }
-                    } else LazyColumn(
-                        viewport,
-                        // The controls overlay this fixed viewport. Toggling them must not move the cards.
-                        state = verseListState
-                    ) {
-                        if (translationFailure != null) {
-                            item { Failure(translationFailure, ::retryTranslations) }
-                        }
-                        items(translations, key = { "${it.reference.surah}:${it.reference.ayah}" }) { item ->
-                            AyahCard(
-                                item.ayah, night, language, item.chapter,
-                                label = if (pageChoices.size > 1)
-                                    "${item.surah.displayName(ui.language)} • ${ui(R.string.ayah, item.ayah.number)}" else ui(R.string.ayah, item.ayah.number),
-                                isBookmarked = "${item.surah.number}:${item.ayah.number}" in bookmarks,
-                                audioReady = if (item.surah.number == readerSurah.number)
-                                    audioUrls.containsKey(item.ayah.number) else true,
-                                isListening = isListeningTo(item.reference),
-                                listen = { toggleListen(item.reference) },
-                                bookmark = { toggleBookmark(item.surah.number, item.ayah.number) },
-                                share = { shareAyah(item.surah, item.ayah, item.chapter) },
-                            ) {
-                                markRead(item.surah.number, item.ayah.number)
-                                chromeVisible = !chromeVisible
+                    TranslationPages(
+                        TranslationFrame(currentPage, translations, translationFailure, verseListState, pageChoices.size > 1),
+                        volumeKeys, ::turnPage
+                    ) { shown ->
+                        if (shown.cards.isEmpty()) {
+                            Box(viewport, contentAlignment = Alignment.Center) {
+                                if (shown.error != null) {
+                                    Failure(shown.error, ::retryTranslations)
+                                } else Loading()
                             }
-                        }
-                        item {
-                            Text(
-                                "${ui(R.string.arabic)}: King Fahd Qur'an Printing Complex (Hafs v22) • " +
-                                    ui(R.string.translation_credit, translationCredits(translations.first().chapter, language)),
-                                Modifier.fillMaxWidth().padding(20.dp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, textAlign = TextAlign.Center
-                            )
+                        } else LazyColumn(
+                            viewport,
+                            // The controls overlay this fixed viewport. Toggling them must not move the cards.
+                            state = shown.scroll
+                        ) {
+                            if (shown.error != null) {
+                                item { Failure(shown.error, ::retryTranslations) }
+                            }
+                            items(shown.cards, key = { "${it.reference.surah}:${it.reference.ayah}" }) { item ->
+                                AyahCard(
+                                    item.ayah, night, language, item.chapter,
+                                    label = if (shown.showSurah)
+                                        "${item.surah.displayName(ui.language)} • ${ui(R.string.ayah, item.ayah.number)}" else ui(R.string.ayah, item.ayah.number),
+                                    isBookmarked = "${item.surah.number}:${item.ayah.number}" in bookmarks,
+                                    audioReady = if (item.surah.number == readerSurah.number)
+                                        audioUrls.containsKey(item.ayah.number) else true,
+                                    isListening = isListeningTo(item.reference),
+                                    listen = { toggleListen(item.reference) },
+                                    bookmark = { toggleBookmark(item.surah.number, item.ayah.number) },
+                                    share = { shareAyah(item.surah, item.ayah, item.chapter) },
+                                ) {
+                                    markRead(item.surah.number, item.ayah.number)
+                                    chromeVisible = !chromeVisible
+                                }
+                            }
+                            item {
+                                Text(
+                                    "${ui(R.string.arabic)}: King Fahd Qur'an Printing Complex (Hafs v22) • " +
+                                        ui(R.string.translation_credit, translationCredits(shown.cards.first().chapter, language)),
+                                    Modifier.fillMaxWidth().padding(20.dp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, textAlign = TextAlign.Center
+                                )
+                            }
                         }
                     }
                 }
@@ -1665,7 +1701,8 @@ private fun rememberPagePreviews(page: Int, visible: Boolean): Map<Int, Bitmap?>
 @Composable
 private fun MushafPage(
     page: Int, night: Boolean,
-    hitMap: MushafHitMap, previews: Map<Int, Bitmap?>, bookmarks: Set<String>, selectedAyah: VerseReference?,
+    hitMap: MushafHitMap, previews: Map<Int, Bitmap?>, volumeKeys: VolumeNavigation?,
+    bookmarks: Set<String>, selectedAyah: VerseReference?,
     chromeVisible: Boolean, onToggleControls: () -> Unit,
     onPrevious: () -> Unit, onNext: () -> Unit,
     onLongPressAt: (AyahActionTarget) -> Unit,
@@ -1683,23 +1720,34 @@ private fun MushafPage(
     val swipeThreshold = with(LocalDensity.current) { 64.dp.toPx() }
     var pageWidth by remember { mutableIntStateOf(0) }
     var dragOffset by remember(page) { mutableFloatStateOf(0f) }
+    var dragging by remember(page, pageWidth) { mutableStateOf(false) }
     var settling by remember(page) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val visiblePage by rememberUpdatedState(page)
-    fun settle(target: Float) {
+    val keysEnabled by rememberUpdatedState(volumeKeys != null)
+    val latestNext by rememberUpdatedState(onNext)
+    val latestPrevious by rememberUpdatedState(onPrevious)
+    fun settle(target: Float, fromKey: Boolean = false) {
         if (settling) return
         settling = true
         scope.launch {
             val animation = Animatable(dragOffset)
-            animation.animateTo(target, tween(220)) { dragOffset = value }
+            animation.animateTo(target, tween(PageSwipeMillis)) { dragOffset = value }
             if (visiblePage != page) return@launch
-            when {
-                target > 0f -> onNext()
-                target < 0f -> onPrevious()
+            if (!fromKey || keysEnabled) {
+                when {
+                    target > 0f -> latestNext()
+                    target < 0f -> latestPrevious()
+                }
             }
             dragOffset = 0f
             settling = false
         }
+    }
+    VolumePageTurns(volumeKeys, page, busy = dragging || settling || pageWidth == 0,
+        ready = { image != null && previews[it] != null }
+    ) { destination ->
+        settle((destination - page) * pageWidth.toFloat(), fromKey = true)
     }
     val latestLongPressAt by rememberUpdatedState(onLongPressAt)
     val latestToggleControls by rememberUpdatedState(onToggleControls)
@@ -1712,7 +1760,9 @@ private fun MushafPage(
             }
                 .pointerInput(page, swipeThreshold, pageWidth) {
                     detectHorizontalDragGestures(
+                        onDragStart = { dragging = true },
                         onDragEnd = {
+                            dragging = false
                             val target = when {
                                 dragOffset >= swipeThreshold && page < 604 -> pageWidth.toFloat()
                                 dragOffset <= -swipeThreshold && page > 1 -> -pageWidth.toFloat()
@@ -1720,7 +1770,10 @@ private fun MushafPage(
                             }
                             settle(target)
                         },
-                        onDragCancel = { settle(0f) },
+                        onDragCancel = {
+                            dragging = false
+                            settle(0f)
+                        },
                         onHorizontalDrag = { change, dragAmount ->
                             if (!settling) {
                                 dragOffset = (dragOffset + dragAmount).coerceIn(
