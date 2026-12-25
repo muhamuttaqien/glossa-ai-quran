@@ -35,13 +35,12 @@ internal fun ayahSearchNotice(error: Exception): UiMessage =
 internal fun questionInstructions(suggest: Boolean): String =
     if (!suggest) "Do not suggest any further questions."
     else """
-            In follow_ups, predict the three distinct questions
-            the reader is most likely to ask next, in order of relevance. Use the selected ayah, the
-            conversation and your new answer. Keep all questions centered on the selected Arabic.
-            Explore different points that remain open. Avoid repeating previous questions or answers.
-            Phrase each question as the reader would ask it. Avoid quizzes and offers of help.
-            Use the same required reply language, plain text and a question mark. Keep each
-            question under 100 characters. For wording questions, stay focused on Arabic grammar.
+            In follow_ups, predict exactly two distinct questions based on the selected ayah,
+            the conversation and your new answer. In main_message ask about a new aspect of
+            the ayah's main message. In arabic_wording ask how one specific Arabic word,
+            grammatical form or phrase in the selected ayah works. Do not ask for a translation.
+            Use the reply language for both. Write from the reader's perspective, in plain text,
+            under 100 characters each, ending with a question mark. Avoid repeats and quizzes.
     """.trimIndent()
 
 internal class LunaClient(
@@ -176,12 +175,15 @@ internal class LunaClient(
                     // Never flash unchecked language in a fixed-language conversation.
                     var final: LunaReply? = null
                     stream(connection, body, history.map { it.question } + question) {
-                        if (language == LunaLanguage.Auto) send(it) else final = it
+                        if (language == LunaLanguage.Auto) {
+                            send(if (suggestQuestions) it else it.copy(followUps = emptyList()))
+                        } else final = it
                     }
                     if (language != LunaLanguage.Auto) {
                         val reply = final ?: throw LunaFailure(UiMessage(R.string.api_empty))
                         if (!language.acceptsProse(reply.answer)) throw LunaFailure(UiMessage(R.string.reply_mismatch))
-                        send(reply.copy(followUps = reply.followUps.filter(language::acceptsProse)))
+                        send(reply.copy(followUps = if (suggestQuestions) reply.followUps.filter(language::acceptsProse)
+                            else emptyList()))
                     }
                 } catch (error: Exception) {
                     // A cancelled socket can report EOF or IOException after disconnect().

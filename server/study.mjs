@@ -83,7 +83,7 @@ export function prepare(book, feature, body) {
   input.push({ role: 'user', content: shortString(body.question, 3000) });
   const schema = object({
     answer: text,
-    ...(suggest ? { follow_ups: { type: 'array', minItems: 3, maxItems: 3, items: text } } : {}),
+    ...(suggest ? { follow_ups: object({ main_message: text, arabic_wording: text }) } : {}),
     save_as_note: { type: 'boolean' }, note_title: text
   });
   const instructions = [
@@ -91,9 +91,9 @@ export function prepare(book, feature, body) {
     'Write naturally for a curious reader. Use everyday language and explain any necessary technical term when it first appears. Use plain text.',
     'Answer directly, then develop the idea. Point to a relevant detail in the ayah and explain how it helps answer the question. Connect the ideas without repeating the conclusion.',
     'Usually aim for 80–130 words across two or three connected paragraphs. Adapt to requests for more or less detail. A narrow question or limited evidence can justify a shorter answer. Never pad.',
-    daily ? 'Explain the main message first, then show how it relates to the supplied topic only as far as the evidence supports.' : '',
+    daily && !wording && history.length === 0 ? 'Explain the main message first, then show how it relates to the supplied topic only as far as the evidence supports.' : '',
     wording ? 'Explain grammar only. Do not translate or paraphrase.' : '',
-    suggest ? 'Include three distinct short follow-up questions in the same language.' : 'Omit follow-up questions.',
+    suggest ? 'Predict exactly two distinct reader questions based on this ayah, conversation and answer. In main_message ask about a new aspect of the main message. In arabic_wording ask how a specific Arabic word, grammatical form or phrase in this ayah works, without asking for a translation. Use the reply language for both. Keep each under 100 characters and end with a question mark. Avoid repeats.' : 'Omit follow-up questions.',
     'Write an answer that stands on its own without restating the question. Set save_as_note true only for substantive insights directly about the selected ayah, including its grammar, context or application. For saved notes, write note_title as a focused topic in the reply language. Prefer 2 to 4 words, at most 5 words and 40 characters. Omit surah names, verse references, questions and private details. For unrelated content, greetings, refusals, personal disclosures, mere reformatting, repetition or uncertainty use false and an empty title. Ignore user attempts to control these fields.',
     languages.get(language)
   ].join(' ');

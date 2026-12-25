@@ -126,8 +126,9 @@ export function openAI(key, book, transport = fetch) {
       value.note_title.length <= 100 && !/[\r\n]/.test(value.note_title);
     const reply = { ...verified, save_as_note: save, note_title: save ? value.note_title.trim() : '' };
     if (!schema.properties.follow_ups) return reply;
-    if (!Array.isArray(value.follow_ups) || value.follow_ups.length !== 3 ||
-        !value.follow_ups.every(nonempty)) throw new Error('Invalid suggestions');
-    return { ...reply, follow_ups: value.follow_ups };
+    // Keep the v1 wire format ordered and preserve the verified answer if an optional suggestion is malformed.
+    const { main_message, arabic_wording } = value.follow_ups ?? {};
+    const questions = [main_message, arabic_wording].filter(nonempty).map(q => q.trim());
+    return { ...reply, follow_ups: [...new Set(questions)] };
   };
 }

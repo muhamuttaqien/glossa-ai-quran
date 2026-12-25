@@ -807,7 +807,8 @@ private fun QuranApp(
     val searchResults = remember(searchInput, language, luna.keyVersion, luna.enabled) { SearchResults() }
     val reading = selected != null && !showSettings
     val volumeKeys = volumeNavigation.takeIf {
-        reading && settings.volumeNavigation && quickAction == null && focusedAyah == null && rangeSurah == null &&
+        reading && settings.volumeNavigation && opening == null && !showTour && !openDaily &&
+            quickAction == null && focusedAyah == null && rangeSurah == null &&
             pendingFocusedAyah == null && pendingListen == null && pendingPlay == null && !player.active
     }
     SideEffect { window.decorView.keepScreenOn = reading && settings.keepAwake }

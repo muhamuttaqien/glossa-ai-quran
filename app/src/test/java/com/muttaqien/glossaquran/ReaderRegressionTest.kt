@@ -467,7 +467,33 @@ class ReaderRegressionTest {
         assertEquals(listOf(1, -1), directions)
     }
 
+    @Test fun volumePressKeepsItsOwnerAcrossAudioAndPanelChanges() {
+        val nav = VolumeNavigation()
+        val steps = mutableListOf<Int>()
+        val down = KeyEvent.KEYCODE_VOLUME_DOWN
+        val up = KeyEvent.KEYCODE_VOLUME_UP
+        // A hold started while audio was active must not turn a page when the audio ends.
+        assertFalse(nav.handle(down, KeyEvent.ACTION_DOWN, 0))
+        nav.turn = { steps.add(it) }
+        assertFalse(nav.handle(down, KeyEvent.ACTION_DOWN, 1))
+        assertFalse(nav.handle(down, KeyEvent.ACTION_UP, 0))
+        // A reader hold must not adjust volume when a panel opens mid-press.
+        assertTrue(nav.handle(up, KeyEvent.ACTION_DOWN, 0))
+        nav.turn = null
+        assertTrue(nav.handle(up, KeyEvent.ACTION_DOWN, 1))
+        assertTrue(nav.handle(up, KeyEvent.ACTION_UP, 0))
+        assertFalse(nav.handle(up, KeyEvent.ACTION_DOWN, 0))
+        assertFalse(nav.handle(up, KeyEvent.ACTION_UP, 0))
+        nav.turn = { steps.add(it) }
+        for (key in listOf(down, down, up, down)) {
+            assertTrue(nav.handle(key, KeyEvent.ACTION_DOWN, 0))
+            assertTrue(nav.handle(key, KeyEvent.ACTION_UP, 0))
+        }
+        assertEquals(listOf(-1, 1, 1, -1, 1), steps)
+    }
+
     @Test fun volumeSwipesRespectReadingOrderAndStopAtTheMushafEdges() {
+        assertEquals(200, PageSwipeMillis)
         assertNull(volumeDestination(1, -1))
         assertNull(volumeDestination(604, 1))
         for (page in 1 until 604) {

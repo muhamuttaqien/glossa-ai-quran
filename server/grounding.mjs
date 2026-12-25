@@ -90,11 +90,10 @@ export function ground(request, body, index) {
     'Read the relevant commentary before composing one flowing explanation. Each claims entry is a paragraph developing one idea in your own words. Explain the connection between the wording and its meaning instead of listing facts or summarizing each book in turn.',
     'For each paragraph select the exact supporting keys in citations. Make sure those parts support every interpretive point in that paragraph. Plain strings are context only. Keep IDs and citations out of all user-facing text including titles and follow-ups. Explain the meaning without quoting the commentary or the ayah. Do not add brackets or URLs. Mention an author only if the reader asks about that specific view and the cited work supports it. Preserve disagreements. If the requested work is unavailable, abstain.',
     'Respect each decision and note. Use lexical only for the named words. Read a short gloss with its preceding lemma. Label parallel evidence as context only, never as a direct explanation. For split use both anchors separately. For adjacent and continuation the app will show both groups.',
-    'If support is insufficient, return empty claims, reflection, title, false for saving and no follow-ups. Never fill gaps. A reflection, if requested, is only a personal application of supported claims, no new facts, rulings or attribution.',
+    'If support is insufficient, return empty claims, reflection, title, false for saving and empty strings for any required follow-up fields. Never fill gaps. A reflection, if requested, is only a personal application of supported claims, no new facts, rulings or attribution.',
     body.wording ? 'No reflection or translation. Only supported grammar observations.' : '',
     'Use the requested reply language throughout. For a follow-up, address the new point directly and use only the current evidence for interpretation.'
   ].join(' ');
-  if (schema.properties.follow_ups) schema.properties.follow_ups = { ...schema.properties.follow_ups, minItems: 0 };
   // Bound the history independently of the excerpts. Retain whole turns only.
   const history = request.input.slice(1, -1);
   while (history.length && history.reduce((n, t) => n + t.content.length, 0) > 2400) history.splice(0, 2);

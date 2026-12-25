@@ -24,7 +24,7 @@ Tap **G.** in Search and describe an ayah in your own words. Try **patience duri
 
 ### Understand · Ayah Chat
 
-Long-press an ayah in the Mushaf to highlight it and reveal the bookmark, share, and panel icons. Tap the panel icon, then choose **Glossa AI**. Ask “What is the main message of this ayah?” or choose **Explain the Arabic wording** to explore its grammar. The selected ayah stays in focus, with up to two verses on either side for context.
+Long-press an ayah in the Mushaf to highlight it and reveal the bookmark, share, and panel icons. Tap the panel icon, then choose **Glossa AI**. Ask “What is the main message of this ayah?” or choose **Explain the Arabic wording** to explore its grammar. The selected ayah stays in focus, with up to two verses on either side for context. In both Ayah Chat and Ayah of the Day, optional follow-ups explore the main message first and the Arabic wording second.
 
 <p align="center">
   <a href="preview/glossa-quran-v1.5.2-ayah.png"><img src="preview/glossa-quran-v1.5.2-ayah.png" width="620" alt="Al-Baqara 2:8 highlighted in the Mushaf with two starter questions"></a>
@@ -37,7 +37,7 @@ Choose one of nine topics or keep **All topics**. Open the daily ayah to listen,
 Turn on **Daily reminder** in **Settings → Reading** and choose a local time (default 05:00). Tap the notification to open the daily preview. Android may delay delivery to save battery.
 
 <p align="center">
-  <a href="preview/glossa-quran-v1.5.2-daily.png"><img src="preview/glossa-quran-v1.5.2-daily.png" width="620" alt="Example Science conversation about Ar-Rahmaan 55:5 with three follow-up questions"></a>
+  <a href="preview/glossa-quran-v1.5.2-daily.png"><img src="preview/glossa-quran-v1.5.2-daily.png" width="620" alt="Example Science conversation about Ar-Rahmaan 55:5"></a>
 </p>
 
 ## Read, study, and listen

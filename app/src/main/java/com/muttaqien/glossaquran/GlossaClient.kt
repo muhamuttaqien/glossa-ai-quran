@@ -99,7 +99,8 @@ internal class GlossaClient(
         emit(reply.copy(
             answer = answer, sources = sources,
             noteTitle = if (grounding == "insufficient") null else reply.noteTitle,
-            followUps = if (suggestQuestions) reply.followUps.filter(language::acceptsProse) else emptyList(),
+            followUps = if (suggestQuestions && grounding != "insufficient")
+                reply.followUps.filter(language::acceptsProse) else emptyList(),
             legacyServer = !result.has("save_as_note")
         ))
     }.flowOn(Dispatchers.IO)
