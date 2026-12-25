@@ -119,7 +119,9 @@ internal fun LunaChat(
                 }
                 turns = turns + checkNotNull(pending)
                 pending = null
-                val note = finalReply?.toNote(VerseReference(surah.number, ayah.number), autoNotes && access.autoNotes)
+                val note = finalReply?.toNote(
+                    surah, ayah.number, autoNotes && access.autoNotes, ui(R.string.note_fallback)
+                )
                 if (autoNotes && access.autoNotes && finalReply?.legacyServer == true) {
                     noteWarning = R.string.notes_legacy
                 } else if (note != null) {

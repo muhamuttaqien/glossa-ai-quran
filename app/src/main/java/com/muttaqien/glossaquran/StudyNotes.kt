@@ -66,9 +66,29 @@ internal fun validNoteText(title: String, body: String) =
         body.length in 1..16000 && body.isNotBlank() && '\u0000' !in body &&
         !looksLikeApiKey(title) && !looksLikeApiKey(body)
 
-internal fun LunaReply.toNote(ref: VerseReference, enabled: Boolean): StudyNote? =
-    if (enabled && noteTitle != null && validNoteText(noteTitle, answer)) StudyNote(ref, noteTitle, answer)
-    else null
+private val titleSpaces = Regex("""[\s\p{Z}]+""")
+private val trailingConnectors = setOf(
+    "and", "or", "of", "the", "a", "an", "to", "in", "for", "with", "on", "from",
+    "dan", "atau", "di", "dalam", "dari", "untuk", "yang", "dengan", "pada", "في", "من", "على", "و"
+)
+
+// Only automatically generated titles are shortened. Keep edits and backups intact.
+private fun String.shortTopic(): String {
+    val words = trim().split(titleSpaces)
+    var end = minOf(5, words.size)
+    while (end > 0 && words.take(end).joinToString(" ").length > 40) end--
+    if (end < words.size) {
+        while (end > 0 && words[end - 1].lowercase() in trailingConnectors) end--
+    }
+    return words.take(end).joinToString(" ").trimEnd { it in ".,،:;؛–—-" }
+}
+
+internal fun LunaReply.toNote(surah: Surah, ayah: Int, enabled: Boolean, fallback: String): StudyNote? {
+    if (!enabled || noteTitle == null || !validNoteText(noteTitle, answer)) return null
+    val note = StudyNote(VerseReference(surah.number, ayah), noteTitle, answer)
+    val title = note.topic(surah).shortTopic().ifBlank { fallback }
+    return note.copy(title = title)
+}
 
 // No chat turns, suggestions, account identifiers or credentials in the file.
 internal object NotesBackup {
