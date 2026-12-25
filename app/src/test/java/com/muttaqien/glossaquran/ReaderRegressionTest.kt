@@ -2,6 +2,8 @@ package com.muttaqien.glossaquran
 
 import android.content.Intent
 import android.view.KeyEvent
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
@@ -71,6 +73,17 @@ class ReaderRegressionTest {
         }
     }
 
+    @Test fun reopeningTheArabicGuideRestoresAWholeLessonEvenAfterAnInterruptedSwipe() {
+        val scope = SaverScope { it is Int }
+        for (page in starterLessons.indices) {
+            val partial = PagerState(page, if (page == 0) 0.4f else -0.4f) { starterLessons.size }
+            val saved = with(starterPagerSaver) { checkNotNull(scope.save(partial)) }
+            val restored = checkNotNull(starterPagerSaver.restore(saved))
+            assertEquals(page, restored.settledPage)
+            assertEquals(0f, restored.currentPageOffsetFraction, 0f)
+        }
+    }
+
     @Test fun pageSurfacesFollowTheThemeAndKeepBothTextLevelsReadable() {
         fun contrast(a: Color, b: Color): Float {
             val high = maxOf(a.luminance(), b.luminance())
@@ -89,7 +102,7 @@ class ReaderRegressionTest {
                 assertTrue(theme.name, contrast(surface, colors.onSurfaceVariant) >= 4.5f)
             }
         }
-        for (shade in bannerShade) {
+        for (shade in bannerShade + starterShadeStops.map { it.second }) {
             assertTrue(contrast(Color.White, shade.compositeOver(Color.White)) >= 4.5f)
         }
         val light = readerPalette(ReadingTheme.Light).background
