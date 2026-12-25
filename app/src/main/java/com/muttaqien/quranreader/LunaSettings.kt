@@ -21,6 +21,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,7 +53,8 @@ import kotlinx.coroutines.withContext
 internal class LunaAccess(context: Context) {
     private val keys = AiProvider.entries.associateWith { LunaKeyStore(context, it) }
     private val prefs = context.getSharedPreferences("luna", Context.MODE_PRIVATE)
-    var provider by mutableStateOf(AiProvider.fromId(prefs.getString("provider", null)))
+    private var saved by mutableStateOf(keys.filterValues { it.exists() }.keys.toSet())
+    var selection by mutableStateOf(AiSelection.restore(prefs.getString("provider", null), saved))
         private set
     private val terms by lazy {
         context.assets.open("morphology/grammar.tsv").bufferedReader().useLines { lines ->
@@ -60,10 +62,9 @@ internal class LunaAccess(context: Context) {
         }
     }
     private val clients = keys.mapValues { (source, store) -> LunaClient(source, store::read) { terms } }
-    val client get() = clients.getValue(provider)
-    private var saved by mutableStateOf(keys.filterValues { it.exists() }.keys.toSet())
-    fun hasKey(source: AiProvider) = source in saved
-    val configured get() = hasKey(provider)
+    val client get() = if (enabled) selection.personal?.let(clients::getValue) else null
+    fun hasKey(source: AiSelection) = source.configured(saved)
+    val configured get() = hasKey(selection)
 
     suspend fun test(source: AiProvider, token: String?) = clients.getValue(source).test(token)
 
@@ -78,18 +79,19 @@ internal class LunaAccess(context: Context) {
     var keyVersion by mutableIntStateOf(0)
         private set
 
-    suspend fun save(source: AiProvider, token: String, enable: Boolean, choice: LunaLanguage, suggest: Boolean) {
+    suspend fun save(source: AiSelection, token: String, enable: Boolean, choice: LunaLanguage, suggest: Boolean) {
         if (token.isNotEmpty()) {
-            withContext(Dispatchers.IO) { keys.getValue(source).save(token) }
-            saved = saved + source
+            val provider = requireNotNull(source.personal)
+            withContext(Dispatchers.IO) { keys.getValue(provider).save(token) }
+            saved = saved + provider
         }
-        if (source != provider || token.isNotEmpty()) keyVersion++
-        provider = source
+        if (source != selection || token.isNotEmpty()) keyVersion++
+        selection = source
         enabled = configured && enable
         language = choice
         suggestQuestions = suggest
         prefs.edit {
-            putString("provider", provider.id)
+            putString("provider", selection.id)
             putBoolean("enabled", enabled)
             putString("language", language.name)
             putBoolean("suggest_questions", suggest)
@@ -99,7 +101,7 @@ internal class LunaAccess(context: Context) {
     suspend fun forget(source: AiProvider) {
         withContext(Dispatchers.IO) { keys.getValue(source).remove() }
         saved = saved - source
-        if (source == provider) {
+        if (source == selection.personal) {
             enabled = false
             keyVersion++
             prefs.edit { putBoolean("enabled", false) }
@@ -111,19 +113,20 @@ internal class LunaAccess(context: Context) {
 internal fun LunaSettings(access: LunaAccess, manageKey: Boolean = false, dismiss: () -> Unit) {
     val ui = LocalUi.current
     // Deliberately keep a replacement key out of saved instance state and never prefill it.
-    var provider by remember { mutableStateOf(access.provider) }
-    val configured = access.hasKey(provider)
-    var draft by remember(provider) { mutableStateOf("") }
+    var selection by remember { mutableStateOf(access.selection) }
+    val provider = selection.personal
+    val configured = access.hasKey(selection)
+    var draft by remember(selection) { mutableStateOf("") }
     var language by remember { mutableStateOf(access.language) }
     var suggest by remember { mutableStateOf(access.suggestQuestions) }
     var enable by remember { mutableStateOf((manageKey && !access.configured) || access.enabled) }
     var busy by remember { mutableStateOf(false) }
-    var notice by remember(provider) { mutableStateOf<String?>(null) }
-    var removing by remember(provider) { mutableStateOf(false) }
+    var notice by remember(selection) { mutableStateOf<String?>(null) }
+    var removing by remember(selection) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val token = if (manageKey) draft.trim() else ""
-    val canToggle = !busy && (manageKey || access.configured)
-    val valid = if (token.isEmpty()) configured else provider.acceptsKey(token)
+    val token = if (manageKey && provider != null) draft.trim() else ""
+    val canToggle = provider != null && !busy && (manageKey || access.configured)
+    val valid = selection.canSave(token, configured)
     fun runAction(testing: Boolean = false, block: suspend () -> Unit) {
         if (busy) return
         busy = true
@@ -149,17 +152,23 @@ internal fun LunaSettings(access: LunaAccess, manageKey: Boolean = false, dismis
         tonalElevation = 0.dp,
         shape = RoundedCornerShape(22.dp),
         title = {
+            val header = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    .toggleable(enable, enabled = canToggle, role = Role.Switch) { enable = it },
+                if (provider == null) header else header.toggleable(
+                    enable, enabled = canToggle, role = Role.Switch
+                ) { enable = it },
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 GlossaMark()
                 Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                    Text("Glossa AI", style = type.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(provider.label, style = type.bodySmall, color = colors.onSurfaceVariant)
+                    Text(if (provider == null && !manageKey) selection.label else ui(R.string.ai_name),
+                        style = type.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(provider?.label ?: ui(R.string.glossa_soon),
+                        style = type.bodySmall, color = colors.onSurfaceVariant)
                 }
-                Switch(checked = enable, onCheckedChange = null, enabled = canToggle, modifier = Modifier.scale(0.78f))
+                if (provider != null) {
+                    Switch(checked = enable, onCheckedChange = null, enabled = canToggle, modifier = Modifier.scale(0.78f))
+                }
             }
         },
         text = {
@@ -170,25 +179,27 @@ internal fun LunaSettings(access: LunaAccess, manageKey: Boolean = false, dismis
                     Box(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 14.dp)) {
                         OutlinedButton(onClick = { choosing = true }, enabled = !busy,
                             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
-                            Text(provider.company, Modifier.weight(1f), color = colors.onSurface)
+                            Text(selection.name, Modifier.weight(1f), color = colors.onSurface)
                             Text("▾", color = colors.onSurface)
                         }
                         DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
-                            AiProvider.entries.forEach { choice ->
+                            AiSelection.choices.forEach { choice ->
                                 DropdownMenuItem(
                                     text = {
                                         Column {
-                                            Text(choice.company, style = type.titleSmall)
-                                            Text(choice.label, style = type.bodySmall, color = colors.onSurfaceVariant)
+                                            Text(choice.name, style = type.titleSmall)
+                                            Text(choice.personal?.label ?: ui(R.string.glossa_soon),
+                                                style = type.bodySmall, color = colors.onSurfaceVariant)
                                         }
                                     },
-                                    trailingIcon = { if (choice == provider) Text("✓") },
-                                    onClick = { choosing = false; provider = choice }
+                                    trailingIcon = { if (choice == selection) Text("✓") },
+                                    onClick = { choosing = false; selection = choice }
                                 )
                             }
                         }
                     }
                 }
+                if (provider == null && manageKey) GlossaLimits()
                 ChoiceRow(
                     ui(R.string.reply_language), LunaLanguage.entries, language,
                     label = { item ->
@@ -211,7 +222,7 @@ internal fun LunaSettings(access: LunaAccess, manageKey: Boolean = false, dismis
                         style = type.labelLarge, color = colors.onSurface)
                     Switch(checked = suggest, onCheckedChange = null, enabled = !busy, modifier = Modifier.scale(0.78f))
                 }
-                if (manageKey) {
+                if (manageKey && provider != null) {
                     Text(ui(R.string.api_key, provider.company), Modifier.padding(top = 8.dp), style = type.labelLarge, color = colors.onSurface)
                     OutlinedTextField(
                         value = draft,
@@ -270,11 +281,35 @@ internal fun LunaSettings(access: LunaAccess, manageKey: Boolean = false, dismis
             Button(
                 enabled = !busy && (!manageKey || valid),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.onSurface, contentColor = colors.surface),
-                onClick = { runAction { access.save(provider, token, enable, language, suggest); dismiss() } }
+                onClick = { runAction { access.save(selection, token, enable, language, suggest); dismiss() } }
             ) { Text(if (busy) ui(R.string.working) else ui(R.string.save)) }
         },
         dismissButton = {
             TextButton(enabled = !busy, onClick = dismiss) { Text(ui(R.string.cancel), color = colors.onSurfaceVariant) }
         }
     )
+}
+
+@Composable
+private fun GlossaLimits() {
+    val ui = LocalUi.current
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
+        shape = RoundedCornerShape(14.dp), color = colors.onSurface.copy(alpha = 0.055f),
+        contentColor = colors.onSurface
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Text(ui(R.string.glossa_limits), style = type.labelLarge)
+            GlossaFeature.entries.forEach { feature ->
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(ui(feature.title), Modifier.weight(1f).padding(end = 8.dp), style = type.bodyMedium)
+                    Text(ui(R.string.glossa_limit, feature.limit), style = type.labelLarge)
+                }
+            }
+            Text(ui(R.string.glossa_invite), Modifier.padding(top = 10.dp),
+                style = type.bodySmall, color = colors.onSurfaceVariant)
+        }
+    }
 }

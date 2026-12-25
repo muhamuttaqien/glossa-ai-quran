@@ -14,6 +14,14 @@
     <string name="ai_on">مفعّل</string>
     <string name="ai_off">متوقف</string>
     <string name="ai_setup">لم يُضبط بعد</string>
+    <string name="glossa_soon">قريبًا</string>
+    <string name="glossa_limits">الحدود اليومية المتوقعة لكل حساب</string>
+    <string name="glossa_search">البحث بالذكاء الاصطناعي</string>
+    <string name="glossa_chat">محادثة حول الآية</string>
+    <string name="glossa_limit">%1$d</string>
+    <string name="glossa_invite">عند توفّر الخدمة، سجّل الدخول بحساب Google المدعوّ. لن تحتاج إلى مفتاح API شخصي.</string>
+    <string name="glossa_pending">ستتوفر خدمة Glossa AI API قريبًا. للمحادثة الآن، اختر مزوّدًا آخر من الإعدادات ← المساعد الذكي.</string>
+    <string name="glossa_local">ستتوفر خدمة Glossa AI API قريبًا. يقتصر البحث حاليًا على البيانات الموجودة على جهازك.</string>
     <string name="cost_info">التكلفة التقديرية</string>
     <string name="cost_search">عملية بحث واحدة بالذكاء الاصطناعي</string>
     <string name="cost_question">سؤال واحد عن آية</string>

@@ -62,12 +62,18 @@ Choose **Settings → Bookmarks → Back up bookmarks** and select a destination
 
 ## Glossa AI for personal use
 
-1. Open **Settings → Smart Assistant → Glossa AI**. Choose OpenAI, Anthropic, or Google. Existing OpenAI keys keep working under the default GPT-6 Luna selection.
+**Glossa AI API** is a preview in **Settings → Smart Assistant → Glossa AI**. It is selected by default on new installations. You can save it without a personal key. Search uses local data, and both chat panels explain how to select another provider. The app never uses a saved personal key as a fallback.
+
+The planned service will use invited Google accounts. The three daily limits of 10 apply independently to AI Search, Ayah Chat and Ayah of the Day. These figures show planned limits only. Sign-in, live balances and enforcement await the service connection. Local lookups do not use an AI request.
+
+To use a personal key now, follow these steps.
+
+1. Open **Settings → Smart Assistant → Glossa AI**. Choose OpenAI, Anthropic, or Google. Existing selections and saved keys are preserved, including older OpenAI keys saved before the provider menu was introduced.
 2. Paste the matching provider’s key in the masked field. **Test key** requests model information without sending a question. A successful check does not guarantee generation permissions or available quota.
 3. Choose the reply language and question suggestions, enable Glossa AI, and tap **Save**. Switching providers clears any unsaved key in the form. You can return to another provider without re-entering its saved key. Only the main settings page manages providers and keys.
 4. Long-press an ayah, open **Glossa AI**, and enter a question or edit a suggested prompt. Stop cancels the request and restores your question. The provider may already have processed it. Glossa never resends an unsuccessful request to another provider.
 
-**Cost Estimation** uses the selected model’s standard paid rates. A search assumes 300 input and 200 output tokens. An ayah question assumes 3,000 input and 400 output tokens. These offline estimates use a fixed [Bank Indonesia JISDOR](https://www.bi.go.id/en/statistik/informasi-kurs/jisdor/default.aspx) rate of IDR 18,442 per USD on 23 December 2026. Token counts vary by provider, question and context. Free quotas and discounts can change the amount charged.
+**Cost Estimation** appears for personal providers and uses the selected model’s standard paid rates. A search assumes 300 input and 200 output tokens. An ayah question assumes 3,000 input and 400 output tokens. These offline estimates use a fixed [Bank Indonesia JISDOR](https://www.bi.go.id/en/statistik/informasi-kurs/jisdor/default.aspx) rate of IDR 18,442 per USD on 23 December 2026. Token counts vary by provider, question and context. Free quotas and discounts can change the amount charged.
 
 | Model | API model ID | USD per million input tokens | USD per million output tokens |
 | --- | --- | ---: | ---: |

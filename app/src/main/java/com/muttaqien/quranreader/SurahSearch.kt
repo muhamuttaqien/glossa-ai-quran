@@ -113,7 +113,7 @@ internal fun ColumnScope.SurahSearch(
     LaunchedEffect(pending) {
         val text = pending ?: return@LaunchedEffect
         try {
-            val matches = repository.findAyahs(text, luna.client.takeIf { luna.enabled })
+            val matches = repository.findAyahs(text, luna.client)
             if (pending != text) return@LaunchedEffect
             saved.ayahMatches = matches
             answer = matches
@@ -191,6 +191,7 @@ internal fun ColumnScope.SurahSearch(
         )
     }
     if (ai) {
+        val localOnly = if (luna.selection == AiSelection.Glossa) R.string.glossa_local else R.string.ai_search_off
         val error = notice
         val results = answer?.hits
         val localReason = answer?.localReason
@@ -200,6 +201,11 @@ internal fun ColumnScope.SurahSearch(
                 CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                 Text(ui(R.string.searching_verses), Modifier.padding(start = 12.dp).weight(1f))
                 TextButton(onClick = { pending = null }) { Text(ui(R.string.cancel)) }
+            }
+            error?.id == R.string.setup_prompt -> Column {
+                Text(ui(R.string.no_search_results), padding)
+                Text(ui(localOnly), padding, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             error != null -> Text(ui(error), padding, color = MaterialTheme.colorScheme.error)
             results == null && luna.enabled -> {
@@ -214,13 +220,14 @@ internal fun ColumnScope.SurahSearch(
                     keyboard?.show()
                 }, padding, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            results == null -> Text(ui(R.string.ai_search_off), padding,
+            results == null -> Text(ui(localOnly), padding,
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             results.isEmpty() -> Text(ui(R.string.no_search_results), padding)
             else -> LazyColumn(Modifier.weight(1f), state = list) {
                 item {
                     if (localReason != null) {
-                        Text(ui(localReason), padding, style = MaterialTheme.typography.bodySmall,
+                        val reason = if (localReason.id == R.string.setup_prompt) ui(localOnly) else ui(localReason)
+                        Text(reason, padding, style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     val label = if (localReason == null) R.string.verse_matches else R.string.local_verse_matches

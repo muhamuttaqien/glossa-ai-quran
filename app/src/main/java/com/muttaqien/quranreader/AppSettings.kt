@@ -195,16 +195,19 @@ internal fun AppSettingsPage(
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                             Text(ui(R.string.ai_name), style = type.titleSmall)
                             val status = when {
+                                luna.selection == AiSelection.Glossa -> R.string.glossa_soon
                                 !luna.configured -> R.string.ai_setup
                                 luna.enabled -> R.string.ai_on
                                 else -> R.string.ai_off
                             }
-                            Text("${luna.provider.label} · ${ui(status)}", style = type.bodySmall, color = colors.onSurfaceVariant)
+                            Text("${luna.selection.label} · ${ui(status)}", style = type.bodySmall, color = colors.onSurfaceVariant)
                         }
                         NextChevron()
                     }
-                    HorizontalDivider(color = colors.outlineVariant)
-                    CostEstimationSetting(luna.provider)
+                    luna.selection.personal?.let { provider ->
+                        HorizontalDivider(color = colors.outlineVariant)
+                        CostEstimationSetting(provider)
+                    }
                 }
                 SettingsGroup(ui(R.string.reading)) {
                     DailyTopicSetting(settings)
