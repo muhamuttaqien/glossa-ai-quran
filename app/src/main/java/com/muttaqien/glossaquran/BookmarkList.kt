@@ -68,7 +68,7 @@ internal fun LibraryVerseRow(
 internal fun BookmarkRibbon() {
     val colors = MaterialTheme.colorScheme
     val tint = if (colors.background == Color.Black) Color.White else colors.onSurface
-    Spacer(Modifier.size(20.dp).drawWithCache {
+    Spacer(Modifier.size(20.dp).padding(1.dp).drawWithCache {
         val unit = size.minDimension / 20f
         val ribbon = Path().apply {
             moveTo(3f * unit, 19f * unit)

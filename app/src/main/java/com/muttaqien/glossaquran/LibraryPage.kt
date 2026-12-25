@@ -317,7 +317,7 @@ private fun LibrarySections(selected: LibrarySection, onSelect: (LibrarySection)
 }
 
 @Composable
-private fun NotesRetry(retry: () -> Unit) {
+internal fun NotesRetry(retry: () -> Unit) {
     val ui = LocalUi.current
     Text(ui(R.string.note_error), Modifier.padding(16.dp))
     TextButton(onClick = retry) { Text(ui(R.string.retry)) }

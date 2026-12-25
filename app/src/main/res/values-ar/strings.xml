@@ -265,6 +265,13 @@
     <string name="bookmark_restore">استعادة العلامات</string>
     <string name="bookmark_saved">العلامات التي تم نسخها: %1$d</string>
     <string name="bookmark_added">العلامات الجديدة المضافة: %1$d</string>
+    <string name="bookmark_clear">حذف جميع العلامات</string>
+    <string name="notes_clear">حذف جميع الملاحظات</string>
+    <string name="library_clear_warning">ستُحذف جميع عناصر هذه القائمة نهائيًا من هذا الجهاز. ستبقى ملفات النسخ الاحتياطي محفوظة.</string>
+    <string name="library_delete_all">حذف الكل</string>
+    <string name="library_cleared">عدد العناصر المحذوفة: %1$d</string>
+    <string name="library_clear_failed">تعذّر إفراغ القائمة. راجع محتوياتها وحاول مرة أخرى.</string>
+    <string name="library_clear_title">%1$s (%2$d)</string>
     <string name="bookmark_file_error">تحقق من ملف النسخة الاحتياطية لتطبيق Glossa وإذن الوصول إليه ثم أعد المحاولة.</string>
     <string name="no_arabic_match">لم يُعثر على كلمة عربية مطابقة. جرّب البحث عن العبارة في الترجمة.</string>
     <string name="arabic_search_error">تعذّر تحميل النص العربي للبحث.</string>

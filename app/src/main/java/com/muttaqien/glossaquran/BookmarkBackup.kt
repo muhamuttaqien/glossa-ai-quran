@@ -59,10 +59,12 @@ internal object BookmarkBackup {
 
 @Composable
 internal fun BookmarkActions(
-    repository: QuranRepository, bookmarks: Set<String>, newestFirst: List<String>, merge: (Set<String>) -> Int
+    repository: QuranRepository, bookmarks: Set<String>, newestFirst: List<String>,
+    clear: (Set<String>) -> Unit, merge: (Set<String>) -> Int
 ) {
     BackupActions(R.string.bookmark_backup, R.string.bookmark_restore, "Glossa-bookmarks.txt",
-        uiHint = LocalUi.current(R.string.bookmark_hint, bookmarks.size), canExport = bookmarks.isNotEmpty(),
+        uiHint = LocalUi.current(R.string.bookmark_hint, bookmarks.size),
+        clearLabel = R.string.bookmark_clear, count = bookmarks.size, clear = { clear(bookmarks) },
         export = { output ->
             output.write(BookmarkBackup.encode(bookmarks, newestFirst))
             UiMessage(R.string.bookmark_saved, bookmarks.size)
@@ -75,8 +77,24 @@ internal fun BookmarkActions(
 
 @Composable
 internal fun NoteBackupActions(repository: QuranRepository, notes: StudyNotes) {
+    val revision by notes.revision.collectAsState()
+    var retry by remember { mutableIntStateOf(0) }
+    var inventory by remember(notes, revision, retry) { mutableStateOf<NoteInventory?>(null) }
+    var failed by remember(notes, revision, retry) { mutableStateOf(false) }
+    LaunchedEffect(notes, revision, retry) {
+        try {
+            inventory = notes.inventory()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            failed = true
+        }
+    }
+    if (failed) NotesRetry { retry++ }
+    val current = inventory
     BackupActions(R.string.notes_backup, R.string.notes_restore, "Glossa-notes.txt",
         uiHint = LocalUi.current(R.string.notes_backup_hint),
+        clearLabel = R.string.notes_clear, count = current?.count, clear = { notes.clear(checkNotNull(current)) },
         export = { UiMessage(R.string.notes_saved, notes.export(it)) },
         restore = { UiMessage(R.string.notes_added, notes.restore(it, repository.surahs())) })
 }
@@ -84,7 +102,7 @@ internal fun NoteBackupActions(repository: QuranRepository, notes: StudyNotes) {
 @Composable
 private fun BackupActions(
     exportLabel: Int, restoreLabel: Int, fileName: String,
-    uiHint: String, canExport: Boolean = true,
+    uiHint: String, clearLabel: Int, count: Int?, clear: suspend () -> Unit,
     export: suspend (java.io.OutputStream) -> UiMessage, restore: suspend (InputStream) -> UiMessage
 ) {
     val context = LocalContext.current
@@ -92,7 +110,9 @@ private fun BackupActions(
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     fun notify(message: String) = Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-    fun transfer(block: suspend () -> String) {
+    var confirming by remember(count) { mutableStateOf(false) }
+    fun perform(error: Int = R.string.bookmark_file_error, block: suspend () -> String) {
+        if (busy) return
         busy = true
         scope.launch {
             try {
@@ -100,14 +120,14 @@ private fun BackupActions(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                notify(ui(R.string.bookmark_file_error))
+                notify(ui(error))
             } finally {
                 busy = false
             }
         }
     }
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
-        if (uri != null) transfer {
+        if (uri != null) perform {
             val message = withContext(Dispatchers.IO) {
                 requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { export(it) }
             }
@@ -115,7 +135,7 @@ private fun BackupActions(
         }
     }
     val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) transfer {
+        if (uri != null) perform {
             val message = withContext(Dispatchers.IO) {
                 requireNotNull(context.contentResolver.openInputStream(uri)).use { restore(it) }
             }
@@ -136,13 +156,37 @@ private fun BackupActions(
         color = colors.onSurfaceVariant)
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
     @Composable fun action(label: Int, enabled: Boolean, launch: () -> Unit) {
-        Row(Modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button) { pick(launch) }
+        Row(Modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = launch)
             .heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(ui(label), style = MaterialTheme.typography.titleSmall,
                 color = if (enabled) colors.onSurface else colors.onSurfaceVariant.copy(alpha = 0.55f))
         }
     }
-    action(exportLabel, !busy && canExport) { create.launch(fileName) }
+    val hasItems = count != null && count > 0
+    action(exportLabel, !busy && hasItems) { pick { create.launch(fileName) } }
     HorizontalDivider(color = colors.outlineVariant)
-    action(restoreLabel, !busy) { importFile.launch(arrayOf("text/plain", "application/octet-stream")) }
+    action(restoreLabel, !busy) { pick { importFile.launch(arrayOf("text/plain", "application/octet-stream")) } }
+    HorizontalDivider(color = colors.outlineVariant)
+    action(clearLabel, !busy && hasItems) { confirming = true }
+
+    if (confirming && hasItems) {
+        AlertDialog(
+            onDismissRequest = { confirming = false },
+            title = { Text(ui(R.string.library_clear_title, ui(clearLabel), count)) },
+            text = { Text(ui(R.string.library_clear_warning)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (!confirming || busy) return@TextButton
+                    confirming = false
+                    perform(R.string.library_clear_failed) {
+                        clear()
+                        ui(R.string.library_cleared, count)
+                    }
+                }) { Text(ui(R.string.library_delete_all), color = colors.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirming = false }) { Text(ui(R.string.cancel)) }
+            }
+        )
+    }
 }

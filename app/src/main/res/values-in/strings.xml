@@ -265,6 +265,13 @@
     <string name="bookmark_restore">Pulihkan penanda</string>
     <string name="bookmark_saved">Penanda yang dicadangkan: %1$d</string>
     <string name="bookmark_added">Penanda baru yang ditambahkan: %1$d</string>
+    <string name="bookmark_clear">Hapus semua penanda</string>
+    <string name="notes_clear">Hapus semua catatan</string>
+    <string name="library_clear_warning">Semua item dalam daftar ini akan dihapus secara permanen dari perangkat ini. Berkas cadangan tetap aman.</string>
+    <string name="library_delete_all">Hapus semua</string>
+    <string name="library_cleared">Item yang dihapus: %1$d</string>
+    <string name="library_clear_failed">Daftar ini gagal dikosongkan. Periksa kembali isinya lalu coba lagi.</string>
+    <string name="library_clear_title">%1$s (%2$d)</string>
     <string name="bookmark_file_error">Periksa berkas cadangan Glossa dan izin akses berkas, lalu coba lagi.</string>
     <string name="no_arabic_match">Tidak ada kata Arab yang cocok. Coba tab Terjemahan untuk mencari frasa.</string>
     <string name="arabic_search_error">Teks Arab tidak dapat dimuat untuk pencarian.</string>

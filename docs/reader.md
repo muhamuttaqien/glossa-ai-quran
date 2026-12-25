@@ -61,6 +61,8 @@ The device stores the verse reference, title, answer and a local ID. For answers
 
 Use **Settings → Library → Back up notes** before uninstalling. Keep the plain-text file private. **Restore notes** skips existing IDs and identical answers for the same ayah. Bookmark backups remain separate.
 
+**Clear bookmarks** and **Clear notes** each show the number of items before asking for confirmation. Clearing bookmarks also removes their highlights. Clearing notes removes all saved cards and their attached sources. Each action leaves the other list, reading position and backup files intact.
+
 ## Recitation
 
 - Choose Abdurrahman As-Sudais, Abu Bakr Ash-Shatri, Hani Ar-Rifai, Maher Al Muaiqly, Mishary Al-Afasy or Saad Al-Ghamdi under **⋮ → Reciter**. The default remains Mishary Al-Afasy, including when the previous selection is no longer offered. Switching reciters stops the current track and clears queued audio and range repeats.
