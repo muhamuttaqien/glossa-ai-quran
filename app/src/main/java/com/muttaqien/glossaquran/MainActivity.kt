@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.Window
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -239,6 +240,11 @@ internal fun readerPalette(theme: ReadingTheme) = when (theme) {
 }
 
 class MainActivity : ComponentActivity() {
+    private val volumeNavigation = VolumeNavigation()
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        volumeNavigation.handle(event.keyCode, event.action, event.repeatCount) || super.dispatchKeyEvent(event)
+
     private val downloads by lazy { ViewModelProvider(this)[AudioDownloads::class.java] }
     private val player by lazy { downloads.newPlayer() }
 
@@ -250,7 +256,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings = remember { AppPreferences(applicationContext) }
             AppTheme(settings.theme, settings.language) {
-                QuranApp(repository, player, settings, window, downloads)
+                QuranApp(repository, player, settings, window, downloads, volumeNavigation)
             }
         }
     }
@@ -265,7 +271,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun QuranApp(
     repository: QuranRepository, player: VersePlayer,
-    settings: AppPreferences, window: Window, downloads: AudioDownloads
+    settings: AppPreferences, window: Window, downloads: AudioDownloads, volumeNavigation: VolumeNavigation
 ) {
     val ui = LocalUi.current
     val night = settings.theme == ReadingTheme.Dark
@@ -665,6 +671,15 @@ private fun QuranApp(
     // Retain complete results only for the current search, including a visit to the reader.
     val searchResults = remember(searchInput, language, luna.keyVersion, luna.enabled) { SearchResults() }
     val reading = selected != null && !showSettings
+    if (reading && settings.volumeNavigation && focusedAyah == null && rangeSurah == null &&
+        pendingFocusedAyah == null && pendingListen == null && pendingPlay == null && !player.active
+    ) {
+        val turn by rememberUpdatedState(::turnPage)
+        DisposableEffect(volumeNavigation) {
+            volumeNavigation.turn = { delta -> turn(currentPage + delta) }
+            onDispose { volumeNavigation.turn = null }
+        }
+    }
     val darkSystemBars = reading || night
     val systemBarColor = if (darkSystemBars) Background else MaterialTheme.colorScheme.background
     SideEffect {

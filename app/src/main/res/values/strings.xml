@@ -10,6 +10,8 @@
     <string name="app_language">App language</string>
     <string name="language_hint">Changing the app language also sets the translation. Arabic selects both English and Indonesian. You can change the translation in the reader menu.</string>
     <string name="reading">Reading</string>
+    <string name="volume_nav">Volume Key Navigation</string>
+    <string name="volume_nav_hint">Press volume down to go forward or up to go back. During playback, the keys adjust sound.</string>
     <string name="keep_awake">Keep screen on while reading</string>
     <string name="ai_on">On</string>
     <string name="ai_off">Off</string>

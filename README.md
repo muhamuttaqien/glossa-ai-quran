@@ -36,7 +36,7 @@ Choose one of nine topics or keep **All topics**. Open the daily ayah to listen,
 
 ## Read, study, and listen
 
-- **Read offline.** A circle beside the juz number marks the current section (¼, ½, ¾, or full). Browse by surah or juz, jump to `2:255`, or search Arabic text. In **Arabic** search, terms such as `human` and `manusia` find the same verses using a built-in index of word meanings and synonyms.
+- **Read offline.** A circle beside the juz number marks the current section (¼, ½, ¾, or full). Enable **Volume Key Navigation** in Reading settings to turn pages with the volume buttons. Browse by surah or juz, jump to `2:255`, or search Arabic text. In **Arabic** search, terms such as `human` and `manusia` find the same verses using a built-in index of word meanings and synonyms.
 - **Bookmarks.** Saved ayahs appear in Mushaf order with a white ribbon. Tap a row to open the highlighted ayah.
 - **Translation** offers English, Indonesian, or both. The first full translation search downloads and caches both editions.
 - **Morphology** covers 77,429 word entries across all 30 juz. Tap a word to explore grammar notes and examples from a glossary of 169 terms.

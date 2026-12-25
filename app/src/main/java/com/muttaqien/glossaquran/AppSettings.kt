@@ -79,6 +79,8 @@ internal class AppPreferences(context: Context) {
     var translation by mutableStateOf(TranslationLanguage.entries.find { it.id == storedTranslation }
         ?: language.defaultTranslation)
         private set
+    var volumeNavigation by mutableStateOf(prefs.getBoolean("volume_navigation", false))
+        private set
     var keepAwake by mutableStateOf(prefs.getBoolean("keep_awake", false))
         private set
 
@@ -112,6 +114,11 @@ internal class AppPreferences(context: Context) {
     fun chooseTranslation(value: TranslationLanguage) {
         translation = value
         prefs.edit { putInt("translation_language", value.id) }
+    }
+
+    fun chooseVolumeNavigation(value: Boolean) {
+        volumeNavigation = value
+        prefs.edit { putBoolean("volume_navigation", value) }
     }
 
     fun chooseKeepAwake(value: Boolean) {
@@ -216,6 +223,20 @@ internal fun AppSettingsPage(
                         .heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(ui(R.string.download_audio), Modifier.weight(1f), style = type.titleSmall)
                         NextChevron()
+                    }
+                    HorizontalDivider(color = colors.outlineVariant)
+                    Row(
+                        Modifier.fillMaxWidth().toggleable(settings.volumeNavigation, role = Role.Switch,
+                            onValueChange = settings::chooseVolumeNavigation).padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(ui(R.string.volume_nav), style = type.bodyMedium)
+                            Text(ui(R.string.volume_nav_hint), Modifier.padding(top = 4.dp),
+                                style = type.bodySmall, color = colors.onSurfaceVariant)
+                        }
+                        Switch(settings.volumeNavigation, onCheckedChange = null, modifier = Modifier.scale(0.8f),
+                            colors = SwitchDefaults.colors(checkedTrackColor = colors.primary))
                     }
                     HorizontalDivider(color = colors.outlineVariant)
                     Row(Modifier.fillMaxWidth().toggleable(settings.keepAwake, role = Role.Switch,

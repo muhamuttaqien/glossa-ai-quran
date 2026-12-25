@@ -1,5 +1,6 @@
 package com.muttaqien.glossaquran
 
+import android.view.KeyEvent
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextRange
@@ -345,6 +346,27 @@ class ReaderRegressionTest {
             assertTrue(urls.getValue(1).endsWith("/114001.mp3"))
             assertTrue(urls.getValue(6).endsWith("/114006.mp3"))
         }
+    }
+
+    @Test fun volumeNavigationOnlyConsumesHandledPressesAndNeverAutoRepeats() {
+        val nav = VolumeNavigation()
+        val down = KeyEvent.KEYCODE_VOLUME_DOWN
+        val up = KeyEvent.KEYCODE_VOLUME_UP
+        assertFalse(nav.handle(down, KeyEvent.ACTION_DOWN, 0))
+        val directions = mutableListOf<Int>()
+        nav.turn = { directions.add(it) }
+        assertFalse(nav.handle(down, KeyEvent.ACTION_DOWN, 1))
+        assertFalse(nav.handle(down, KeyEvent.ACTION_UP, 0))
+        assertFalse(nav.handle(KeyEvent.KEYCODE_BACK, KeyEvent.ACTION_DOWN, 0))
+        assertTrue(nav.handle(down, KeyEvent.ACTION_DOWN, 0))
+        assertTrue(nav.handle(down, KeyEvent.ACTION_DOWN, 1))
+        assertTrue(nav.handle(down, KeyEvent.ACTION_UP, 0))
+        assertTrue(nav.handle(up, KeyEvent.ACTION_DOWN, 0))
+        nav.turn = null
+        assertTrue(nav.handle(up, KeyEvent.ACTION_UP, 0))
+        assertFalse(nav.handle(up, KeyEvent.ACTION_DOWN, 0))
+        assertFalse(nav.handle(up, KeyEvent.ACTION_UP, 0))
+        assertEquals(listOf(1, -1), directions)
     }
 
     @Test fun readingPlanAndJuzBoundariesAreSeparate() {

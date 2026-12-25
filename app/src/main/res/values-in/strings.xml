@@ -10,6 +10,8 @@
     <string name="app_language">Bahasa aplikasi</string>
     <string name="language_hint">Saat bahasa aplikasi berubah, terjemahan ikut berubah. Bahasa Arab mengaktifkan terjemahan Inggris dan Indonesia sekaligus. Anda tetap bisa memilih terjemahan di menu pembaca.</string>
     <string name="reading">Membaca</string>
+    <string name="volume_nav">Navigasi Tombol Volume</string>
+    <string name="volume_nav_hint">Tekan volume turun untuk maju dan volume naik untuk kembali. Saat audio diputar, tombol mengatur suara.</string>
     <string name="keep_awake">Biarkan layar menyala saat membaca</string>
     <string name="ai_on">Aktif</string>
     <string name="ai_off">Nonaktif</string>

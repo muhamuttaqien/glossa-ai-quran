@@ -10,6 +10,8 @@
     <string name="app_language">لغة التطبيق</string>
     <string name="language_hint">عند تغيير لغة التطبيق تتغيّر الترجمة أيضًا. إذا اخترت العربية، تظهر الترجمتان الإنجليزية والإندونيسية معًا. يمكنك تغيير الترجمة من قائمة القراءة.</string>
     <string name="reading">القراءة</string>
+    <string name="volume_nav">التنقل بأزرار الصوت</string>
+    <string name="volume_nav_hint">اضغط زر خفض الصوت للتقدم وزر رفع الصوت للرجوع. أثناء التلاوة يتحكم الزران بمستوى الصوت.</string>
     <string name="keep_awake">إبقاء الشاشة مضاءة أثناء القراءة</string>
     <string name="ai_on">مفعّل</string>
     <string name="ai_off">متوقف</string>
