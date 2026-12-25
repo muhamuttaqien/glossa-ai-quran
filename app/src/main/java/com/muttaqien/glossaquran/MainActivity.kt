@@ -90,6 +90,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -112,6 +113,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
@@ -284,11 +286,12 @@ class MainActivity : ComponentActivity() {
             val settings = remember { AppPreferences(applicationContext) }
             AppTheme(settings.theme, settings.language) {
                 val intro = opening
+                val frame = remember(intro) { intro?.let { mutableStateOf(openingFrame(0)) } }
                 Box(Modifier.fillMaxSize()) {
-                    QuranApp(repository, player, settings, window, downloads, volumeNavigation, intro != null, openDaily) {
+                    QuranApp(repository, player, settings, window, downloads, volumeNavigation, frame, openDaily) {
                         openDaily = false
                     }
-                    if (intro != null) OpeningScreen(intro, ::finishOpening)
+                    if (intro != null && frame != null) OpeningScreen(intro, frame, ::finishOpening)
                 }
             }
         }
@@ -300,12 +303,31 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+// Observe only the background fade here, so the reader does not recompose on each frame.
+@Composable
+private fun ReaderSystemBars(window: Window, opening: State<OpeningFrame>?, target: Color, dark: Boolean) {
+    val shade by remember(opening) { derivedStateOf { opening?.value?.backdrop ?: 0f } }
+    val barColor = Color.Black.copy(alpha = shade).compositeOver(target).toArgb()
+    val darkIcons = !dark && shade < .5f
+    SideEffect {
+        window.navigationBarColor = barColor
+        window.statusBarColor = barColor
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightNavigationBars = darkIcons
+            isAppearanceLightStatusBars = darkIcons
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun QuranApp(
     repository: QuranRepository, player: VersePlayer,
     settings: AppPreferences, window: Window, downloads: AudioDownloads, volumeNavigation: VolumeNavigation,
-    opening: Boolean, openDaily: Boolean, dailyOpened: () -> Unit
+    opening: State<OpeningFrame>?, openDaily: Boolean, dailyOpened: () -> Unit
 ) {
     val ui = LocalUi.current
     val night = settings.theme == ReadingTheme.Dark
@@ -719,23 +741,13 @@ private fun QuranApp(
             onDispose { volumeNavigation.turn = null }
         }
     }
-    val darkSystemBars = opening || reading || night
-    val systemBarColor = if (opening) Color.Black else if (darkSystemBars) Background else MaterialTheme.colorScheme.background
-    SideEffect {
-        window.decorView.keepScreenOn = reading && settings.keepAwake
-        window.navigationBarColor = systemBarColor.toArgb()
-        window.statusBarColor = systemBarColor.toArgb()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            window.isNavigationBarContrastEnforced = false
-        }
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightNavigationBars = !darkSystemBars
-            isAppearanceLightStatusBars = !darkSystemBars
-        }
-    }
+    val darkSystemBars = reading || night
+    val systemBarColor = if (darkSystemBars) Background else MaterialTheme.colorScheme.background
+    SideEffect { window.decorView.keepScreenOn = reading && settings.keepAwake }
+    ReaderSystemBars(window, opening, systemBarColor, darkSystemBars)
 
     Scaffold(
-        modifier = if (opening || showSettings || focusedAyah != null) Modifier.clearAndSetSemantics { } else Modifier,
+        modifier = if (opening != null || showSettings || focusedAyah != null) Modifier.clearAndSetSemantics { } else Modifier,
         containerColor = if (selected != null) Background else MaterialTheme.colorScheme.background
     ) { padding ->
         val readerSurah = selected
