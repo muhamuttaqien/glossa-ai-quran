@@ -15,10 +15,14 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -89,8 +93,11 @@ internal fun LibraryPage(
                     verticalAlignment = Alignment.CenterVertically) {
                     Text(ui.verseLabel(surahs[verse.surah - 1], verse.ayah), Modifier.weight(1f).padding(end = 8.dp),
                         fontWeight = FontWeight.SemiBold)
-                    Text(ui(R.string.notes_count, group.count), style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant)
+                    Text(
+                        String.format(Locale.forLanguageTag(ui.language.tag), "%d", group.count),
+                        Modifier.clearAndSetSemantics { text = AnnotatedString(ui(R.string.notes_count, group.count)) },
+                        style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
+                    )
                     NextChevron()
                 }
                 HorizontalDivider(Modifier.padding(horizontal = 22.dp), color = colors.outlineVariant)
