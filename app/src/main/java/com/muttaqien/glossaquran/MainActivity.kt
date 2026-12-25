@@ -1389,9 +1389,7 @@ private fun JuzList(
                         }
                     ) {
                         val tint = if (expanded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            parts.forEach { JuzMarker(it.quarter, 11.dp, tint) }
-                        }
+                        Text(ui(R.string.hizb_label), color = tint)
                         Spacer(Modifier.size(6.dp))
                         Text("▾", Modifier.graphicsLayer { rotationZ = angle }, fontSize = 14.sp, color = tint)
                     }

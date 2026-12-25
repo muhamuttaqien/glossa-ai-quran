@@ -90,6 +90,7 @@
     <string name="no_surahs">Surah tidak ditemukan.</string>
     <string name="no_bookmarks">Belum ada ayat yang ditandai.</string>
     <string name="juz_label">Juz %1$s</string>
+    <string name="hizb_label">Hizb</string>
     <string name="juz_sections">Bagian bacaan Juz %1$d</string>
     <string name="juz_section_label">Juz %1$d, bagian %2$d dari 4</string>
     <string name="pages">Halaman %1$d–%2$d</string>
