@@ -43,6 +43,11 @@ class AiProviderTest {
         for (key in keys.values) assertFalse(selection.canSave(key, true))
     }
 
+    @Test fun providerPickerUsesApiNames() {
+        assertEquals(listOf("Glossa AI API", "OpenAI API", "Anthropic API", "Google API"),
+            AiSelection.choices.map { it.name })
+    }
+
     @Test fun personalOptionsStillRequireTheirOwnCredential() {
         for ((provider, key) in keys) {
             val selection = AiSelection.restore(provider.id, emptySet())

@@ -273,8 +273,8 @@ internal fun LunaSettings(access: LunaAccess, manageKey: Boolean = false, dismis
                             Text(it, Modifier.padding(bottom = 10.dp), style = type.bodySmall, color = colors.error)
                         }
                     }
-                    GlossaLimits(access)
                 }
+                if (provider == null) GlossaLimits(access)
                 ChoiceRow(
                     ui(R.string.reply_language), LunaLanguage.entries, language,
                     label = { item ->

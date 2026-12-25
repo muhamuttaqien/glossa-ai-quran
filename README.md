@@ -48,13 +48,15 @@ Choose English, Indonesian, or Arabic for the interface and a Light, Sepia, or D
 
 Open **Settings → Smart Assistant → Glossa AI**. Standard offline builds start with **Glossa AI API** marked **Coming soon**. It previews a daily limit of 10 requests per account for each of AI Search, Ayah Chat, and Ayah of the Day. This option keeps search local and sends no AI requests. Existing users keep their provider selection. In Firebase test builds you can sign in with Google or sign out here. Signing in alone does not enable AI requests. A connected test build also requires a verified server URL, an invitation and explicit activation in Settings. See the [test service and quota policy](server/README.md). The [Cloud Run preparation checks](server/README.md#prepare-a-locked-source-bundle) build a test bundle without deploying it. The pilot targets Jakarta for Cloud Run and keeps the quota database in Tokyo.
 
-To use AI now, select a provider below, enter your own key, and tap **Test key**. Turn on Glossa AI and tap **Save**. The same selection applies to all three features.
+With **Glossa AI API** selected, open Glossa AI settings from an ayah or **Ayah of the Day** to check the same daily limits shown in the main settings. Signed-in pilot users can see how many requests remain for each feature. Checking the balance uses no AI quota.
+
+To use a personal key, select a provider below, enter your key, and tap **Test key**. Turn on Glossa AI and tap **Save**. The same selection applies to all three features.
 
 | Provider | Model | Context window (tokens) | API key |
 | --- | --- | ---: | --- |
-| OpenAI | [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) | 1,050,000 | [OpenAI Platform](https://platform.openai.com/api-keys) |
-| Anthropic | [Claude Haiku 5.5](https://platform.claude.com/docs/en/models/haiku-5-5/overview) | 1,000,000 | [Claude Console](https://platform.claude.com/settings/keys) |
-| Google | [Gemini 3.5 Flash-Lite](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite) | 1,048,576 (input) | [Google AI Studio](https://aistudio.google.com/apikey) |
+| OpenAI API | [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) | 1,050,000 | [OpenAI Platform](https://platform.openai.com/api-keys) |
+| Anthropic API | [Claude Haiku 5.5](https://platform.claude.com/docs/en/models/haiku-5-5/overview) | 1,000,000 | [Claude Console](https://platform.claude.com/settings/keys) |
+| Google API | [Gemini 3.5 Flash-Lite](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite) | 1,048,576 (input) | [Google AI Studio](https://aistudio.google.com/apikey) |
 
 These figures show each model’s capacity. Google lists its input limit separately from its output limit. Glossa sends only the context needed for each request. **Cost Estimation** shows sample charges in USD and IDR.
 

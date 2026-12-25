@@ -7,7 +7,7 @@ import androidx.annotation.StringRes
 internal data class AiSelection(val personal: AiProvider?) {
     val id get() = personal?.id ?: "glossa"
     val label get() = personal?.label ?: "Glossa AI API"
-    val name get() = personal?.company ?: label
+    val name get() = personal?.let { "${it.company} API" } ?: label
 
     fun configured(saved: Set<AiProvider>) = personal != null && personal in saved
 
