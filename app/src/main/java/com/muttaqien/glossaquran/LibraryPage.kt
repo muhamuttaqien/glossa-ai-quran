@@ -2,6 +2,8 @@ package com.muttaqien.glossaquran
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -18,6 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
@@ -26,10 +29,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+
+private enum class LibrarySection(val label: Int) {
+    Notes(R.string.notes), Bookmarks(R.string.bookmark_settings)
+}
 
 private val selectedVerseSaver = listSaver<VerseReference?, Int>(
     save = { if (it == null) emptyList() else listOf(it.surah, it.ayah) },
@@ -48,16 +56,9 @@ internal fun LibraryPage(
     notes: StudyNotes, bookmarks: Set<String>, surahs: List<Surah>, modifier: Modifier,
     readingHeader: @Composable () -> Unit, open: (Surah, Int) -> Unit
 ) {
-    val ui = LocalUi.current
-    val colors = MaterialTheme.colorScheme
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var section by rememberSaveable { mutableStateOf(LibrarySection.Notes) }
     val lists = rememberSaveableStateHolder()
-    val header: @Composable () -> Unit = {
-        Column {
-            readingHeader()
-            LibraryFilter(tab) { tab = it }
-        }
-    }
+    val bannerScroll = rememberScrollState()
     val revision by notes.revision.collectAsState()
     var selected by rememberSaveable(stateSaver = selectedVerseSaver) { mutableStateOf<VerseReference?>(null) }
     val ref = selected
@@ -65,8 +66,8 @@ internal fun LibraryPage(
     var groups by remember { mutableStateOf<List<NoteGroup>?>(null) }
     var entries by remember(ref) { mutableStateOf<List<StudyNote>?>(null) }
     var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(tab, ref, revision, retry) {
-        if (tab != 1) return@LaunchedEffect
+    LaunchedEffect(section, ref, revision, retry) {
+        if (section != LibrarySection.Notes) return@LaunchedEffect
         failed = false
         try {
             if (ref == null) groups = notes.groups()
@@ -130,19 +131,46 @@ internal fun LibraryPage(
         }
         return
     }
-    lists.SaveableStateProvider(tab) {
-        if (tab == 0) BookmarkList(bookmarks, surahs, modifier, header, open)
-        else LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 12.dp)) {
-            item("readingHeader") { header() }
-            if (failed) item { NotesRetry { retry++ } }
-            else if (groups == null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-            else if (groups.isNullOrEmpty()) item {
+    // Keep both banners and the selector mounted when switching lists. On short
+    // screens the banners can scroll without pushing the selector or list offscreen.
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val headerLimit = maxHeight * .65f
+        Column(Modifier.fillMaxSize()) {
+            Column(Modifier.heightIn(max = headerLimit)) {
+                Box(Modifier.weight(1f, fill = false).verticalScroll(bannerScroll)) { readingHeader() }
+                LibraryFilter(section) { section = it }
+            }
+            val listModifier = Modifier.weight(1f).fillMaxWidth()
+            lists.SaveableStateProvider(section.name) {
+                when (section) {
+                    LibrarySection.Notes -> NoteGroupList(
+                        groups, failed, surahs, listModifier, retry = { retry++ }, select = { selected = it }
+                    )
+                    LibrarySection.Bookmarks -> BookmarkList(bookmarks, surahs, listModifier, open)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NoteGroupList(
+    groups: List<NoteGroup>?, failed: Boolean, surahs: List<Surah>, modifier: Modifier,
+    retry: () -> Unit, select: (VerseReference) -> Unit
+) {
+    val ui = LocalUi.current
+    val colors = MaterialTheme.colorScheme
+    LazyColumn(modifier, contentPadding = PaddingValues(bottom = 12.dp)) {
+        when {
+            failed -> item { NotesRetry(retry) }
+            groups == null -> item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            groups.isEmpty() -> item {
                 Text(ui(R.string.no_notes), Modifier.padding(horizontal = 22.dp, vertical = 16.dp),
                     color = colors.onSurfaceVariant)
             }
-            items(groups.orEmpty(), key = { it.ref.surah * 1000 + it.ref.ayah }) { group ->
+            else -> items(groups, key = { it.ref.surah * 1000 + it.ref.ayah }) { group ->
                 val verse = group.ref
-                LibraryVerseRow(surahs[verse.surah - 1], verse.ayah, onClick = { selected = verse }) {
+                LibraryVerseRow(surahs[verse.surah - 1], verse.ayah, onClick = { select(verse) }) {
                     Text(
                         String.format(Locale.forLanguageTag(ui.language.tag), "%d", group.count),
                         Modifier.clearAndSetSemantics { text = AnnotatedString(ui(R.string.notes_count, group.count)) },
@@ -156,30 +184,33 @@ internal fun LibraryPage(
 }
 
 @Composable
-private fun LibraryFilter(selected: Int, onSelect: (Int) -> Unit) {
+private fun LibraryFilter(selected: LibrarySection, onSelect: (LibrarySection) -> Unit) {
     val ui = LocalUi.current
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(50)
+    // Row mirrors in Arabic. Keep Notes physically on the left in every locale.
+    val sections = if (LocalLayoutDirection.current == LayoutDirection.Rtl)
+        LibrarySection.entries.asReversed() else LibrarySection.entries
     Row(
         Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 6.dp)
             .background(colors.surfaceVariant, shape).padding(3.dp).selectableGroup(),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        listOf(R.string.bookmark_settings, R.string.notes).forEachIndexed { index, label ->
-            val active = selected == index
+        sections.forEach { section ->
+            val active = selected == section
             val fill by animateColorAsState(
                 if (active) colors.surfaceBright else colors.surfaceBright.copy(alpha = 0f),
                 label = "Library selection"
             )
             Text(
-                ui(label),
+                ui(section.label),
                 Modifier.weight(1f).clip(shape)
                     .background(fill)
-                    .selectable(active, role = Role.RadioButton) { onSelect(index) }
+                    .selectable(active, role = Role.RadioButton) { onSelect(section) }
                     .heightIn(min = 48.dp).wrapContentHeight().padding(horizontal = 8.dp, vertical = 6.dp),
                 color = if (active) colors.onSurface else colors.onSurfaceVariant,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center
             )
         }

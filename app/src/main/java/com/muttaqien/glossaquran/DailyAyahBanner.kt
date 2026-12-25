@@ -220,7 +220,7 @@ private fun DailyAyahDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(label, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                    TextButton(onClick = close) { Text(ui(R.string.daily_close)) }
+                    DailyCloseButton(close)
                 }
                 HorizontalDivider()
                 if (studyAyah != null) {
@@ -267,7 +267,7 @@ private fun DailyAyahDialog(
                 Modifier.fillMaxWidth().padding(top = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
             ) {
-                TextButton(onClick = close) { Text(ui(R.string.daily_close)) }
+                DailyCloseButton(close)
                 TextButton(onClick = {
                     player.stop()
                     askAboutTopic = true
@@ -275,6 +275,16 @@ private fun DailyAyahDialog(
                 }) { Text(ui(R.string.ai_name)) }
             }
         }
+    }
+}
+
+@Composable
+private fun DailyCloseButton(close: () -> Unit) {
+    TextButton(
+        onClick = close,
+        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
+    ) {
+        Text(LocalUi.current(R.string.daily_close))
     }
 }
 
