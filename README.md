@@ -24,7 +24,7 @@ Tap **G.** in Search and describe an ayah in your own words. Try **patience duri
 
 ### Understand · Ayah Chat
 
-Long-press an ayah in the Mushaf to bookmark it, share it, or open the panel. Tap the panel icon, then choose **Glossa AI**. Ask “What is the main message of this ayah?” or choose **Explain the Arabic wording** to explore its grammar. The selected ayah stays in focus, with up to two verses on either side for context.
+Long-press an ayah in the Mushaf to highlight it and reveal the bookmark, share, and panel icons. Tap the panel icon, then choose **Glossa AI**. Ask “What is the main message of this ayah?” or choose **Explain the Arabic wording** to explore its grammar. The selected ayah stays in focus, with up to two verses on either side for context.
 
 <p align="center">
   <a href="preview/glossa-quran-v1.5.2-ayah.png"><img src="preview/glossa-quran-v1.5.2-ayah.png" width="620" alt="Al-Baqara 2:8 highlighted in the Mushaf with two starter questions"></a>
@@ -43,7 +43,7 @@ Turn on **Daily reminder** in **Settings → Reading** and choose a local time (
 ## Read, study, and listen
 
 - **Read offline.** A circle beside the juz number marks the current section (¼, ½, ¾, or full). Enable **Volume Key Navigation** in Reading settings to turn pages with the volume buttons. Browse by surah or juz, jump to `2:255`, or search Arabic text. In **Arabic** search, terms such as `human` and `manusia` find the same verses using a built-in index of word meanings and synonyms.
-- **Library → Bookmarks.** Bookmark and Share briefly highlight the ayah in the Mushaf. Saved ayahs appear in Mushaf order with a white ribbon.
+- **Library → Bookmarks.** Bookmarked ayahs stay highlighted in the Mushaf until you remove the bookmark. The Library lists them in Mushaf order with a white ribbon.
 - **Library → Notes.** Revisit, edit or delete relevant AI answers grouped by ayah. The model suggests a title and decides relevance in the same response. The app saves the answer locally without your question. Turn off **Automatically save notes** in Glossa AI settings at any time. The hosted option needs a [compatible server](server/README.md).
 - **Translation** offers English, Indonesian, or both. The first full translation search downloads and caches both editions.
 - **Morphology** covers 77,429 word entries across all 30 juz. Tap a word to explore grammar notes and examples from a glossary of 169 terms.

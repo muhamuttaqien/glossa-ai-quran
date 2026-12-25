@@ -13,6 +13,26 @@ class AyahQuickActionsTest {
     private val window = IntSize(400, 800)
     private val page = IntRect(20, 80, 380, 720)
 
+    @Test fun longPressHighlightsBeforeBookmarkAndSavingSurvivesDismissal() {
+        val ref = VerseReference(2, 255)
+        val verses = listOf(ref)
+        assertEquals(setOf(ref), pageHighlightRefs(verses, emptySet(), ref))
+        assertEquals(emptySet<VerseReference>(), pageHighlightRefs(verses, emptySet(), null))
+        assertEquals(setOf(ref), pageHighlightRefs(verses, setOf("2:255"), ref))
+        assertEquals(setOf(ref), pageHighlightRefs(verses, setOf("2:255"), null))
+    }
+
+    @Test fun sharedPageKeepsDistinctBookmarksAndOnlyShowsVisibleVerses() {
+        val a = VerseReference(112, 1)
+        val b = VerseReference(113, 1)
+        val c = VerseReference(114, 1)
+        val verses = listOf(a, b, c)
+        val saved = setOf("111:1", "112:1", "114:1")
+        assertEquals(setOf(a, b, c), pageHighlightRefs(verses, saved, b))
+        assertEquals(setOf(a, c), pageHighlightRefs(verses, saved, VerseReference(111, 1)))
+        assertEquals(setOf(c), pageHighlightRefs(verses, saved - "112:1", null))
+    }
+
     @Test fun pressCoordinatesStayPhysicalInBothLayoutDirections() {
         for (direction in LayoutDirection.entries) {
             val position = AyahMenuPosition(Offset(120f, 200f), gap = 32, inset = 8)
