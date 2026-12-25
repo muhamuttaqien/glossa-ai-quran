@@ -57,7 +57,7 @@ Choose English, Indonesian, or Arabic for the interface. Light, Sepia and Dark a
 
 Open **Settings → Smart Assistant → Glossa AI**. New installations default to **Glossa AI API**. Standalone builds show **Coming soon** and keep search local. The [invitation-only pilot](server/README.md) requires a Firebase build with a verified server URL. Signing in with an invited Google account activates Glossa AI API once access is confirmed.
 
-Each pilot account has weekly limits of 250 Ayah Chat requests, 50 Ayah of the Day requests and 50 AI searches. All accounts share a service limit of 350 requests per week. Personal quotas reset on Monday at 00:00 in the device time zone used for the first request of the week. Check your balance in **Settings → Smart Assistant → Glossa AI** without spending a request.
+Each pilot account has weekly limits of 250 Ayah Chat requests, 50 Ayah of the Day requests and 50 AI searches. All accounts share a service limit of 350 requests per week. Personal quotas reset on Monday at 00:00 in the device time zone used for the first request of the week. Check your balance in **Settings → Smart Assistant → Glossa AI** without spending a request. The app distinguishes personal and shared limits. If generation fails after the server reserves a request, it still counts toward the weekly limit.
 
 To use a personal key, select a provider below, enter your key, and tap **Test key**. Turn on Glossa AI and tap **Save**. The same selection applies to all three features.
 

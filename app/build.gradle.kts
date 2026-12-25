@@ -1,6 +1,6 @@
 import groovy.json.JsonSlurper
 import java.security.MessageDigest
-import java.net.URL
+import java.net.URI
 import java.net.HttpURLConnection
 import java.io.IOException
 import java.nio.file.Files
@@ -60,7 +60,7 @@ abstract class FatihahAssets : DefaultTask() {
         file.parentFile.mkdirs()
         repeat(3) { attempt ->
             val temp = File.createTempFile("ayah-", ".part", file.parentFile)
-            val connection = URL("https://everyayah.com/data/$path").openConnection() as HttpURLConnection
+            val connection = URI("https://everyayah.com/data/$path").toURL().openConnection() as HttpURLConnection
             try {
                 connection.connectTimeout = 12_000
                 connection.readTimeout = 20_000
@@ -145,7 +145,7 @@ android {
         if (withFirebase) resValue("string", "glossa_api_url", apiUrl.ifEmpty { "disabled" })
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
+        versionCode = 10
         versionName = "1.8.5"
     }
 
@@ -153,6 +153,8 @@ android {
     sourceSets.getByName("main").java.srcDir(
         if (withFirebase) "src/firebase/java" else "src/standalone/java"
     )
+    // The in-app language picker works offline, independently of the system locale.
+    bundle { language { enableSplit = false } }
     androidResources { noCompress += "mp3" }
     buildFeatures { compose = true }
     compileOptions {

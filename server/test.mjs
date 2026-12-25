@@ -490,3 +490,33 @@ test('a short fragment provides no keys and cannot fabricate citations', () => {
     assert.throws(() => resolveClaims({ claims }, req));
   }
 });
+
+test('generation diagnostics distinguish stages without leaking requests or charging twice', async () => {
+  const sensitive = 'private user data';
+  const result = text => Response.json({ status: 'completed', output: [
+    { type: 'message', content: [{ type: 'output_text', text }] }
+  ] });
+  for (const [stage, response] of [
+    ['network', () => { throw Error(sensitive); }],
+    ['provider_http', () => new Response(sensitive, { status: 429 })],
+    ['response', () => new Response(sensitive)],
+    ['incomplete', () => Response.json({ status: 'incomplete' })],
+    ['format', () => result(sensitive)],
+    ['validation', () => result(JSON.stringify({ claims: [{ statement: sensitive, citations: ['T99'] }] }))]
+  ]) {
+    const events = [];
+    let calls = 0;
+    const f = fixture({
+      report: event => events.push(event),
+      generate: openAI(sensitive, book, async () => { calls++; return response(); })
+    });
+    const res = await f.run('chat', { ...chat, question: sensitive });
+    assert.equal(res.status, 502);
+    assert.equal(res.body.error, 'generation_failed');
+    assert.equal(res.body.usage.remaining.chat, 249);
+    assert.equal(calls, 1);
+    assert.deepEqual(events, [{ event: 'generation_failed', feature: 'chat', stage,
+      ...(stage === 'provider_http' ? { providerStatus: 429 } : {}) }]);
+    assert.ok(!JSON.stringify(res.body).includes(sensitive));
+  }
+});

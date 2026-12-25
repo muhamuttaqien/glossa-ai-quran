@@ -11,6 +11,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.onEmpty
 import kotlinx.coroutines.flow.flow
@@ -176,17 +177,13 @@ class QuranRepository(private val context: Context) {
             return@flow
         }
         require(kind == SearchKind.Translation)
-        searchLock.withLock {
-            savedTranslations()?.let {
-                emit(it)
-                return@withLock
-            }
-            translationSearch(chapters, { savedChapters(chapters) }) { id ->
+        sharedTranslationSearch(searchLock, ::savedTranslations, { savedChapters(chapters) }) { cached ->
+            translationSearch(chapters, cached) { id ->
                 fetchEdition(id, chapters, requireSaved = false)
-            }.collect { ready ->
-                if (ready.complete) translationIndex = ready
-                emit(ready)
             }
+        }.collect { ready ->
+            if (ready.complete) translationIndex = ready
+            emit(ready)
         }
     }.flowOn(Dispatchers.IO)
 
@@ -334,7 +331,7 @@ class QuranRepository(private val context: Context) {
 
     suspend fun chapter(surah: Int): Chapter = withContext(Dispatchers.IO) {
         require(surah in 1..114)
-        recent.get(surah) { localChapter(surah) ?: fetchChapter(surah) }
+        recent.get(surah, { localChapter(surah) }) { fetchChapter(surah) }
     }
 
     // A quick share may target another surah on the same page. Never start a
@@ -397,6 +394,24 @@ class QuranRepository(private val context: Context) {
                 pair.indonesian[i], pair.english[i])
         }
         return Chapter(verses, pair.translatorId, pair.translatorEn)
+    }
+}
+
+// A background sync can hold the network lock for seconds. Show local hits
+// immediately and reuse the completed editions once that writer releases it.
+internal fun sharedTranslationSearch(
+    lock: Mutex, restored: suspend () -> SearchIndex?, cached: suspend () -> SearchIndex?,
+    refresh: (suspend () -> SearchIndex?) -> Flow<SearchIndex>
+): Flow<SearchIndex> = flow {
+    val preview = if (lock.isLocked) restored() ?: cached() else null
+    if (preview != null) {
+        emit(preview)
+        if (preview.complete) return@flow
+    }
+    lock.withLock {
+        val ready = restored()
+        if (ready != null) emit(ready)
+        else emitAll(refresh { preview ?: cached() })
     }
 }
 

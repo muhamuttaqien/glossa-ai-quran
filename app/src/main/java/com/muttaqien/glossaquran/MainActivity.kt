@@ -251,7 +251,10 @@ private fun ReaderChrome(containerColor: Color = CardsBlack, content: @Composabl
 
 // Keep system insets dark without overriding the selected palette inside the page.
 @Composable
-internal fun ThemedPage(modifier: Modifier = Modifier.safeDrawingPadding(), content: @Composable () -> Unit) {
+internal fun ThemedPage(content: @Composable () -> Unit) = ThemedPage(Modifier.safeDrawingPadding(), content)
+
+@Composable
+private fun ThemedPage(modifier: Modifier, content: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.background(Background).then(modifier).fillMaxSize(),
@@ -327,8 +330,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-        volumeNavigation.handle(event.keyCode, event.action, event.repeatCount) || super.dispatchKeyEvent(event)
+    // Let the focused view handle keys first. A volume press outside the reader
+    // continues to Android, including the release of a key held before entry.
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
+        volumeNavigation.handle(keyCode, KeyEvent.ACTION_DOWN, event.repeatCount) || super.onKeyDown(keyCode, event)
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean =
+        volumeNavigation.handle(keyCode, KeyEvent.ACTION_UP, event.repeatCount) || super.onKeyUp(keyCode, event)
 
     private val downloads by lazy { ViewModelProvider(this)[AudioDownloads::class.java] }
     private val player by lazy { downloads.newPlayer() }

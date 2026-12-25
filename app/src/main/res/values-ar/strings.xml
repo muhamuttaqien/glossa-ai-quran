@@ -24,6 +24,7 @@
     <string name="glossa_service">حساب Google</string>
     <string name="glossa_login">سجّل الدخول باستخدام Google في إعدادات Glossa AI لاستخدام الخدمة.</string>
     <string name="glossa_invited">يحتاج حساب Google هذا إلى دعوة لاستخدام Glossa AI API.</string>
+    <string name="glossa_generation_failed">تعذّر على Glossa AI إكمال الإجابة. احتُسب هذا الطلب ضمن حصتك الأسبوعية.</string>
     <string name="glossa_duplicate">تم استلام هذا الطلب من قبل. راجع الحصة المتبقية في الإعدادات.</string>
     <string name="glossa_quota">بلغت الحد الأسبوعي. راجع الحصة المتبقية في إعدادات Glossa AI.</string>
     <string name="glossa_service_limit">نفدت حصة الخدمة المشتركة لهذا الأسبوع.</string>
@@ -99,9 +100,6 @@
     <string name="unverified_ayah">تعذّر التحقق من الآيات المقترحة. جرّب صياغة أخرى.</string>
     <string name="search_quran">البحث في القرآن</string>
     <string name="clear_search">مسح البحث</string>
-    <string name="offline_translations">الترجمات دون اتصال</string>
-    <string name="translation_download_hint">احفظ الترجمتين الإنجليزية والإندونيسية للسور الـ١١٤.</string>
-    <string name="all_translations_saved">الترجمتان متاحتان دون اتصال.</string>
     <string name="translation_download_failed">تحقّق من الاتصال ومساحة التخزين ثم حاول مجددًا.</string>
     <string name="loading_translation">جارٍ تحميل الترجمة…</string>
     <string name="translation_missing">الترجمة غير متاحة. تحقّق من الاتصال وحاول مجددًا.</string>
@@ -191,7 +189,6 @@
     <string name="sentence_example">مثال في جملة</string>
     <string name="retry">إعادة المحاولة</string>
     <string name="surahs_error">تعذّر تحميل السور. تحقّق من اتصالك بالإنترنت.</string>
-    <string name="juz_error">تعذّر فتح الجزء %1$d. حاول مرة أخرى.</string>
     <string name="chapter_error">تعذّر تحميل الآيات. حاول مرة أخرى.</string>
     <string name="translation_error">تعذّر تحميل ترجمة هذه الصفحة. حاول مرة أخرى.</string>
     <string name="audio_missing">تلاوة الآية %1$d غير متاحة.</string>

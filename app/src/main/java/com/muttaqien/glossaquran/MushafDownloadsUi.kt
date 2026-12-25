@@ -58,6 +58,9 @@ private fun OfflineStatus(downloads: MushafDownloads) {
     }
     if ((downloads.problem != null && downloads.wifi) || (!downloads.requested && !downloads.wifi)) {
         DownloadNotice(downloads)
+        if (downloads.requested && downloads.wifi && !downloads.busy) {
+            TextButton(onClick = downloads::retry) { Text(ui(R.string.retry)) }
+        }
     }
 }
 
