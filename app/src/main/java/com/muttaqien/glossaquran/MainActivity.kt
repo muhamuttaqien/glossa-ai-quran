@@ -1915,7 +1915,7 @@ private fun ArabicDisclosure(
                 Icon(
                     painterResource(R.drawable.ic_ayah_listen),
                     ui(if (listening) R.string.stop else R.string.listen),
-                    Modifier.size(32.dp).background(DarkLine, CircleShape).padding(7.dp),
+                    Modifier.size(30.dp).background(DarkLine, CircleShape).padding(7.dp),
                     tint = if (canListen) TextWhite else TextWhite.copy(alpha = 0.55f)
                 )
             }
