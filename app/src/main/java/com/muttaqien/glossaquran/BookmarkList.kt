@@ -35,13 +35,12 @@ internal fun canonicalBookmarks(keys: Set<String>, surahs: List<Surah>): Set<Str
 @Composable
 internal fun BookmarkList(
     bookmarks: Set<String>, surahs: List<Surah>, modifier: Modifier,
-    readingHeader: @Composable () -> Unit, open: (Surah, Int) -> Unit
+    open: (Surah, Int) -> Unit
 ) {
     val ui = LocalUi.current
     val colors = MaterialTheme.colorScheme
     val entries = remember(bookmarks, surahs) { bookmarkEntries(bookmarks, surahs) }
     LazyColumn(modifier, contentPadding = PaddingValues(bottom = 12.dp)) {
-        item("readingHeader") { readingHeader() }
         if (entries.isEmpty()) item {
             Text(ui(R.string.no_bookmarks), Modifier.padding(horizontal = 22.dp, vertical = 16.dp),
                 color = colors.onSurfaceVariant)
