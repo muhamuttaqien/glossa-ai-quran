@@ -9,3 +9,10 @@ local.properties
 __pycache__/
 # Local checkout of the page generator and its generated images.
 /quran.com-images/
+
+# Local Glossa API development
+/server/node_modules/
+/server/.env*
+/server/*credentials*.json
+/server/*adminsdk*.json
+**/google-services.json

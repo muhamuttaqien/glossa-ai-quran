@@ -1,0 +1,11 @@
+{
+  "name": "glossa-ai-api",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node main.mjs",
+    "test": "node test.mjs"
+  },
+  "dependencies": { "firebase-admin": "14.7.0" }
+}
