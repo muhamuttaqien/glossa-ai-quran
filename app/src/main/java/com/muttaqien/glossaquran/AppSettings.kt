@@ -270,20 +270,18 @@ internal fun AppSettingsPage(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text(ui(R.string.volume_nav), style = type.bodyMedium)
+                            Text(ui(R.string.volume_nav), style = type.titleSmall)
                             Text(ui(R.string.volume_nav_hint), Modifier.padding(top = 4.dp),
                                 style = type.bodySmall, color = colors.onSurfaceVariant)
                         }
-                        Switch(settings.volumeNavigation, onCheckedChange = null, modifier = Modifier.scale(0.8f),
-                            colors = SwitchDefaults.colors(checkedTrackColor = colors.primary))
+                        SettingSwitch(settings.volumeNavigation)
                     }
                     HorizontalDivider(color = colors.outlineVariant)
                     Row(Modifier.fillMaxWidth().toggleable(settings.keepAwake, role = Role.Switch,
                         onValueChange = settings::chooseKeepAwake).heightIn(min = 48.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Text(ui(R.string.keep_awake), Modifier.weight(1f).padding(end = 12.dp), style = type.bodyMedium)
-                        Switch(settings.keepAwake, onCheckedChange = null, modifier = Modifier.scale(0.8f),
-                            colors = SwitchDefaults.colors(checkedTrackColor = colors.primary))
+                        Text(ui(R.string.keep_awake), Modifier.weight(1f).padding(end = 12.dp), style = type.titleSmall)
+                        SettingSwitch(settings.keepAwake)
                     }
                 }
                 SettingsGroup(ui(R.string.library)) { bookmarkActions() }
@@ -424,6 +422,13 @@ private fun DailyTopicSetting(settings: AppPreferences) {
             confirmButton = { TextButton(onClick = { choosing = false }) { Text(ui(R.string.cancel)) } }
         )
     }
+}
+
+// The surrounding row owns the click and accessibility state.
+@Composable
+internal fun SettingSwitch(checked: Boolean, enabled: Boolean = true) {
+    Switch(checked, onCheckedChange = null, enabled = enabled, modifier = Modifier.scale(0.8f),
+        colors = SwitchDefaults.colors(checkedTrackColor = MaterialTheme.colorScheme.primary))
 }
 
 @Composable

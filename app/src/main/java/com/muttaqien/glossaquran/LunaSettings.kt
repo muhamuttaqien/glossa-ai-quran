@@ -3,7 +3,10 @@ package com.muttaqien.glossaquran
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,14 +21,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,7 +39,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -165,6 +165,7 @@ internal class LunaAccess(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LunaSettings(
     access: LunaAccess, manageKey: Boolean = false, lastSources: List<TafsirSource> = emptyList(), dismiss: () -> Unit
@@ -235,7 +236,7 @@ internal fun LunaSettings(
                         style = type.bodySmall, color = colors.onSurfaceVariant)
                 }
                 if (showToggle) {
-                    Switch(checked = enable, onCheckedChange = null, enabled = canToggle, modifier = Modifier.scale(0.78f))
+                    SettingSwitch(enable, enabled = canToggle)
                 }
             }
         },
@@ -248,11 +249,11 @@ internal fun LunaSettings(
                         OutlinedButton(onClick = { choosing = true }, enabled = !busy,
                             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
                             Text(selection.name, Modifier.weight(1f), color = colors.onSurface)
-                            Text("▾", color = colors.onSurface)
+                            DisclosureArrow()
                         }
                         DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
                             AiSelection.choices.forEach { choice ->
-                                DropdownMenuItem(
+                                ChoiceMenuItem(choice == selection,
                                     text = {
                                         Column {
                                             Text(choice.name, style = type.titleSmall)
@@ -260,7 +261,6 @@ internal fun LunaSettings(
                                                 style = type.bodySmall, color = colors.onSurfaceVariant)
                                         }
                                     },
-                                    trailingIcon = { if (choice == selection) Text("✓") },
                                     onClick = { choosing = false; selection = choice }
                                 )
                             }
@@ -319,7 +319,7 @@ internal fun LunaSettings(
                 ) {
                     Text(ui(R.string.suggest_questions), Modifier.weight(1f).padding(end = 8.dp),
                         style = type.labelLarge, color = colors.onSurface)
-                    Switch(checked = suggest, onCheckedChange = null, enabled = !busy, modifier = Modifier.scale(0.78f))
+                    SettingSwitch(suggest, enabled = !busy)
                 }
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp)
@@ -328,7 +328,7 @@ internal fun LunaSettings(
                 ) {
                     Text(ui(R.string.auto_notes), Modifier.weight(1f).padding(end = 8.dp),
                         style = type.labelLarge, color = colors.onSurface)
-                    Switch(autoNotes, null, enabled = !busy, modifier = Modifier.scale(0.78f))
+                    SettingSwitch(autoNotes, enabled = !busy)
                 }
                 if (provider == null) {
                     if (manageKey) TafsirInfo() else TafsirSources(lastSources)
@@ -354,7 +354,7 @@ internal fun LunaSettings(
                     if (token.isNotEmpty() && !valid) {
                         Text(ui(R.string.provider_key_error, provider.company), color = colors.error, style = type.bodySmall)
                     }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         TextButton(enabled = valid && !busy, onClick = {
                             removing = false
                             runAction(failure = null) {
@@ -363,14 +363,12 @@ internal fun LunaSettings(
                             }
                         }) { Text(ui(R.string.test_key), color = colors.onSurface.copy(alpha = if (valid && !busy) 1f else 0.38f)) }
                         if (configured) {
-                            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                                TextButton(enabled = !busy, onClick = {
-                                    if (!removing) {
-                                        removing = true
-                                        notice = ui(R.string.remove_prompt)
-                                    } else runAction { access.forget(provider); dismiss() }
-                                }) { Text(if (removing) ui(R.string.confirm_removal) else ui(R.string.remove_key), color = colors.error) }
-                            }
+                            TextButton(enabled = !busy, onClick = {
+                                if (!removing) {
+                                    removing = true
+                                    notice = ui(R.string.remove_prompt)
+                                } else runAction { access.forget(provider); dismiss() }
+                            }) { Text(if (removing) ui(R.string.confirm_removal) else ui(R.string.remove_key), color = colors.error) }
                         }
                     }
                     notice?.let {

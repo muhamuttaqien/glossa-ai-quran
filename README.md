@@ -1,10 +1,10 @@
 # Glossa AI Qur'an — Discover, Understand, and Reflect on the Qur'an through Prompting.
 
-**v1.6.4 · Android 8.0+ · Kotlin and Jetpack Compose**
+**v1.7.2 · Android 8.0+ · Kotlin and Jetpack Compose**
 
 Read the 604-page Madinah Mushaf in Uthmani script, following the Hafs reading from Asim. Search for an ayah from memory, explore its Arabic grammar, or reflect on a daily verse. The reader works offline. You can also connect your preferred AI provider.
 
-[Reader guide](docs/reader.md) · [AI setup](#choose-an-ai-provider) · [v1.6.4 preview](preview/glossa-quran-v1.6.4-preview.png) · [Credits](#credits) · [Build and test](#build-and-test)
+[Reader guide](docs/reader.md) · [AI setup](#choose-an-ai-provider) · [v1.7.2 preview](preview/glossa-quran-v1.7.2-preview.png) · [Credits](#credits) · [Build and test](#build-and-test)
 
 A fresh launch opens with a 6.5-second ta’awudh by Mishary Al-Afasy, bundled for offline playback. Returning to the app or opening a daily notification skips the introduction.
 

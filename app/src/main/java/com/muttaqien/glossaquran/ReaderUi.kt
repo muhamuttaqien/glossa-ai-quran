@@ -1,6 +1,10 @@
 package com.muttaqien.glossaquran
 
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -8,10 +12,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +37,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -34,6 +46,24 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+// The red used for small text on dark surfaces needs a deeper shade behind white button text.
+internal val ColorScheme.actionFill: Color
+    get() = if (background == Color.Black) Color(0xFFCE323C) else primary
+
+// A keyboard or split screen can leave no room between pinned controls.
+// Only then scroll the whole column, keeping a bounded height for its lazy list.
+@Composable
+internal fun AdaptiveListColumn(
+    modifier: Modifier, minimum: Dp, content: @Composable ColumnScope.() -> Unit
+) {
+    BoxWithConstraints(modifier) {
+        val viewport = if (maxHeight < minimum) {
+            Modifier.verticalScroll(rememberScrollState()).height(minimum)
+        } else Modifier
+        Column(viewport.fillMaxSize(), content = content)
+    }
+}
 
 @Composable
 internal fun BackButton(description: String, onBack: () -> Unit) {
@@ -52,6 +82,23 @@ internal fun MenuButton(description: String, onClick: () -> Unit) {
 @Composable
 internal fun NextChevron(tint: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(22.dp), tint)
+}
+
+@Composable
+internal fun DisclosureArrow(modifier: Modifier = Modifier, tint: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+    Icon(Icons.Filled.ArrowDropDown, null, modifier.size(20.dp), tint)
+}
+
+@Composable
+internal fun ChoiceMenuItem(active: Boolean, text: @Composable () -> Unit, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = text,
+        modifier = Modifier.semantics { selected = active },
+        trailingIcon = {
+            if (active) Icon(Icons.Filled.Check, null, Modifier.size(18.dp), MaterialTheme.colorScheme.primary)
+        },
+        onClick = onClick
+    )
 }
 
 // The logotype is an icon. Keep it within its fixed box as system text scales.

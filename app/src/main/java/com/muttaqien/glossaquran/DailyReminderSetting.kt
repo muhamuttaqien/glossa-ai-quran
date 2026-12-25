@@ -17,7 +17,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
@@ -76,20 +75,19 @@ internal fun DailyReminderSetting(settings: AppPreferences) {
                 permission.launch(Manifest.permission.POST_NOTIFICATIONS)
             else -> enableIfAllowed()
         }
-    }).padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    }).heightIn(min = 48.dp).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(ui(R.string.daily_reminder), style = type.bodyMedium)
-            Text(ui(R.string.daily_reminder_hint), style = type.bodySmall, color = colors.onSurfaceVariant)
+            Text(ui(R.string.daily_reminder), style = type.titleSmall)
+            Text(ui(R.string.daily_reminder_hint), Modifier.padding(top = 4.dp), style = type.bodySmall, color = colors.onSurfaceVariant)
         }
-        Switch(enabled, onCheckedChange = null, modifier = Modifier.scale(0.8f),
-            colors = SwitchDefaults.colors(checkedTrackColor = colors.primary))
+        SettingSwitch(enabled)
     }
     if (blocked) {
         TextButton(onClick = ::openNotificationSettings) { Text(ui(R.string.daily_allow)) }
     }
     Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { choosing = true }
         .heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(ui(R.string.daily_time), Modifier.weight(1f), style = type.bodyMedium)
+        Text(ui(R.string.daily_time), Modifier.weight(1f).padding(end = 12.dp), style = type.titleSmall)
         Text(String.format(Locale.forLanguageTag(ui.language.tag), "%02d:%02d", minute / 60, minute % 60),
             style = type.bodySmall, color = colors.onSurfaceVariant)
         Spacer(Modifier.width(8.dp))
