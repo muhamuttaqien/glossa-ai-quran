@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -33,6 +34,8 @@ import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.TabPosition
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -50,6 +53,16 @@ import androidx.compose.ui.unit.sp
 // The red used for small text on dark surfaces needs a deeper shade behind white button text.
 internal val ColorScheme.actionFill: Color
     get() = if (background == Color.Black) Color(0xFFCE323C) else primary
+
+// The tour and guide reopen on a full page even if rotation interrupted a swipe.
+internal fun settledPageSaver(count: Int) = Saver<PagerState, Int>(
+    save = { it.settledPage },
+    restore = { PagerState(currentPage = it.coerceIn(0, count - 1)) { count } }
+)
+
+@Composable
+internal fun rememberSettledPager(count: Int) =
+    rememberSaveable(count, saver = settledPageSaver(count)) { PagerState { count } }
 
 // A keyboard or split screen can leave no room between pinned controls.
 // Only then scroll the whole column, keeping a bounded height for its lazy list.

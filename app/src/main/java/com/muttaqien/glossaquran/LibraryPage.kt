@@ -128,7 +128,7 @@ internal fun LibraryPage(
                 if (draft != null) changeDraft(null) else selected = null
             }
         }
-        Column(modifier.fillMaxWidth().imePadding()) {
+        Column(modifier.fillMaxWidth()) {
             if (failed) NotesRetry { retry++ }
             else if (entries == null) LinearProgressIndicator(Modifier.fillMaxWidth())
             else LazyColumn(state = state, contentPadding = PaddingValues(14.dp),
@@ -282,16 +282,15 @@ private fun LibrarySortMenu(sort: LibrarySort, onSort: (LibrarySort) -> Unit) {
 private fun LibrarySections(selected: LibrarySection, onSelect: (LibrarySection) -> Unit, modifier: Modifier) {
     val ui = LocalUi.current
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(50)
-    // Row mirrors in Arabic. Keep Notes physically on the left in every locale.
-    val sections = if (LocalLayoutDirection.current == LayoutDirection.Rtl)
-        LibrarySection.entries.asReversed() else LibrarySection.entries
-    Row(
-        modifier.background(colors.surfaceVariant, shape).padding(3.dp)
-            .height(IntrinsicSize.Min).selectableGroup(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        sections.forEach { section ->
+    val style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium)
+    val sections = LibrarySection.entries
+    BoxWithConstraints(modifier) {
+        // Keep each label whole, including when the system text size is enlarged.
+        val inline = labelsFit(sections.map { ui(it.label) }, style, (maxWidth - 6.dp) / 2 - 16.dp)
+        val shape = RoundedCornerShape(24.dp)
+        val group = Modifier.fillMaxWidth().background(colors.surfaceVariant, RoundedCornerShape(27.dp))
+            .padding(3.dp).selectableGroup()
+        val option: @Composable (LibrarySection, Modifier) -> Unit = { section, slot ->
             val active = selected == section
             val fill by animateColorAsState(
                 if (active) colors.surfaceBright else colors.surfaceBright.copy(alpha = 0f),
@@ -299,15 +298,23 @@ private fun LibrarySections(selected: LibrarySection, onSelect: (LibrarySection)
             )
             Text(
                 ui(section.label),
-                Modifier.weight(1f).fillMaxHeight().clip(shape)
+                slot.clip(shape)
                     .background(fill)
                     .selectable(active, role = Role.RadioButton) { onSelect(section) }
                     .heightIn(min = 48.dp).wrapContentHeight().padding(horizontal = 8.dp, vertical = 6.dp),
                 color = if (active) colors.onSurface else colors.onSurfaceVariant,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Medium,
+                style = style,
                 textAlign = TextAlign.Center
             )
+        }
+        if (inline) {
+            // Row mirrors in Arabic. Keep Notes physically on the left in every locale.
+            val order = if (LocalLayoutDirection.current == LayoutDirection.Rtl) sections.asReversed() else sections
+            Row(group.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+                order.forEach { option(it, Modifier.weight(1f).fillMaxHeight()) }
+            }
+        } else {
+            Column(group) { sections.forEach { option(it, Modifier.fillMaxWidth()) } }
         }
     }
 }
@@ -319,6 +326,7 @@ internal fun NotesRetry(retry: () -> Unit) {
     TextButton(onClick = retry) { Text(ui(R.string.retry)) }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NoteCard(
     note: StudyNote, notes: StudyNotes, surah: Surah, draft: NoteDraft?, saving: Boolean, saveFailed: Boolean,
@@ -348,7 +356,7 @@ private fun NoteCard(
                         textStyle = type.bodyLarge.copy(textDirection = TextDirection.Content),
                         minLines = 4, maxLines = 10, enabled = !saving)
                     if (saveFailed) Text(ui(R.string.note_error), color = colors.error)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextButton(enabled = !saving, onClick = { change(null) }) {
                             Text(ui(R.string.cancel), color = colors.onSurfaceVariant)
                         }

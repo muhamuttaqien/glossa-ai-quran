@@ -73,14 +73,18 @@ class ReaderRegressionTest {
         }
     }
 
-    @Test fun reopeningTheArabicGuideRestoresAWholeLessonEvenAfterAnInterruptedSwipe() {
+    @Test fun reopeningTheTourOrArabicGuideRestoresAWholePageAfterAnInterruptedSwipe() {
         val scope = SaverScope { it is Int }
-        for (page in starterLessons.indices) {
-            val partial = PagerState(page, if (page == 0) 0.4f else -0.4f) { starterLessons.size }
-            val saved = with(starterPagerSaver) { checkNotNull(scope.save(partial)) }
-            val restored = checkNotNull(starterPagerSaver.restore(saved))
-            assertEquals(page, restored.settledPage)
-            assertEquals(0f, restored.currentPageOffsetFraction, 0f)
+        for (count in listOf(5, starterLessons.size)) {
+            val saver = settledPageSaver(count)
+            for (page in 0 until count) {
+                val partial = PagerState(page, if (page == 0) 0.4f else -0.4f) { count }
+                val saved = with(saver) { checkNotNull(scope.save(partial)) }
+                val restored = checkNotNull(saver.restore(saved))
+                assertEquals(page, restored.settledPage)
+                assertEquals(0f, restored.currentPageOffsetFraction, 0f)
+            }
+            assertEquals(count - 1, saver.restore(count)?.settledPage)
         }
     }
 
@@ -102,7 +106,7 @@ class ReaderRegressionTest {
                 assertTrue(theme.name, contrast(surface, colors.onSurfaceVariant) >= 4.5f)
             }
         }
-        for (shade in bannerShade + starterShadeStops.map { it.second }) {
+        for (shade in bannerShade) {
             assertTrue(contrast(Color.White, shade.compositeOver(Color.White)) >= 4.5f)
         }
         val light = readerPalette(ReadingTheme.Light).background

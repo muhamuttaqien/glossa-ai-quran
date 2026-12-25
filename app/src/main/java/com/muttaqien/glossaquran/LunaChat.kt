@@ -35,6 +35,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -354,21 +355,25 @@ internal fun LunaAnswer(answer: String) {
                     line.marker != null && lines[index - 1].marker != null -> 4.dp
                     else -> 10.dp
                 }
-                Row(Modifier.fillMaxWidth().padding(top = gap)) {
-                    if (line.marker != null) {
-                        Text(line.marker, Modifier.padding(end = 8.dp),
-                            style = MaterialTheme.typography.bodyMedium, lineHeight = 23.sp)
+                // Keep the list marker with its paragraph, even in a different app language.
+                val direction = if (line.arabic) LayoutDirection.Rtl else LayoutDirection.Ltr
+                CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                    Row(Modifier.fillMaxWidth().padding(top = gap)) {
+                        if (line.marker != null) {
+                            Text(line.marker, Modifier.padding(end = 8.dp),
+                                style = MaterialTheme.typography.bodyMedium, lineHeight = 23.sp)
+                        }
+                        Text(
+                            line.text, Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                textDirection = if (line.arabic) TextDirection.Rtl else TextDirection.Ltr
+                            ),
+                            textAlign = TextAlign.Start,
+                            fontWeight = if (line.heading) FontWeight.SemiBold else FontWeight.Normal,
+                            fontSize = if (line.arabic) 20.sp else 15.sp,
+                            lineHeight = if (line.arabic) 34.sp else 23.sp
+                        )
                     }
-                    Text(
-                        line.text, Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            textDirection = if (line.arabic) TextDirection.Rtl else TextDirection.Ltr
-                        ),
-                        textAlign = if (line.arabic) TextAlign.Right else TextAlign.Left,
-                        fontWeight = if (line.heading) FontWeight.SemiBold else FontWeight.Normal,
-                        fontSize = if (line.arabic) 20.sp else 15.sp,
-                        lineHeight = if (line.arabic) 34.sp else 23.sp
-                    )
                 }
             }
         }
