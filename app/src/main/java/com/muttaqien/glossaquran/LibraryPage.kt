@@ -60,13 +60,7 @@ internal fun LibraryPage(
     }
     BackHandler(ref != null) { selected = null }
     if (ref != null) {
-        val chapter = surahs[ref.surah - 1]
         Column(modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                BackButton(ui(R.string.back)) { selected = null }
-                Text(ui.verseLabel(chapter, ref.ayah), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                TextButton(onClick = { open(chapter, ref.ayah) }) { Text(ui(R.string.note_read)) }
-            }
             if (failed) NotesRetry { retry++ }
             else if (entries == null) LinearProgressIndicator(Modifier.fillMaxWidth())
             else LazyColumn(contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
