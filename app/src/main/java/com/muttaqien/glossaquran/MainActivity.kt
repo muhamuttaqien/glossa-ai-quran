@@ -1130,6 +1130,12 @@ private fun QuranApp(
     // Settings overlays the Library. Its back action takes priority over an open note.
     BackHandler(showSettings) { showSettings = false }
     if (showSettings) AppSettingsPage(settings, luna, back = { showSettings = false },
+        repository = repository, onTranslationsReady = {
+            if (selected != null) {
+                if (chapter == null) chapterRetry++
+                if (pageTranslationError != null) pageTranslationRetry++
+            }
+        },
         openTour = { showTour = true },
         bookmarkActions = {
             BookmarkActions(repository, bookmarks) { imported ->
@@ -1289,10 +1295,10 @@ private fun QuranApp(
                             )
                         }
                         chapterError != null -> {
-                            Text(ui(R.string.translation_error), color = MaterialTheme.colorScheme.error)
+                            Text(ui(R.string.translation_missing), color = MaterialTheme.colorScheme.error)
                             TextButton(onClick = { chapterRetry++ }) { Text(ui(R.string.retry)) }
                         }
-                        else -> Text(ui(R.string.loading_translations))
+                        else -> Text(ui(R.string.loading_translation), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

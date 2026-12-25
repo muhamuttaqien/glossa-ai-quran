@@ -69,7 +69,10 @@ internal class LunaAccess(context: Context) {
             lines.filterNot { it.startsWith('#') }.joinToString(", ") { it.substringBefore('\t') }
         }
     }
-    private val clients = keys.mapValues { (source, store) -> LunaClient(source, store::read) { terms } }
+    // The repository keys its in-memory search cache by the client instance.
+    // A replaced or deleted key must end that session, even for the same provider.
+    private fun personalClient(provider: AiProvider) = LunaClient(provider, keys.getValue(provider)::read) { terms }
+    private val clients = AiProvider.entries.associateWith(::personalClient).toMutableMap()
     val account = googleAccount(context)
     val hasEndpoint get() = account?.endpoint != null
     var user by mutableStateOf(account?.user)
@@ -129,6 +132,7 @@ internal class LunaAccess(context: Context) {
         if (token.isNotEmpty()) {
             val provider = requireNotNull(source.personal)
             withContext(Dispatchers.IO) { keys.getValue(provider).save(token) }
+            clients[provider] = personalClient(provider)
             saved = saved + provider
         }
         if (source != selection || token.isNotEmpty()) keyVersion++
@@ -148,6 +152,7 @@ internal class LunaAccess(context: Context) {
 
     suspend fun forget(source: AiProvider) {
         withContext(Dispatchers.IO) { keys.getValue(source).remove() }
+        clients[source] = personalClient(source)
         saved = saved - source
         if (source == selection.personal) {
             enabled = false

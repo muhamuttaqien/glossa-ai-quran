@@ -96,6 +96,12 @@
     <string name="unverified_ayah">تعذّر التحقق من الآيات المقترحة. جرّب صياغة أخرى.</string>
     <string name="search_quran">البحث في القرآن</string>
     <string name="clear_search">مسح البحث</string>
+    <string name="offline_translations">الترجمات دون اتصال</string>
+    <string name="translation_download_hint">احفظ الترجمتين الإنجليزية والإندونيسية للسور الـ١١٤.</string>
+    <string name="all_translations_saved">الترجمتان متاحتان دون اتصال.</string>
+    <string name="translation_download_failed">تحقّق من الاتصال ومساحة التخزين ثم حاول مجددًا.</string>
+    <string name="loading_translation">جارٍ تحميل الترجمة…</string>
+    <string name="translation_missing">الترجمة غير متاحة. تحقّق من الاتصال وحاول مجددًا.</string>
     <string name="loading_translations">جارٍ تحميل الترجمتين الإنجليزية والإندونيسية…</string>
     <string name="searching_verses">جارٍ البحث في الآيات…</string>
     <string name="search_incomplete">النتائج غير مكتملة. اتصل بالإنترنت لتحميل جميع الآيات.</string>

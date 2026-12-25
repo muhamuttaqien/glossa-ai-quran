@@ -96,6 +96,12 @@
     <string name="unverified_ayah">Could not verify the suggested verses. Try different wording.</string>
     <string name="search_quran">Search in the Qur\'an</string>
     <string name="clear_search">Clear search</string>
+    <string name="offline_translations">Offline translations</string>
+    <string name="translation_download_hint">Save English and Indonesian for all 114 surahs.</string>
+    <string name="all_translations_saved">Both translations are available offline.</string>
+    <string name="translation_download_failed">Check your connection and available storage, then try again.</string>
+    <string name="loading_translation">Loading translation…</string>
+    <string name="translation_missing">Translation unavailable. Check your connection and try again.</string>
     <string name="loading_translations">Loading English and Indonesian translations…</string>
     <string name="searching_verses">Searching verses…</string>
     <string name="search_incomplete">Some verses are unavailable. Connect to load the full text.</string>

@@ -5,6 +5,8 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
@@ -14,10 +16,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
-import java.io.IOException
 import java.net.HttpURLConnection
-import java.net.URL
 import java.util.zip.GZIPInputStream
 
 data class Surah(
@@ -111,7 +110,7 @@ class QuranRepository(private val context: Context) {
     // previous account's results or keep the old session alive via its cache.
     private val finders = java.util.WeakHashMap<StudyClient?, AyahFinder>()
 
-    private fun hasSearchConnection(): Boolean {
+    private fun hasConnection(): Boolean {
         // If Android cannot report network state, let the request handle connectivity.
         return try {
             val manager = context.getSystemService(ConnectivityManager::class.java) ?: return true
@@ -125,11 +124,12 @@ class QuranRepository(private val context: Context) {
     internal suspend fun findAyahs(query: String, client: StudyClient?): AyahMatches = withContext(Dispatchers.IO) {
         val chapters = surahs()
         val finder = synchronized(finders) {
-            finders.getOrPut(client) { AyahFinder(chapters, arabicIndex, { concepts }, ::hasSearchConnection) }
+            finders.getOrPut(client) { AyahFinder(chapters, arabicIndex, { concepts }, ::hasConnection) }
         }
         finder.find(query, ::savedTranslations, client?.let { it::findAyahs })
     }
 
+    private val translations = TranslationCache(context.filesDir.resolve("quran-cache"), ::hasConnection)
     private val searchLock = Mutex()
     @Volatile private var translationIndex: SearchIndex? = null
 
@@ -172,7 +172,7 @@ class QuranRepository(private val context: Context) {
         val data = root.getJSONObject("data")
         val edition = data.getJSONObject("edition")
         require(edition.getString("identifier") == identifier)
-        val source = edition.getString("name").also { require(it.isNotBlank()) }
+        val source = edition.translationName()
         val surahs = data.getJSONArray("surahs")
         require(surahs.length() == chapters.size)
         val texts = ArrayList<SearchText>(6236)
@@ -190,28 +190,51 @@ class QuranRepository(private val context: Context) {
     private var checkedEditions = false
     private suspend fun savedTranslations(): SearchIndex? = restoreLock.withLock {
         translationIndex?.let { return@withLock it }
+        // Avoid re-parsing a damaged multi-megabyte file on every page. Search
+        // and explicit downloads publish a fresh index after a successful retry.
         if (checkedEditions) return@withLock null
+        if (!translations.file("search-en.sahih.json").isFile ||
+            !translations.file("search-id.indonesian.json").isFile) return@withLock null
         val chapters = surahs()
-        val cache = context.filesDir.resolve("quran-cache")
-        fun file(id: String) = cache.resolve("search-$id.json")
         checkedEditions = true
-        if (!file("en.sahih").isFile || !file("id.indonesian").isFile) return@withLock null
-        fun read(id: String) = decodeEdition(verified(file(id).readText()), id, chapters)
-        try {
-            SearchIndex(chapters, english = read("en.sahih"), indonesian = read("id.indonesian"))
-                .also { translationIndex = it }
-        } catch (_: Exception) {
-            // A damaged edition must not block a valid cached chapter or a later search retry.
-            null
+        fun read(id: String) = translations.read("search-$id.json") { decodeEdition(it, id, chapters) }
+        val en = read("en.sahih") ?: return@withLock null
+        val id = read("id.indonesian") ?: return@withLock null
+        SearchIndex(chapters, english = en, indonesian = id).also {
+            translationIndex = it
         }
     }
 
-    // Fetch a fixed edition once. No query goes to the translation provider.
-    private fun searchEdition(identifier: String, chapters: List<Surah>): TranslationBook {
-        try {
-            return fetch("quran/$identifier", "search-$identifier.json") { root ->
-                decodeEdition(root, identifier, chapters)
+    internal suspend fun translationsReady(): Boolean = withContext(Dispatchers.IO) {
+        val index = savedTranslations()
+        index?.english?.savedEdition == true && index.indonesian?.savedEdition == true
+    }
+
+    // Share the same validated files with search. A retry skips any successful edition.
+    internal suspend fun downloadTranslations() = withContext(Dispatchers.IO) {
+        searchLock.withLock {
+            if (translationsReady()) return@withLock
+            val chapters = surahs()
+            translationIndex = coroutineScope {
+                val en = async { fetchEdition("en.sahih", chapters) }
+                val id = async { fetchEdition("id.indonesian", chapters) }
+                SearchIndex(chapters, english = en.await(), indonesian = id.await())
             }
+        }
+    }
+
+    private suspend fun fetchEdition(identifier: String, chapters: List<Surah>, requireSaved: Boolean = true) =
+        translations.fetch("quran/$identifier", "search-$identifier.json",
+            timeoutMillis = 30_000L, onUnsaved = { book, failure ->
+                // Search can use verified results in memory, but never promise offline access.
+                if (requireSaved) throw failure
+                book.copy(savedEdition = false)
+            }) { decodeEdition(it, identifier, chapters) }
+
+    // Fetch a fixed edition once. No query goes to the translation provider.
+    private suspend fun searchEdition(identifier: String, chapters: List<Surah>): TranslationBook {
+        try {
+            return fetchEdition(identifier, chapters, requireSaved = false)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -220,30 +243,22 @@ class QuranRepository(private val context: Context) {
             var source = ""
             var start = 1
             for (chapter in chapters) {
-                val file = context.filesDir.resolve("quran-cache/chapter-bilingual-${chapter.number}.json")
-                if (file.isFile) {
-                    try {
-                        val edition = verified(file.readText()).getJSONArray("data").findEdition(identifier)
-                        val rows = edition.verifiedAyahs(chapter.number, start until start + chapter.ayahCount)
-                        val name = edition.getJSONObject("edition").getString("name")
-                        val section = List(rows.length()) { SearchText(rows.translationAt(it)) }
-                        source = name
-                        section.forEachIndexed { i, row -> texts[start - 1 + i] = row }
-                    } catch (_: Exception) {
-                        // Skip unreadable chapters without shifting the next surah.
-                    }
+                translations.read("chapter-bilingual-${chapter.number}.json") { root ->
+                    val edition = root.getJSONArray("data").findEdition(identifier)
+                    val rows = edition.verifiedAyahs(chapter.number, start until start + chapter.ayahCount)
+                    val name = edition.getJSONObject("edition").translationName()
+                    val section = List(rows.length()) { SearchText(rows.translationAt(it)) }
+                    source = name
+                    section.forEachIndexed { i, row -> texts[start - 1 + i] = row }
                 }
                 start += chapter.ayahCount
             }
-            return TranslationBook(source, texts)
+            return TranslationBook(source, texts, savedEdition = false)
         }
     }
 
     internal suspend fun prepareOfflineChapter(number: Int, connect: (String) -> HttpURLConnection) = withContext(Dispatchers.IO) {
-        val cache = context.filesDir.resolve("quran-cache")
-        if (cache.resolve("search-en.sahih.json").isFile &&
-            cache.resolve("search-id.indonesian.json").isFile && savedTranslations() != null
-        ) return@withContext
+        if (savedTranslations() != null) return@withContext
         fetchChapter(number, download = connect)
         Unit
     }
@@ -279,17 +294,6 @@ class QuranRepository(private val context: Context) {
             studyJuz(ref), indonesian = "", english = "")
     }
 
-    private fun JSONObject.verifiedAyahs(surah: Int, numbers: IntRange): JSONArray {
-        require(getInt("number") == surah)
-        val rows = getJSONArray("ayahs")
-        require(rows.length() == numbers.count())
-        for (i in 0 until rows.length()) {
-            val row = rows.getJSONObject(i)
-            require(row.getInt("numberInSurah") == i + 1 && row.getInt("number") == numbers.first + i)
-        }
-        return rows
-    }
-
     suspend fun chapter(surah: Int): Chapter = withContext(Dispatchers.IO) {
         indexedChapter(surah) ?: fetchChapter(surah)
     }
@@ -299,7 +303,7 @@ class QuranRepository(private val context: Context) {
     internal suspend fun cachedChapter(surah: Int): Chapter? = withContext(Dispatchers.IO) {
         indexedChapter(surah) ?: run {
             val numbers = verseNumbers(surah)
-            readCache(context.filesDir.resolve("quran-cache/chapter-bilingual-$surah.json")) {
+            translations.read("chapter-bilingual-$surah.json") {
                 decodeChapter(it, surah, numbers)
             }
         }
@@ -341,93 +345,61 @@ class QuranRepository(private val context: Context) {
         surah: Int, download: ((String) -> HttpURLConnection)? = null
     ): Chapter = withContext(Dispatchers.IO) {
         val numbers = verseNumbers(surah)
-        fetch("surah/$surah/editions/quran-uthmani,id.indonesian,en.sahih", "chapter-bilingual-$surah.json", download) { root ->
+        translations.fetch("surah/$surah/editions/id.indonesian,en.sahih", "chapter-bilingual-$surah.json", download) { root ->
             decodeChapter(root, surah, numbers)
         }
     }
 
     private fun decodeChapter(root: JSONObject, surah: Int, numbers: IntRange): Chapter {
-        val editions = root.getJSONArray("data")
-        val indonesian = editions.findEdition("id.indonesian")
-        val english = editions.findEdition("en.sahih")
-        val arabic = editions.findEdition("quran-uthmani").verifiedAyahs(surah, numbers)
-        val id = indonesian.verifiedAyahs(surah, numbers)
-        val en = english.verifiedAyahs(surah, numbers)
-        val verses = List(arabic.length()) { i ->
-            val a = arabic.getJSONObject(i)
-            val juz = a.getInt("juz")
-            val page = a.getInt("page")
-            require(juz in 1..30 && page in 1..604)
-            makeAyah(VerseReference(surah, i + 1), numbers.first + i, numbers, page, juz,
-                id.translationAt(i), en.translationAt(i))
+        val pair = chapterTranslations(root, surah, numbers)
+        // Both legacy three-edition files and new bilingual files use the local Hafs map.
+        val verses = numbers.mapIndexed { i, global ->
+            val ref = VerseReference(surah, i + 1)
+            makeAyah(ref, global, numbers, checkNotNull(hitMap.pageFor(ref)), studyJuz(ref),
+                pair.indonesian[i], pair.english[i])
         }
-        return Chapter(
-            verses,
-            indonesian.getJSONObject("edition").getString("name"),
-            english.getJSONObject("edition").getString("name")
-        )
+        return Chapter(verses, pair.translatorId, pair.translatorEn)
     }
+}
 
-    private fun JSONArray.translationAt(index: Int): String {
-        val row = getJSONObject(index)
-        require(!row.isNull("text"))
-        return row.getString("text").also { require(it.isNotBlank()) }
-    }
+internal data class ChapterTranslations(
+    val indonesian: List<String>, val english: List<String>, val translatorId: String, val translatorEn: String
+)
 
-    private fun JSONArray.findEdition(identifier: String): JSONObject {
-        for (i in 0 until length()) {
-            val item = getJSONObject(i)
-            if (item.getJSONObject("edition").getString("identifier") == identifier) return item
-        }
-        error("Edition $identifier is unavailable")
+internal fun chapterTranslations(root: JSONObject, surah: Int, numbers: IntRange): ChapterTranslations {
+    val editions = root.getJSONArray("data")
+    val id = editions.findEdition("id.indonesian")
+    val en = editions.findEdition("en.sahih")
+    fun texts(edition: JSONObject): List<String> {
+        val rows = edition.verifiedAyahs(surah, numbers)
+        return List(rows.length()) { rows.translationAt(it) }
     }
+    return ChapterTranslations(texts(id), texts(en),
+        id.getJSONObject("edition").translationName(), en.getJSONObject("edition").translationName())
+}
 
-    private fun <T> readCache(cache: File, decode: (JSONObject) -> T): T? {
-        if (!cache.isFile) return null
-        return try {
-            decode(verified(cache.readText()))
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            // An incomplete response can still carry code 200.
-            null
-        }
-    }
+private fun JSONObject.translationName() = (get("name") as String).also { require(it.isNotBlank()) }
 
-    private fun <T> fetch(
-        path: String, cacheName: String, download: ((String) -> HttpURLConnection)? = null,
-        decode: (JSONObject) -> T
-    ): T {
-        val directory = context.filesDir.resolve("quran-cache").apply { mkdirs() }
-        val cache = directory.resolve(cacheName)
-        readCache(cache, decode)?.let { return it }
-        val url = "https://api.alquran.cloud/v1/$path"
-        val connection = download?.invoke(url) ?: (URL(url).openConnection() as HttpURLConnection)
-        try {
-            connection.connectTimeout = 10_000
-            connection.readTimeout = 20_000
-            connection.setRequestProperty("Accept", "application/json")
-            if (connection.responseCode != 200) error("HTTP ${connection.responseCode}")
-            val raw = connection.inputStream.bufferedReader().use { it.readText() }
-            val result = decode(verified(raw))
-            // Concurrent loads must see either complete response, never a partial write.
-            try {
-                val temp = File.createTempFile("response-", ".tmp", directory)
-                try {
-                    temp.writeText(raw)
-                    if (!temp.renameTo(cache)) throw IOException("Could not save chapter")
-                } finally { temp.delete() }
-            } catch (failure: IOException) {
-                if (download != null) throw failure
-                // A full cache should not prevent reading a successfully decoded response.
-            }
-            return result
-        } finally {
-            connection.disconnect()
-        }
+private fun JSONObject.verifiedAyahs(surah: Int, numbers: IntRange): JSONArray {
+    require(getInt("number") == surah)
+    val rows = getJSONArray("ayahs")
+    require(rows.length() == numbers.count())
+    for (i in 0 until rows.length()) {
+        val row = rows.getJSONObject(i)
+        require(row.getInt("numberInSurah") == i + 1 && row.getInt("number") == numbers.first + i)
     }
+    return rows
+}
 
-    private fun verified(raw: String): JSONObject = JSONObject(raw).also {
-        require(it.getInt("code") == 200) { "AlQuran Cloud returned an unsuccessful response" }
+private fun JSONArray.translationAt(index: Int): String {
+    val row = getJSONObject(index)
+    return (row.get("text") as String).also { require(it.isNotBlank()) }
+}
+
+private fun JSONArray.findEdition(identifier: String): JSONObject {
+    for (i in 0 until length()) {
+        val item = getJSONObject(i)
+        if (item.getJSONObject("edition").getString("identifier") == identifier) return item
     }
+    error("Edition $identifier is unavailable")
 }

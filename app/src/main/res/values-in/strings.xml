@@ -96,6 +96,12 @@
     <string name="unverified_ayah">Ayat yang disarankan belum dapat diverifikasi. Coba gunakan kata lain.</string>
     <string name="search_quran">Cari dalam Al-Qur\'an</string>
     <string name="clear_search">Hapus pencarian</string>
+    <string name="offline_translations">Terjemahan offline</string>
+    <string name="translation_download_hint">Simpan terjemahan Inggris dan Indonesia untuk 114 surah.</string>
+    <string name="all_translations_saved">Kedua terjemahan tersedia offline.</string>
+    <string name="translation_download_failed">Periksa koneksi dan ruang penyimpanan, lalu coba lagi.</string>
+    <string name="loading_translation">Memuat terjemahan…</string>
+    <string name="translation_missing">Terjemahan belum tersedia. Periksa koneksi lalu coba lagi.</string>
     <string name="loading_translations">Memuat terjemahan Inggris dan Indonesia…</string>
     <string name="searching_verses">Mencari ayat…</string>
     <string name="search_incomplete">Hasil belum lengkap. Hubungkan ke internet untuk memuat semua ayat.</string>

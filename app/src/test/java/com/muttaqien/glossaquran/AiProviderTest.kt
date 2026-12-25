@@ -21,6 +21,11 @@ class AiProviderTest {
         assertThrows(IllegalArgumentException::class.java) { original.edited("Patience", "", "Updated") }
         assertThrows(IllegalArgumentException::class.java) { original.edited("Patience", "Title", "  ") }
         assertEquals("Original", original.body)
+        val legacy = original.copy(body = "Original [T1]", sources = listOf(
+            TafsirSource("T1", 30, "2:153", "2:153", "source", 0, "Excerpt")
+        ))
+        assertEquals(legacy.copy(title = "New title"), legacy.edited("Patience", "New title", "Original"))
+        assertEquals("Revised", legacy.edited("Patience", "Patience", "Revised").body)
     }
 
     @Test fun noteHeadingsHideOnlyTheSelectedVerseCitation() {
