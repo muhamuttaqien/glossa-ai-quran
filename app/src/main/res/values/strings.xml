@@ -79,6 +79,7 @@
     <string name="daily_economics">Economics</string>
     <string name="daily_politics">Politics</string>
     <string name="daily_arts">Arts</string>
+    <string name="library_verse">Verse %1$d • Juz %2$d</string>
     <string name="verse">Verse %1$d</string>
     <string name="ayah">Ayah %1$d</string>
     <string name="ai_search">Glossa AI search</string>
@@ -278,4 +279,10 @@
     <string name="notes_backup_hint">Notes are exported as plain text. Keep this file private. Restoring adds only new notes.</string>
     <string name="notes_saved">Notes backed up · %1$d</string>
     <string name="notes_added">New notes added · %1$d</string>
+    <string name="tafsir_sources">Tafsir sources (%1$d)</string>
+    <string name="original_sources">Original sources (%1$d)</string>
+    <string name="parallel_passage">Related passage · %1$s</string>
+    <string name="lexical_only">Word meaning only · %1$s</string>
+    <string name="source_group">Source group · %1$s</string>
+    <string name="tafsir_unavailable">Tafsir sources are temporarily unavailable. Please try again later.</string>
 </resources>

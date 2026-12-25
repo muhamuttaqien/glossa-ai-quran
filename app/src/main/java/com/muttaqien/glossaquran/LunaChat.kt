@@ -116,7 +116,7 @@ internal fun LunaChat(
                 client.answer(surah, ayah, language, turns, question, access.suggestQuestions, dailyTopic).collect { reply ->
                     if (language != access.language) throw CancellationException()
                     finalReply = reply
-                    pending = LunaTurn(question, reply.answer)
+                    pending = LunaTurn(question, reply.answer, reply.sources)
                     followUps = reply.followUps
                 }
                 turns = turns + checkNotNull(pending)
@@ -308,6 +308,7 @@ private fun LunaExchange(turn: LunaTurn) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             LunaAnswer(turn.answer)
+            TafsirSources(turn.sources)
         }
     }
 }

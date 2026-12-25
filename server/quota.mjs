@@ -56,9 +56,9 @@ export async function quota(db, uid, date, maxTotal, feature, requestId, timeZon
         Object.keys(limits).some(k => !Number.isInteger(state[k]) || state[k] < 0 || state[k] > limits[k])) {
       throw new Error('Invalid quota record');
     }
+    if (requestId && state.ids.includes(requestId)) throw new Failure(409, 'duplicate_request');
     if (feature !== undefined) {
       if (!Object.hasOwn(limits, feature) || !requestId) throw new Failure(400, 'invalid_request');
-      if (state.ids.includes(requestId)) throw new Failure(409, 'duplicate_request');
       if (state[feature] >= limits[feature]) throw new Failure(429, 'feature_limit');
       if (total >= maxTotal) throw new Failure(429, 'service_limit');
       state[feature]++;

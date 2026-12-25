@@ -5,6 +5,7 @@ import { copyFileSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync }
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { openTafsir } from './tafsir.mjs';
 import { loadBook } from './study.mjs';
 import { limits } from './quota.mjs';
 
@@ -71,12 +72,19 @@ function stage(bundle) {
   const dir = mkdtempSync(join(tmpdir(), 'glossa-run-'));
   let keep = false;
   try {
-    const files = ['Dockerfile', 'api.mjs', 'main.mjs', 'package.json', 'quota.mjs', 'study.mjs',
+    const files = ['Dockerfile', 'api.mjs', 'main.mjs', 'package.json', 'quota.mjs', 'study.mjs', 'tafsir.mjs', 'grounding.mjs',
       'assets/daily_ayah.csv', 'assets/qpc_hafs_v22.dat', 'assets/surahs.json'];
+    const privateIndex = process.env.GLOSSA_TAFSIR_INDEX;
+    if (privateIndex) {
+      check(!process.env.GITHUB_ACTIONS, 'Do not package private tafsir in public CI');
+      files.push('assets/tafsir.sqlite');
+    } else {
+      console.error('No private index. Chat and Daily disabled. Do not deploy this smoke-test bundle.');
+    }
     if (bundle) files.push('package-lock.json');
     mkdirSync(join(dir, 'assets'));
     for (const path of files) {
-      const src = path.startsWith('assets/') ? join(root, '../app/src/main', path) : join(root, path);
+      const src = path === 'assets/tafsir.sqlite' ? privateIndex : path.startsWith('assets/') ? join(root, '../app/src/main', path) : join(root, path);
       check(lstatSync(src, { throwIfNoEntry: false })?.isFile(), path === 'package-lock.json'
         ? 'Generate the npm lock in server/ first. See server/README.md.'
         : 'Expected regular file: ' + path);
@@ -88,6 +96,13 @@ function stage(bundle) {
     }
     const book = loadBook(pathToFileURL(dir + '/assets/'));
     check(book.size === 6236, 'Incomplete edition');
+    if (privateIndex) {
+      const index = openTafsir(join(dir, 'assets/tafsir.sqlite'));
+      try {
+        check(index.retrieve('2:153', book.get('2:153').arabic, 'patience and prayer').length > 0 &&
+          !index.retrieve('23:102', book.get('23:102').arabic, 'Al-Baghawi').length, 'Invalid retrieval smoke test');
+      } finally { index.close(); }
+    }
     const hash = createHash('sha256');
     for (const path of files.sort()) {
       hash.update(path).update(createHash('sha256').update(readFileSync(join(dir, path))).digest());
@@ -113,6 +128,7 @@ function main(args) {
       [...args, '--project=' + project, '--format=json', '--quiet'], { encoding: 'utf8', timeout: 30000 })));
     console.log('Prerequisite metadata checked. Verify effective IAM permissions separately.');
   }
+  if (!process.env.GLOSSA_TAFSIR_INDEX) return;
   console.log('Private deployment preview only. No changes made. Run only from a reviewed locked bundle after approval.');
   console.log(plan().join(' '));
 }

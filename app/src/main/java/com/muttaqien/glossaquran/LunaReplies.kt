@@ -96,6 +96,8 @@ private val bullet = Regex("""^([-*•]|\d{1,3}[.)])\s+""")
 private val headingPrefix = Regex("""^#{1,6}\s+""")
 private val bold = Regex("""\*\*(.+?)\*\*""")
 
+private val evidenceMarker = Regex("""\[T[1-7](?:, T[1-7])*]""")
+
 // Format the displayed copy only. Keep the original response intact for follow-up questions.
 internal fun replyLines(answer: String): List<ReplyLine> =
     answer.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.map { line ->
@@ -104,6 +106,6 @@ internal fun replyLines(answer: String): List<ReplyLine> =
         val heading = headingPrefix.containsMatchIn(content) || bold.matches(content)
         val text = content.replaceFirst(headingPrefix, "").replace(bold, "$1")
         val arabic = text.any { it.isLetter() && it in '\u0600'..'\u06ff' } &&
-            text.none { it.directionality == CharDirectionality.LEFT_TO_RIGHT }
+            evidenceMarker.replace(text, "").none { it.directionality == CharDirectionality.LEFT_TO_RIGHT }
         ReplyLine(text, if (marker == "-" || marker == "*") "•" else marker, heading, arabic)
     }.toList()

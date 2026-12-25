@@ -79,6 +79,7 @@
     <string name="daily_economics">الاقتصاد</string>
     <string name="daily_politics">السياسة</string>
     <string name="daily_arts">الفنون</string>
+    <string name="library_verse">الآية %1$d • الجزء %2$d</string>
     <string name="verse">الآية %1$d</string>
     <string name="ayah">الآية %1$d</string>
     <string name="ai_search">البحث باستخدام Glossa AI</string>
@@ -278,4 +279,10 @@
     <string name="notes_backup_hint">تُصدَّر الملاحظات كنص عادي. احتفظ بالملف في مكان خاص. تضيف الاستعادة الملاحظات الجديدة فقط.</string>
     <string name="notes_saved">الملاحظات المنسوخة · %1$d</string>
     <string name="notes_added">الملاحظات المضافة · %1$d</string>
+    <string name="tafsir_sources">مصادر التفسير (%1$d)</string>
+    <string name="original_sources">المصادر الأصلية (%1$d)</string>
+    <string name="parallel_passage">موضع ذو صلة · %1$s</string>
+    <string name="lexical_only">معنى الكلمة فقط · %1$s</string>
+    <string name="source_group">مجموعة الآيات · %1$s</string>
+    <string name="tafsir_unavailable">مصادر التفسير غير متاحة مؤقتًا. يُرجى المحاولة لاحقًا.</string>
 </resources>

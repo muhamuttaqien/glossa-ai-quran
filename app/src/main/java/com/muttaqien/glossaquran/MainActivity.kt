@@ -13,7 +13,13 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.fadeIn
@@ -38,6 +44,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -47,9 +54,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -116,8 +125,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -202,11 +209,56 @@ private data class PageTranslation(
     val reference: VerseReference, val surah: Surah, val ayah: Ayah, val chapter: Chapter
 )
 
+// Keep the departing page's cards and scroll position until it slides off screen.
+private data class TranslationFrame(
+    val page: Int, val cards: List<PageTranslation>, val error: UiMessage?,
+    val scroll: LazyListState, val showSurah: Boolean
+)
+
+@Composable
+private fun TranslationPages(
+    frame: TranslationFrame, keys: VolumeNavigation?, turnPage: (Int) -> Unit,
+    content: @Composable (TranslationFrame) -> Unit
+) {
+    var keyDestination by remember(keys) { mutableIntStateOf(0) }
+    val transition = updateTransition(frame, label = "Translation page")
+    VolumePageTurns(keys, frame.page, busy = transition.currentState.page != frame.page) { target ->
+        keyDestination = target
+        turnPage(target)
+    }
+    transition.AnimatedContent(
+        contentKey = { it.page },
+        transitionSpec = {
+            val direction = targetState.page.compareTo(initialState.page)
+            if (targetState.page == keyDestination && direction != 0) {
+                slideInHorizontally(tween(PageSwipeMillis)) { -direction * it } togetherWith
+                    slideOutHorizontally(tween(PageSwipeMillis)) { direction * it }
+            } else EnterTransition.None togetherWith ExitTransition.None
+        }
+    ) { content(it) }
+}
+
 @Composable
 private fun ReaderChrome(containerColor: Color = CardsBlack, content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = ReaderChromeScheme) {
         Surface(color = containerColor) { content() }
     }
+}
+
+// Keep system insets dark without overriding the selected palette inside the page.
+@Composable
+internal fun ThemedPage(modifier: Modifier = Modifier.safeDrawingPadding(), content: @Composable () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.background(Background).then(modifier).fillMaxSize(),
+        color = colors.background, contentColor = colors.onBackground,
+        content = content
+    )
+}
+
+@Composable
+internal fun DarkHeader(content: @Composable ColumnScope.() -> Unit) {
+    ReaderChrome(SurfaceBlack) { Column(Modifier.fillMaxWidth(), content = content) }
 }
 
 private val LightScheme = lightColorScheme(
@@ -218,6 +270,7 @@ private val LightScheme = lightColorScheme(
     surface = Paper, onSurface = Ink, surfaceTint = Color.Transparent,
     surfaceVariant = Color(0xFFEEEDE9), onSurfaceVariant = Color(0xFF555552),
     outline = Color(0xFF787773), outlineVariant = LightLine,
+    surfaceBright = Color.White,
     surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFFCFCFB),
     surfaceContainer = Paper, surfaceContainerHigh = Color(0xFFFAF9F6),
     surfaceContainerHighest = Color(0xFFEDECE8),
@@ -287,6 +340,13 @@ class MainActivity : ComponentActivity() {
         }
         // Keep the launch artwork out of the running activity, including during transitions.
         window.setBackgroundDrawableResource(android.R.color.black)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
         val repository = QuranRepository(applicationContext)
         setContent {
             val settings = remember { AppPreferences(applicationContext) }
@@ -306,25 +366,6 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         player.stop()
         super.onDestroy()
-    }
-}
-
-// Observe only the background fade here, so the reader does not recompose on each frame.
-@Composable
-private fun ReaderSystemBars(window: Window, opening: State<OpeningFrame>?, target: Color, dark: Boolean) {
-    val shade by remember(opening) { derivedStateOf { opening?.value?.backdrop ?: 0f } }
-    val barColor = Color.Black.copy(alpha = shade).compositeOver(target).toArgb()
-    val darkIcons = !dark && shade < .5f
-    SideEffect {
-        window.navigationBarColor = barColor
-        window.statusBarColor = barColor
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            window.isNavigationBarContrastEnforced = false
-        }
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightNavigationBars = darkIcons
-            isAppearanceLightStatusBars = darkIcons
-        }
     }
 }
 
@@ -408,7 +449,7 @@ private fun QuranApp(
     var pageTranslationError by remember(currentPage, selected != null, pageTranslationRetry) {
         mutableStateOf<UiMessage?>(null)
     }
-    val verseListState = rememberLazyListState()
+    val verseListState = key(currentPage) { rememberLazyListState() }
 
     fun selectRangeSurah(first: VerseReference) {
         val target = surahs.firstOrNull { it.number == first.surah } ?: return
@@ -765,19 +806,11 @@ private fun QuranApp(
     // Retain complete results only for the current search, including a visit to the reader.
     val searchResults = remember(searchInput, language, luna.keyVersion, luna.enabled) { SearchResults() }
     val reading = selected != null && !showSettings
-    if (reading && settings.volumeNavigation && quickAction == null && focusedAyah == null && rangeSurah == null &&
-        pendingFocusedAyah == null && pendingListen == null && pendingPlay == null && !player.active
-    ) {
-        val turn by rememberUpdatedState(::turnPage)
-        DisposableEffect(volumeNavigation) {
-            volumeNavigation.turn = { delta -> turn(currentPage + delta) }
-            onDispose { volumeNavigation.turn = null }
-        }
+    val volumeKeys = volumeNavigation.takeIf {
+        reading && settings.volumeNavigation && quickAction == null && focusedAyah == null && rangeSurah == null &&
+            pendingFocusedAyah == null && pendingListen == null && pendingPlay == null && !player.active
     }
-    val darkSystemBars = !showSettings || night
-    val systemBarColor = if (darkSystemBars) Background else MaterialTheme.colorScheme.background
     SideEffect { window.decorView.keepScreenOn = reading && settings.keepAwake }
-    ReaderSystemBars(window, opening, systemBarColor, darkSystemBars)
 
     Scaffold(
         modifier = if (opening != null || showSettings || focusedAyah != null) Modifier.clearAndSetSemantics { } else Modifier,
@@ -958,7 +991,7 @@ private fun QuranApp(
             Box(Modifier.fillMaxSize().padding(padding)) {
                 if (mode == 0) {
                     MushafPage(
-                        currentPage, night, hitMap, previews,
+                        currentPage, night, hitMap, previews, volumeKeys,
                         bookmarks = bookmarks,
                         selectedAyah = quickAction?.ref
                             ?: sharingTarget
@@ -1025,44 +1058,49 @@ private fun QuranApp(
                         .pointerInput(chromeVisible) {
                             detectTapGestures(onTap = { chromeVisible = !chromeVisible })
                         }
-                    if (translations.isEmpty()) {
-                        Box(viewport, contentAlignment = Alignment.Center) {
-                            if (translationFailure != null) {
-                                Failure(translationFailure, ::retryTranslations)
-                            } else Loading()
-                        }
-                    } else LazyColumn(
-                        viewport,
-                        // The controls overlay this fixed viewport. Toggling them must not move the cards.
-                        state = verseListState
-                    ) {
-                        if (translationFailure != null) {
-                            item { Failure(translationFailure, ::retryTranslations) }
-                        }
-                        items(translations, key = { "${it.reference.surah}:${it.reference.ayah}" }) { item ->
-                            AyahCard(
-                                item.ayah, night, language, item.chapter,
-                                label = if (pageChoices.size > 1)
-                                    "${item.surah.displayName(ui.language)} • ${ui(R.string.ayah, item.ayah.number)}" else ui(R.string.ayah, item.ayah.number),
-                                isBookmarked = "${item.surah.number}:${item.ayah.number}" in bookmarks,
-                                audioReady = if (item.surah.number == readerSurah.number)
-                                    audioUrls.containsKey(item.ayah.number) else true,
-                                isListening = isListeningTo(item.reference),
-                                listen = { toggleListen(item.reference) },
-                                bookmark = { toggleBookmark(item.surah.number, item.ayah.number) },
-                                share = { shareAyah(item.surah, item.ayah, item.chapter) },
-                            ) {
-                                markRead(item.surah.number, item.ayah.number)
-                                chromeVisible = !chromeVisible
+                    TranslationPages(
+                        TranslationFrame(currentPage, translations, translationFailure, verseListState, pageChoices.size > 1),
+                        volumeKeys, ::turnPage
+                    ) { shown ->
+                        if (shown.cards.isEmpty()) {
+                            Box(viewport, contentAlignment = Alignment.Center) {
+                                if (shown.error != null) {
+                                    Failure(shown.error, ::retryTranslations)
+                                } else Loading()
                             }
-                        }
-                        item {
-                            Text(
-                                "${ui(R.string.arabic)}: King Fahd Qur'an Printing Complex (Hafs v22) • " +
-                                    ui(R.string.translation_credit, translationCredits(translations.first().chapter, language)),
-                                Modifier.fillMaxWidth().padding(20.dp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, textAlign = TextAlign.Center
-                            )
+                        } else LazyColumn(
+                            viewport,
+                            // The controls overlay this fixed viewport. Toggling them must not move the cards.
+                            state = shown.scroll
+                        ) {
+                            if (shown.error != null) {
+                                item { Failure(shown.error, ::retryTranslations) }
+                            }
+                            items(shown.cards, key = { "${it.reference.surah}:${it.reference.ayah}" }) { item ->
+                                AyahCard(
+                                    item.ayah, night, language, item.chapter,
+                                    label = if (shown.showSurah)
+                                        "${item.surah.displayName(ui.language)} • ${ui(R.string.ayah, item.ayah.number)}" else ui(R.string.ayah, item.ayah.number),
+                                    isBookmarked = "${item.surah.number}:${item.ayah.number}" in bookmarks,
+                                    audioReady = if (item.surah.number == readerSurah.number)
+                                        audioUrls.containsKey(item.ayah.number) else true,
+                                    isListening = isListeningTo(item.reference),
+                                    listen = { toggleListen(item.reference) },
+                                    bookmark = { toggleBookmark(item.surah.number, item.ayah.number) },
+                                    share = { shareAyah(item.surah, item.ayah, item.chapter) },
+                                ) {
+                                    markRead(item.surah.number, item.ayah.number)
+                                    chromeVisible = !chromeVisible
+                                }
+                            }
+                            item {
+                                Text(
+                                    "${ui(R.string.arabic)}: King Fahd Qur'an Printing Complex (Hafs v22) • " +
+                                        ui(R.string.translation_credit, translationCredits(shown.cards.first().chapter, language)),
+                                    Modifier.fillMaxWidth().padding(20.dp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, textAlign = TextAlign.Center
+                                )
+                            }
                         }
                     }
                 }
@@ -1319,18 +1357,18 @@ private fun IndexScreen(
     openJuz: (Int) -> Unit, openSettings: () -> Unit,
     indexTabState: SaveableStateHolder, openSectionPage: (Int) -> Unit,
     modifier: Modifier = Modifier
-) = ReaderChrome(containerColor = Background) {
+) = ThemedPage(modifier) {
     val ui = LocalUi.current
     val tabs = listOf(R.string.surah_tab, R.string.juz_tab, R.string.library_tab)
     val focus = LocalFocusManager.current
-    Column(modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize()) {
         if (searchInput != null && surahs.isNotEmpty()) {
             indexTabState.SaveableStateProvider("search") {
                 SurahSearch(repository, luna, surahs, settings.translation, searchInput, searchResults, changeSearch, closeSearch, open, openVerse)
             }
             return@Column
         }
-        Column(Modifier.background(SurfaceBlack)) {
+        DarkHeader {
             Row(Modifier.fillMaxWidth().padding(start = 22.dp, top = 19.dp, end = 4.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -1363,7 +1401,7 @@ private fun IndexScreen(
                     ReadingBanner(
                         title = ui(R.string.continue_reading),
                         subtitle = ui.verseLabel(lastSurah, ayah),
-                        containerColor = CardsBlack
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer
                     ) { open(lastSurah, ayah) }
                 }
             }
@@ -1470,7 +1508,7 @@ private fun JuzList(
                     enter = expandVertically(tween(280), expandFrom = Alignment.Top) + fadeIn(tween(200)),
                     exit = shrinkVertically(tween(220), shrinkTowards = Alignment.Top) + fadeOut(tween(150))
                 ) {
-                    Column(Modifier.fillMaxWidth().background(CardsBlack)) {
+                    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant)) {
                         parts.forEach { part ->
                             Row(
                                 Modifier.fillMaxWidth().clickable(enabled = expanded) { openPage(part.pages.first) }
@@ -1663,7 +1701,8 @@ private fun rememberPagePreviews(page: Int, visible: Boolean): Map<Int, Bitmap?>
 @Composable
 private fun MushafPage(
     page: Int, night: Boolean,
-    hitMap: MushafHitMap, previews: Map<Int, Bitmap?>, bookmarks: Set<String>, selectedAyah: VerseReference?,
+    hitMap: MushafHitMap, previews: Map<Int, Bitmap?>, volumeKeys: VolumeNavigation?,
+    bookmarks: Set<String>, selectedAyah: VerseReference?,
     chromeVisible: Boolean, onToggleControls: () -> Unit,
     onPrevious: () -> Unit, onNext: () -> Unit,
     onLongPressAt: (AyahActionTarget) -> Unit,
@@ -1681,23 +1720,34 @@ private fun MushafPage(
     val swipeThreshold = with(LocalDensity.current) { 64.dp.toPx() }
     var pageWidth by remember { mutableIntStateOf(0) }
     var dragOffset by remember(page) { mutableFloatStateOf(0f) }
+    var dragging by remember(page, pageWidth) { mutableStateOf(false) }
     var settling by remember(page) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val visiblePage by rememberUpdatedState(page)
-    fun settle(target: Float) {
+    val keysEnabled by rememberUpdatedState(volumeKeys != null)
+    val latestNext by rememberUpdatedState(onNext)
+    val latestPrevious by rememberUpdatedState(onPrevious)
+    fun settle(target: Float, fromKey: Boolean = false) {
         if (settling) return
         settling = true
         scope.launch {
             val animation = Animatable(dragOffset)
-            animation.animateTo(target, tween(220)) { dragOffset = value }
+            animation.animateTo(target, tween(PageSwipeMillis)) { dragOffset = value }
             if (visiblePage != page) return@launch
-            when {
-                target > 0f -> onNext()
-                target < 0f -> onPrevious()
+            if (!fromKey || keysEnabled) {
+                when {
+                    target > 0f -> latestNext()
+                    target < 0f -> latestPrevious()
+                }
             }
             dragOffset = 0f
             settling = false
         }
+    }
+    VolumePageTurns(volumeKeys, page, busy = dragging || settling || pageWidth == 0,
+        ready = { image != null && previews[it] != null }
+    ) { destination ->
+        settle((destination - page) * pageWidth.toFloat(), fromKey = true)
     }
     val latestLongPressAt by rememberUpdatedState(onLongPressAt)
     val latestToggleControls by rememberUpdatedState(onToggleControls)
@@ -1710,7 +1760,9 @@ private fun MushafPage(
             }
                 .pointerInput(page, swipeThreshold, pageWidth) {
                     detectHorizontalDragGestures(
+                        onDragStart = { dragging = true },
                         onDragEnd = {
+                            dragging = false
                             val target = when {
                                 dragOffset >= swipeThreshold && page < 604 -> pageWidth.toFloat()
                                 dragOffset <= -swipeThreshold && page > 1 -> -pageWidth.toFloat()
@@ -1718,7 +1770,10 @@ private fun MushafPage(
                             }
                             settle(target)
                         },
-                        onDragCancel = { settle(0f) },
+                        onDragCancel = {
+                            dragging = false
+                            settle(0f)
+                        },
                         onHorizontalDrag = { change, dragAmount ->
                             if (!settling) {
                                 dragOffset = (dragOffset + dragAmount).coerceIn(

@@ -89,7 +89,19 @@ internal class GlossaClient(
         val result = request(if (dailyTopic == null) "chat" else "daily", body)
         val reply = completedReply(result.toString(), history.map { it.question } + question)
         if (!language.acceptsProse(reply.answer)) throw LunaFailure(UiMessage(R.string.reply_mismatch))
+        val grounding = result.optString("grounding")
+        val sources = when (grounding) {
+            "tafsir" -> sourcesFrom(result.getJSONArray("references"), VerseReference(surah.number, ayah.number)).also { refs ->
+                val cited = Regex("""\[T[1-7](?:, T[1-7])*]""").findAll(reply.answer)
+                    .flatMap { it.value.drop(1).dropLast(1).split(", ") }.toSet()
+                require(refs.isNotEmpty() && refs.map { it.id }.toSet() == cited)
+            }
+            "", "insufficient" -> emptyList() // Older hosted revisions have no grounding field.
+            else -> error("Unsupported evidence format")
+        }
         emit(reply.copy(
+            sources = sources,
+            noteTitle = if (grounding == "insufficient") null else reply.noteTitle,
             followUps = if (suggestQuestions) reply.followUps.filter(language::acceptsProse) else emptyList(),
             legacyServer = !result.has("save_as_note")
         ))
@@ -127,12 +139,17 @@ internal class GlossaClient(
                     }
                     val status = connection.responseCode
                     if (status != 200) {
-                        connection.errorStream?.close()
+                        val unavailable = connection.errorStream?.use { stream ->
+                            status == 503 && runCatching {
+                                JSONObject(stream.bufferedReader().readText()).optString("error") == "knowledge_unavailable"
+                            }.getOrDefault(false)
+                        } == true
                         throw LunaFailure(UiMessage(when (status) {
                             401 -> R.string.glossa_login
                             403 -> R.string.glossa_invited
                             409 -> R.string.glossa_duplicate
                             429 -> R.string.glossa_quota
+                            503 -> if (unavailable) R.string.tafsir_unavailable else R.string.api_unavailable
                             else -> R.string.api_unavailable
                         }))
                     }

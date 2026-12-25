@@ -79,6 +79,7 @@
     <string name="daily_economics">Ekonomi</string>
     <string name="daily_politics">Politik</string>
     <string name="daily_arts">Seni</string>
+    <string name="library_verse">Ayat %1$d • Juz %2$d</string>
     <string name="verse">Ayat %1$d</string>
     <string name="ayah">Ayat %1$d</string>
     <string name="ai_search">Pencarian Glossa AI</string>
@@ -278,4 +279,10 @@
     <string name="notes_backup_hint">Cadangan catatan berupa teks biasa. Simpan berkas ini secara pribadi. Pemulihan hanya menambahkan catatan baru.</string>
     <string name="notes_saved">Catatan dicadangkan · %1$d</string>
     <string name="notes_added">Catatan baru ditambahkan · %1$d</string>
+    <string name="tafsir_sources">Rujukan tafsir (%1$d)</string>
+    <string name="original_sources">Rujukan asli (%1$d)</string>
+    <string name="parallel_passage">Pembahasan terkait · %1$s</string>
+    <string name="lexical_only">Khusus makna kata · %1$s</string>
+    <string name="source_group">Kelompok ayat · %1$s</string>
+    <string name="tafsir_unavailable">Rujukan tafsir belum tersedia. Coba lagi nanti.</string>
 </resources>
