@@ -262,6 +262,8 @@
     <string name="no_notes">لا توجد ملاحظات بعد.</string>
     <string name="notes_legacy">هذا الخادم لا يدعم حفظ الملاحظات بعد.</string>
     <string name="notes_count">الملاحظات · %1$d</string>
+    <string name="note_actions">خيارات الملاحظة</string>
+    <string name="note_read">قراءة الآية</string>
     <string name="note_edit">تعديل</string>
     <string name="note_delete">حذف</string>
     <string name="note_confirm">حذف هذه الملاحظة؟</string>

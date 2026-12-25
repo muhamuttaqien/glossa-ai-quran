@@ -262,6 +262,8 @@
     <string name="no_notes">No notes yet.</string>
     <string name="notes_legacy">This server does not support saving notes yet.</string>
     <string name="notes_count">Notes · %1$d</string>
+    <string name="note_actions">Note actions</string>
+    <string name="note_read">Read ayah</string>
     <string name="note_edit">Edit</string>
     <string name="note_delete">Delete</string>
     <string name="note_confirm">Delete this note?</string>

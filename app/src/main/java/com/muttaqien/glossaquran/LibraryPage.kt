@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -65,7 +66,8 @@ internal fun LibraryPage(
             else if (entries == null) LinearProgressIndicator(Modifier.fillMaxWidth())
             else LazyColumn(contentPadding = PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(entries.orEmpty(), key = { it.id }) { note ->
-                    NoteCard(note, notes, surahs[ref.surah - 1])
+                    val chapter = surahs[note.ref.surah - 1]
+                    NoteCard(note, notes, chapter) { open(chapter, note.ref.ayah) }
                 }
             }
         }
@@ -105,24 +107,43 @@ private fun NotesRetry(retry: () -> Unit) {
 }
 
 @Composable
-private fun NoteCard(note: StudyNote, notes: StudyNotes, surah: Surah) {
+private fun NoteCard(note: StudyNote, notes: StudyNotes, surah: Surah, read: () -> Unit) {
     val ui = LocalUi.current
     val topic = remember(note.title, surah) { note.topic(surah) }
     val heading = topic.ifBlank { ui(R.string.note_fallback) }
     val scope = rememberCoroutineScope()
     val type = MaterialTheme.typography
     val colors = MaterialTheme.colorScheme
+    var menu by remember { mutableStateOf(false) }
     var edit by remember { mutableStateOf(false) }
     var remove by remember { mutableStateOf(false) }
     Surface(shape = RoundedCornerShape(16.dp), color = colors.surfaceContainer) {
-        Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 4.dp)) {
-            Text(heading, style = type.titleMedium.copy(textDirection = TextDirection.Content),
-                fontWeight = FontWeight.SemiBold)
-            HorizontalDivider(Modifier.padding(vertical = 12.dp), color = colors.outlineVariant)
-            LunaAnswer(note.body)
-            Row(Modifier.align(Alignment.End)) {
-                TextButton(onClick = { edit = true }) { Text(ui(R.string.note_edit), color = colors.onSurface) }
-                TextButton(onClick = { remove = true }) { Text(ui(R.string.note_delete), color = colors.error) }
+        Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 16.dp)) {
+            Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(heading, Modifier.weight(1f), style = type.titleMedium.copy(textDirection = TextDirection.Content),
+                    fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Box {
+                    MenuButton(ui(R.string.note_actions)) { menu = true }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text(ui(R.string.note_edit)) }, onClick = {
+                            menu = false
+                            edit = true
+                        })
+                        DropdownMenuItem(text = { Text(ui(R.string.note_delete), color = colors.error) }, onClick = {
+                            menu = false
+                            remove = true
+                        })
+                        DropdownMenuItem(text = { Text(ui(R.string.note_read)) }, onClick = {
+                            menu = false
+                            read()
+                        })
+                    }
+                }
+            }
+            Column(Modifier.padding(horizontal = 18.dp)) {
+                HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 12.dp), color = colors.outlineVariant)
+                LunaAnswer(note.body)
             }
         }
     }

@@ -262,6 +262,8 @@
     <string name="no_notes">Belum ada catatan.</string>
     <string name="notes_legacy">Server ini belum mendukung penyimpanan catatan.</string>
     <string name="notes_count">Catatan · %1$d</string>
+    <string name="note_actions">Opsi catatan</string>
+    <string name="note_read">Baca ayat</string>
     <string name="note_edit">Sunting</string>
     <string name="note_delete">Hapus</string>
     <string name="note_confirm">Hapus catatan ini?</string>
