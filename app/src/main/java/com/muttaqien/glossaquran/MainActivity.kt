@@ -23,6 +23,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -71,6 +72,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -107,6 +109,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -793,7 +796,7 @@ private fun QuranApp(
                                     headerSurah.displayName(ui.language), Modifier.weight(1f).padding(end = 12.dp),
                                     fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
                                 )
-                                Text(juzSectionForPage(currentPage)?.let { ui(R.string.juz_label, it.code) }.orEmpty(), fontSize = 13.sp)
+                                juzSectionForPage(currentPage)?.let { JuzSectionLabel(it, compact = true) }
                             }
                         }
                     }
@@ -1294,6 +1297,39 @@ private fun IndexScreen(
     }
 }
 
+@Composable
+private fun JuzMarker(quarter: Int, diameter: Dp, tint: Color) {
+    Canvas(Modifier.size(diameter)) {
+        val radius = size.minDimension / 2f
+        if (quarter == 4) {
+            drawCircle(tint, radius)
+        } else {
+            val stroke = radius * 0.18f
+            drawArc(tint, startAngle = -90f, sweepAngle = 90f * quarter, useCenter = true)
+            drawCircle(tint, radius - stroke / 2f, style = Stroke(stroke))
+        }
+    }
+}
+
+@Composable
+private fun JuzSectionLabel(section: JuzSection, compact: Boolean = false) {
+    val ui = LocalUi.current
+    Row(
+        Modifier.clearAndSetSemantics {
+            contentDescription = ui(R.string.juz_section_label, section.juz, section.quarter)
+        },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 7.dp)
+    ) {
+        Text(
+            ui(R.string.juz_label, section.juz.toString()),
+            fontSize = if (compact) 13.sp else LocalTextStyle.current.fontSize,
+            fontWeight = if (compact) null else FontWeight.Medium
+        )
+        JuzMarker(section.quarter, if (compact) 12.dp else 15.dp, LocalContentColor.current)
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun JuzList(
@@ -1338,7 +1374,9 @@ private fun JuzList(
                         }
                     ) {
                         val tint = if (expanded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                        Text("A–D", fontSize = 14.sp, color = tint)
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            parts.forEach { JuzMarker(it.quarter, 11.dp, tint) }
+                        }
                         Spacer(Modifier.size(6.dp))
                         Text("▾", Modifier.graphicsLayer { rotationZ = angle }, fontSize = 14.sp, color = tint)
                     }
@@ -1355,7 +1393,7 @@ private fun JuzList(
                                     .padding(start = 36.dp, end = 22.dp, top = 14.dp, bottom = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(ui(R.string.juz_label, part.code), fontWeight = FontWeight.Medium)
+                                JuzSectionLabel(part)
                                 Text(
                                     ui(R.string.pages, part.pages.first, part.pages.last),
                                     Modifier.weight(1f).padding(horizontal = 12.dp),
