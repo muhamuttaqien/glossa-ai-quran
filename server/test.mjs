@@ -14,6 +14,8 @@ const account = { uid: 'test', email: 'test@example.org', email_verified: true,
 const search = { query: 'patience during hardship' };
 const chat = { ref: '2:255', question: 'What is the main message?' };
 const daily = { ...chat, topic: 'theology' };
+const suggestions = { arabic_wording: 'Why use this verb form?', main_message: 'What is the central lesson?' };
+const ordered = [suggestions.main_message, suggestions.arabic_wording];
 
 // Synthetic commentary only. No private text or database in CI.
 const example = { id: 'T1', workId: 60, work: 'Al-Tabari', source: '2:255', anchor: '2:255',
@@ -200,6 +202,27 @@ test('chat and daily ask for short topical titles in the same request', () => {
   }
 });
 
+test('chat and daily get commentary as context for a connected explanation in one request', () => {
+  for (const [route, data] of [['chat', chat], ['daily', daily]]) {
+    const body = { ...data, language: 'id', question: 'Apa pesan utamanya?' };
+    const request = ground(prepare(book, route, body), body, index);
+    const context = JSON.parse(request.input[0].content);
+    assert.equal(context.ref, body.ref);
+    assert.equal(context.topic, body.topic);
+    assert.equal(context.evidence[0].parts.find(p => p.key === 'T1.1').text.trim(), 'نص تجريبي للمراجعة.');
+    assert.equal(request.input.at(-1).content, body.question);
+    assert.match(request.instructions, /80–130 words/);
+    assert.match(request.instructions, /everyday language/);
+    assert.match(request.instructions, /without direct quotations/);
+    assert.match(request.instructions, /Indonesian/);
+    assert.doesNotMatch(request.instructions, /brief claims|entire reply concise/);
+    const paragraphs = ['First idea. An explanation.', 'A related detail. Its significance.'];
+    const result = resolveClaims({ claims: paragraphs.map(statement => ({ statement, citations: ['T1.1'] })) }, request);
+    assert.equal(result.answer, paragraphs.map(p => p + ' [T1]').join('\n\n'));
+    assert.equal(result.references.length, 1);
+  }
+});
+
 test('fixed provider request, no automatic retry or incomplete output', async () => {
   const request = prepare(book, 'search', search);
   let count = 0;
@@ -244,20 +267,40 @@ test('daily conversations require a real topic and can omit suggestions', async 
   assert.deepEqual(result.body.usage.remaining, { search: 50, chat: 250, daily: 49 });
 });
 
+test('chat and daily ask once for the main message and Arabic wording, in that order', async () => {
+  for (const [feature, input] of [['daily', daily], ['chat', chat]]) {
+    const request = ground(prepare(book, feature, input), input, index);
+    const fields = request.schema.properties.follow_ups;
+    assert.equal(fields.type, 'object');
+    assert.deepEqual(fields.required, ['main_message', 'arabic_wording']);
+    assert.equal(fields.additionalProperties, false);
+    assert.match(request.instructions, /main_message.*arabic_wording/);
+    assert.equal(prepare(book, feature, { ...input, suggest: false }).schema.properties.follow_ups, undefined);
+    let count = 0;
+    const generate = openAI('dummy', book, async () => {
+      count++;
+      const text = JSON.stringify({ claims, reflection: '', follow_ups: suggestions });
+      return Response.json({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text }] }] });
+    });
+    assert.deepEqual((await generate(feature, request)).follow_ups, ordered);
+    assert.equal(count, 1);
+  }
+});
+
 test('chat never saves an unrelated answer or trusts a nonboolean decision', async () => {
   for (const flag of [false, 'true', undefined]) {
     const generate = openAI('dummy', book, async (_url, { body }) => {
       const schema = JSON.parse(body).text.format.schema;
       assert.equal(schema.properties.save_as_note.type, 'boolean');
       const text = JSON.stringify({ claims, reflection: '', save_as_note: flag,
-        note_title: 'Discard this', follow_ups: ['One?', 'Two?', 'Three?'] });
+        note_title: 'Discard this', follow_ups: suggestions });
       return Response.json({ status: 'completed', output: [{ type: 'message',
         content: [{ type: 'output_text', text }] }] });
     });
     const result = await generate('chat', ground(prepare(book, 'chat', chat), chat, index));
     assert.equal(result.save_as_note, false);
     assert.equal(result.note_title, '');
-    assert.equal(result.follow_ups.length, 3);
+    assert.deepEqual(result.follow_ups, ordered);
   }
   assert.equal(prepare(book, 'search', search).schema.properties.save_as_note, undefined);
 });
@@ -306,7 +349,7 @@ test('grounded responses come from one call, cached only for the same user and f
   const generate = openAI('dummy', book, async (_, options) => {
     requests.push(JSON.parse(options.body));
     return Response.json({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text',
-      text: JSON.stringify({ claims, reflection: 'Consider this.', follow_ups: ['One?', 'Two?', 'Three?'],
+      text: JSON.stringify({ claims, reflection: 'Consider this.', follow_ups: suggestions,
         save_as_note: true, note_title: 'Topic' }) }] }] });
   });
   const { run, rows } = fixture({ generate, now: () => new Date(ms) });
@@ -314,7 +357,7 @@ test('grounded responses come from one call, cached only for the same user and f
   const first = await run('chat', chat, 'test', id);
   assert.equal(first.body.result.answer, 'Example [T1]\n\nAI reflection\nConsider this.');
   assert.equal(first.body.result.references[0].excerpt, example.excerpt);
-  assert.equal(first.body.result.follow_ups.length, 3);
+  assert.deepEqual(first.body.result.follow_ups, ordered);
   assert.equal(first.body.result.note_title, 'Topic');
   assert.equal(JSON.parse(requests[0].input[0].content).evidence[0].id, 'T1');
   assert.deepEqual(requests[0].text.format.schema.properties.claims.items.properties.citations.items.enum, ['T1.1']);

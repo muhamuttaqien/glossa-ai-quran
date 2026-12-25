@@ -1,0 +1,121 @@
+package com.muttaqien.glossaquran
+
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
+import java.net.URL
+import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+
+class TranslationCacheTest {
+    private fun edition(id: String, global: Int = 8) = JSONObject()
+        .put("edition", JSONObject().put("name", "Credit " + id).put("identifier", id))
+        .put("number", 2).put("ayahs", JSONArray().put(JSONObject()
+            .put("numberInSurah", 1).put("number", global).put("text", "Text " + id)))
+
+    private fun response(vararg editions: JSONObject) =
+        JSONObject().put("code", 200).put("data", JSONArray(editions.toList()))
+
+    private val pair = response(edition("en.sahih"), edition("id.indonesian"))
+    private val expected = ChapterTranslations(listOf("Text id.indonesian"), listOf("Text en.sahih"),
+        "Credit id.indonesian", "Credit en.sahih")
+
+    @Test fun legacyAndBilingualResponsesBindOnlyToTheCorrectVerse() {
+        assertEquals(expected, chapterTranslations(pair, 2, 8..8))
+        val legacy = response(edition("quran-uthmani"), edition("id.indonesian"), edition("en.sahih"))
+        assertEquals(expected, chapterTranslations(legacy, 2, 8..8))
+        for (bad in listOf(response(edition("id.indonesian")), response(edition("en.sahih", 9),
+            edition("id.indonesian")), response(edition("id.indonesian"), edition("en.sahih").put("number", 1)))) {
+            assertThrows(Exception::class.java) { chapterTranslations(bad, 2, 8..8) }
+        }
+    }
+
+    private class Stub(private val body: String, val stalled: Boolean = false) :
+        HttpURLConnection(URL("https://example.invalid/")) {
+        val started = CompletableDeferred<Unit>()
+        val closed = CountDownLatch(1)
+        override fun connect() = Unit
+        override fun usingProxy() = false
+        override fun getResponseCode() = 200
+        override fun getInputStream(): java.io.InputStream {
+            started.complete(Unit)
+            if (stalled) closed.await(5, TimeUnit.SECONDS)
+            return body.byteInputStream()
+        }
+        override fun disconnect() { closed.countDown() }
+    }
+
+    private fun withCache(test: suspend (java.io.File) -> Unit) = runBlocking {
+        val directory = Files.createTempDirectory("translation-test").toFile()
+        try { test(directory) } finally { directory.deleteRecursively() }
+    }
+
+    private suspend fun TranslationCache.chapter(timeout: Long = 2_000L) =
+        fetch("surah/2/editions/id.indonesian,en.sahih", "chapter-bilingual-2.json", timeoutMillis = timeout) {
+            chapterTranslations(it, 2, 8..8)
+        }
+
+    @Test fun validCacheWorksAfterRestartWithoutCheckingTheNetwork() = withCache { dir ->
+        val online = TranslationCache(dir, { true }) { Stub(pair.toString()) }
+        assertEquals(expected, online.chapter())
+        val offline = TranslationCache(dir, { error("Cache miss") }) { error("Unexpected request") }
+        assertEquals(expected, offline.chapter())
+    }
+
+    @Test fun offlineMissReturnsImmediatelyAndBrokenCacheCanBeReplaced() = withCache { dir ->
+        val offline = TranslationCache(dir, { false }) { error("Offline request") }
+        val file = offline.file("chapter-bilingual-2.json")
+        file.writeText("{")
+        try { offline.chapter(); fail("Offline miss") } catch (_: IOException) {}
+        val broken = TranslationCache(dir, { true }) { Stub(response(edition("en.sahih")).toString()) }
+        assertTrue(runCatching { broken.chapter() }.isFailure)
+        assertEquals("{", file.readText())
+        assertEquals(expected, TranslationCache(dir, { true }) { Stub(pair.toString()) }.chapter())
+        assertEquals(expected, offline.chapter())
+    }
+
+    @Test fun unwritableStorageStillAllowsReadingButNeverReportsADownload() = withCache { dir ->
+        val unavailable = dir.resolve("blocked").apply { writeText("file instead of directory") }
+        val cache = TranslationCache(unavailable, { true }) { Stub(pair.toString()) }
+        assertEquals(expected, cache.chapter())
+        val saved = cache.fetch("edition", "test.json", onUnsaved = { _, _ -> false }) { true }
+        assertFalse(saved)
+        try {
+            cache.fetch("edition", "test.json", onUnsaved = { _, error -> throw error }) { true }
+            fail("Download must report failure")
+        } catch (_: IOException) {}
+        assertFalse(cache.file("test.json").exists())
+    }
+
+    @Test fun stalledTransferTimesOutDisconnectsAndAllowsRetry() = withCache { dir ->
+        val stuck = Stub(pair.toString(), stalled = true)
+        val cache = TranslationCache(dir, { true }) { stuck }
+        try { cache.chapter(timeout = 400); fail("Missing deadline") } catch (_: SocketTimeoutException) {}
+        assertTrue(stuck.started.isCompleted)
+        assertTrue(stuck.closed.await(2, TimeUnit.SECONDS))
+        assertTrue(dir.list().isNullOrEmpty())
+        assertEquals(expected, TranslationCache(dir, { true }) { Stub(pair.toString()) }.chapter())
+    }
+
+    @Test fun leavingTheReaderCancelsAnInFlightReadWithoutWritingIt() = withCache { dir ->
+        val stuck = Stub(pair.toString(), stalled = true)
+        val cache = TranslationCache(dir, { true }) { stuck }
+        withTimeout(3_000) {
+            val job = launch { cache.chapter(10_000) }
+            stuck.started.await()
+            job.cancelAndJoin()
+        }
+        assertTrue(stuck.closed.await(2, TimeUnit.SECONDS))
+        assertTrue(dir.list().isNullOrEmpty())
+    }
+}

@@ -1,10 +1,10 @@
 # Glossa AI Qur'an — Discover, Understand, and Reflect on the Qur'an through Prompting.
 
-**v1.5.4 · Android 8.0+ · Kotlin and Jetpack Compose**
+**v1.6.4 · Android 8.0+ · Kotlin and Jetpack Compose**
 
 Read the 604-page Madinah Mushaf in Uthmani script, following the Hafs reading from Asim. Search for an ayah from memory, explore its Arabic grammar, or reflect on a daily verse. The reader works offline. You can also connect your preferred AI provider.
 
-[Reader guide](docs/reader.md) · [AI setup](#choose-an-ai-provider) · [v1.5.4 preview](preview/glossa-quran-v1.5.4-preview.png) · [Credits](#credits) · [Build and test](#build-and-test)
+[Reader guide](docs/reader.md) · [AI setup](#choose-an-ai-provider) · [v1.6.4 preview](preview/glossa-quran-v1.6.4-preview.png) · [Credits](#credits) · [Build and test](#build-and-test)
 
 A fresh launch opens with a 6.5-second ta’awudh by Mishary Al-Afasy, bundled for offline playback. Returning to the app or opening a daily notification skips the introduction.
 
@@ -24,7 +24,7 @@ Tap **G.** in Search and describe an ayah in your own words. Try **patience duri
 
 ### Understand · Ayah Chat
 
-Long-press an ayah in the Mushaf to highlight it and reveal the bookmark, share, and panel icons. Tap the panel icon, then choose **Glossa AI**. Ask “What is the main message of this ayah?” or choose **Explain the Arabic wording** to explore its grammar. The selected ayah stays in focus, with up to two verses on either side for context.
+Long-press an ayah in the Mushaf to highlight it and reveal the bookmark, share, and panel icons. Tap the panel icon, then choose **Glossa AI**. Ask “What is the main message of this ayah?” or choose **Explain the Arabic wording** to explore its grammar. The selected ayah stays in focus, with up to two verses on either side for context. In both Ayah Chat and Ayah of the Day, optional follow-ups explore the main message first and the Arabic wording second.
 
 <p align="center">
   <a href="preview/glossa-quran-v1.5.2-ayah.png"><img src="preview/glossa-quran-v1.5.2-ayah.png" width="620" alt="Al-Baqara 2:8 highlighted in the Mushaf with two starter questions"></a>
@@ -37,7 +37,7 @@ Choose one of nine topics or keep **All topics**. Open the daily ayah to listen,
 Turn on **Daily reminder** in **Settings → Reading** and choose a local time (default 05:00). Tap the notification to open the daily preview. Android may delay delivery to save battery.
 
 <p align="center">
-  <a href="preview/glossa-quran-v1.5.2-daily.png"><img src="preview/glossa-quran-v1.5.2-daily.png" width="620" alt="Example Science conversation about Ar-Rahmaan 55:5 with three follow-up questions"></a>
+  <a href="preview/glossa-quran-v1.5.2-daily.png"><img src="preview/glossa-quran-v1.5.2-daily.png" width="620" alt="Example Science conversation about Ar-Rahmaan 55:5"></a>
 </p>
 
 ## Read, study, and listen
@@ -45,9 +45,9 @@ Turn on **Daily reminder** in **Settings → Reading** and choose a local time (
 - **Read offline.** A circle beside the juz number marks the current section (¼, ½, ¾, or full). Enable **Volume Key Navigation** in Reading settings to slide between pages with the volume buttons. Browse by surah or juz, jump to `2:255`, or search Arabic text. In **Arabic** search, terms such as `human` and `manusia` find the same verses using a built-in index of word meanings and synonyms.
 - **Library → Bookmarks.** Tapping the bookmark icon closes the menu. Saved ayahs stay highlighted in the Mushaf and appear in reading order with a solid ribbon. Both Bookmarks and Notes show the verse and juz beneath each surah name.
 - **Library → Notes.** Revisit AI answers grouped by ayah. Use ⋮ to edit a note directly on its card, delete it or read the ayah. The model suggests a title and decides relevance in the same response. The app saves the answer locally without your question. Turn off **Automatically save notes** in Glossa AI settings at any time. The hosted option needs a [compatible server](server/README.md).
-- **Translation** offers English, Indonesian, or both. The first full translation search downloads and caches both editions.
+- **Translation** offers English, Indonesian, or both. Use **Settings → Reading → Offline translations → Download** to save all 114 surahs. The reader and translation search share the same files. Without a full download, the reader saves translations as you open each surah.
 - **Morphology** covers 77,429 word entries across all 30 juz. Tap a word to explore grammar notes and examples from a glossary of 169 terms.
-- In the ayah panel, tap **Show Arabic**, then the speaker at the end of the ayah to listen and reveal the audio controls. **Play** continues through the surah. Select one of six reciters, repeat an ayah range, adjust listening speed, or download recitations over Wi-Fi for offline use. If Wi-Fi drops, reconnect and resume to skip saved ayahs. Streaming can still use mobile data.
+- Pull the ayah panel’s handle up for more space in any tab. In **Translation**, tap **Show Arabic**, then the speaker at the end of the ayah to listen and reveal the audio controls. **Play** continues through the surah. Select one of six reciters, repeat an ayah range, adjust listening speed, or download recitations over Wi-Fi for offline use. If Wi-Fi drops, reconnect and resume to skip saved ayahs. Streaming can still use mobile data.
 
 Choose English, Indonesian, or Arabic for the interface. Light, Sepia and Dark apply across the app. Headers, playback controls and system bars stay dark. Back up or restore bookmarks and notes separately under **Settings → Library**.
 
@@ -55,7 +55,7 @@ Choose English, Indonesian, or Arabic for the interface. Light, Sepia and Dark a
 
 Open **Settings → Smart Assistant → Glossa AI**. New installations default to **Glossa AI API**. Standalone builds show **Coming soon** and keep search local. The [invitation-only pilot](server/README.md) requires a Firebase build with a verified server URL, Google sign-in and activation in Settings.
 
-Each pilot account has weekly limits of 250 Ayah Chat requests, 50 Ayah of the Day requests and 50 AI searches. All accounts share a service limit of 350 requests per week. Personal quotas reset on Monday at 00:00 in the device time zone used for the first request of the week. Check your balance in the main or in-chat settings without spending a request.
+Each pilot account has weekly limits of 250 Ayah Chat requests, 50 Ayah of the Day requests and 50 AI searches. All accounts share a service limit of 350 requests per week. Personal quotas reset on Monday at 00:00 in the device time zone used for the first request of the week. Check your balance in **Settings → Smart Assistant → Glossa AI** without spending a request.
 
 To use a personal key, select a provider below, enter your key, and tap **Test key**. Turn on Glossa AI and tap **Save**. The same selection applies to all three features.
 
@@ -70,7 +70,7 @@ These figures show each model’s capacity. Google lists its input limit separat
 ### What context does Glossa AI use?
 
 - **Ayah Chat** focuses on the selected ayah. It includes your question, the ayah’s Arabic text and reference, and up to four recent exchanges. Personal providers also receive available translations and word notes. It also includes the Arabic text and references of up to two ayahs before and two after, within the same surah. For example, a question about **2:22** uses **2:20–24**.
-- **Tafsir sources** are available in Ayah Chat and Ayah of the Day when the hosted service runs with the private research index. Expand a source to read the Arabic excerpt behind a numbered claim. Personal API connections and AI Search do not use this index.
+- **Tafsir sources** are available in Ayah Chat and Ayah of the Day when the hosted service runs with the private research index. Glossa AI draws on relevant passages to explain the ayah in plain language. The main Glossa AI settings explain **Tafsir references**. In chat settings, expand **Sources for the last answer** to read the passages used. Personal API connections and AI Search do not use this index.
 - **Explain the Arabic wording** uses the Arabic verses without translations, word meanings or chat history. Personal providers also receive grammar notes.
 - **Ayah of the Day** uses the same context as Ayah Chat and starts with a question about the daily topic. Starter questions follow the selected reply language. In **Auto**, they use the app language.
 - **AI Search** sends a description of up to 240 characters without chat history or verse notes. The app resolves verse references locally and reuses up to 32 cached results per provider during the session.

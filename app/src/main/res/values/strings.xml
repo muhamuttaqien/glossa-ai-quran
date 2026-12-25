@@ -96,6 +96,12 @@
     <string name="unverified_ayah">Could not verify the suggested verses. Try different wording.</string>
     <string name="search_quran">Search in the Qur\'an</string>
     <string name="clear_search">Clear search</string>
+    <string name="offline_translations">Offline translations</string>
+    <string name="translation_download_hint">Save English and Indonesian for all 114 surahs.</string>
+    <string name="all_translations_saved">Both translations are available offline.</string>
+    <string name="translation_download_failed">Check your connection and available storage, then try again.</string>
+    <string name="loading_translation">Loading translation…</string>
+    <string name="translation_missing">Translation unavailable. Check your connection and try again.</string>
     <string name="loading_translations">Loading English and Indonesian translations…</string>
     <string name="searching_verses">Searching verses…</string>
     <string name="search_incomplete">Some verses are unavailable. Connect to load the full text.</string>
@@ -169,7 +175,8 @@
     <string name="translation_credit">Translation: %1$s</string>
     <string name="english_heading">ENGLISH</string>
     <string name="indonesian_heading">INDONESIAN</string>
-    <string name="ayah_handle">Swipe down here to close the ayah panel</string>
+    <string name="ayah_handle">Swipe up to expand the ayah panel or down to close it</string>
+    <string name="ayah_handle_expanded">Swipe down to reduce the ayah panel or pull farther to close it</string>
     <string name="morphology">Morphology</string>
     <string name="word">Word %1$d</string>
     <string name="open_word">Open word %1$d</string>
@@ -279,7 +286,9 @@
     <string name="notes_backup_hint">Notes are exported as plain text. Keep this file private. Restoring adds only new notes.</string>
     <string name="notes_saved">Notes backed up · %1$d</string>
     <string name="notes_added">New notes added · %1$d</string>
-    <string name="tafsir_sources">Tafsir sources (%1$d)</string>
+    <string name="tafsir_context_title">Tafsir references</string>
+    <string name="tafsir_context">For Ayah Chat and Ayah of the Day, Glossa AI draws on relevant passages from six tafsir works, including those by Ibn Kathir and Al-Tabari. AI Search and personal API keys do not use this collection.</string>
+    <string name="tafsir_sources">Sources for the last answer (%1$d)</string>
     <string name="original_sources">Original sources (%1$d)</string>
     <string name="parallel_passage">Related passage · %1$s</string>
     <string name="lexical_only">Word meaning only · %1$s</string>

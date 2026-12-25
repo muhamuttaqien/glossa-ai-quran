@@ -25,7 +25,10 @@ internal data class StudyNote(
 // A legacy citation can be hidden in the heading. A body-only edit must preserve the stored title.
 internal fun StudyNote.edited(heading: String, newTitle: String, newBody: String): StudyNote {
     require(validNoteText(newTitle, newBody))
-    return copy(title = if (newTitle == heading) title else newTitle.trim(), body = newBody.trim())
+    // A title-only edit must not rewrite legacy source links hidden from the editor.
+    val originalBody = newBody == body.withoutSourceLabels(sources)
+    return copy(title = if (newTitle == heading) title else newTitle.trim(),
+        body = if (originalBody) body else newBody.trim())
 }
 
 internal data class NoteGroup(val ref: VerseReference, val count: Int)

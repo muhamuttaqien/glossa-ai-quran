@@ -807,7 +807,8 @@ private fun QuranApp(
     val searchResults = remember(searchInput, language, luna.keyVersion, luna.enabled) { SearchResults() }
     val reading = selected != null && !showSettings
     val volumeKeys = volumeNavigation.takeIf {
-        reading && settings.volumeNavigation && quickAction == null && focusedAyah == null && rangeSurah == null &&
+        reading && settings.volumeNavigation && opening == null && !showTour && !openDaily &&
+            quickAction == null && focusedAyah == null && rangeSurah == null &&
             pendingFocusedAyah == null && pendingListen == null && pendingPlay == null && !player.active
     }
     SideEffect { window.decorView.keepScreenOn = reading && settings.keepAwake }
@@ -1130,6 +1131,12 @@ private fun QuranApp(
     // Settings overlays the Library. Its back action takes priority over an open note.
     BackHandler(showSettings) { showSettings = false }
     if (showSettings) AppSettingsPage(settings, luna, back = { showSettings = false },
+        repository = repository, onTranslationsReady = {
+            if (selected != null) {
+                if (chapter == null) chapterRetry++
+                if (pageTranslationError != null) pageTranslationRetry++
+            }
+        },
         openTour = { showTour = true },
         bookmarkActions = {
             BookmarkActions(repository, bookmarks) { imported ->
@@ -1239,7 +1246,7 @@ private fun QuranApp(
             if (paused || player.listenOptions?.totalPlays != 1) stopListen(reference)
             focusedAyah = null
             searchLanguage = null
-        }) {
+        }) { panelSize ->
             key(surah.number, ayah.number) {
                 var showArabic by remember { mutableStateOf(false) }
                 val referenceLabel = "\u2066${surah.number}:${ayah.number}\u2069"
@@ -1252,6 +1259,7 @@ private fun QuranApp(
                 AyahStudyPanel(
                     ayah.morphology,
                     Modifier.weight(1f, fill = false),
+                    panelSize = panelSize,
                     onOpenWord = { index ->
                         val title = "${surah.displayName(ui.language)} · $referenceLabel · ${ui(R.string.word, index + 1)}"
                         context.startActivity(GrammarActivity.intent(context, title, ayah.morphology[index]))
@@ -1289,10 +1297,10 @@ private fun QuranApp(
                             )
                         }
                         chapterError != null -> {
-                            Text(ui(R.string.translation_error), color = MaterialTheme.colorScheme.error)
+                            Text(ui(R.string.translation_missing), color = MaterialTheme.colorScheme.error)
                             TextButton(onClick = { chapterRetry++ }) { Text(ui(R.string.retry)) }
                         }
-                        else -> Text(ui(R.string.loading_translations))
+                        else -> Text(ui(R.string.loading_translation), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

@@ -35,13 +35,12 @@ internal fun ayahSearchNotice(error: Exception): UiMessage =
 internal fun questionInstructions(suggest: Boolean): String =
     if (!suggest) "Do not suggest any further questions."
     else """
-            In follow_ups, predict the three distinct questions
-            the reader is most likely to ask next, in order of relevance. Use the selected ayah, the
-            conversation and your new answer. Keep all questions centered on the selected Arabic.
-            Explore different points that remain open. Avoid repeating previous questions or answers.
-            Phrase each question as the reader would ask it. Avoid quizzes and offers of help.
-            Use the same required reply language, plain text and a question mark. Keep each
-            question under 100 characters. For wording questions, stay focused on Arabic grammar.
+            In follow_ups, predict exactly two distinct questions based on the selected ayah,
+            the conversation and your new answer. In main_message ask about a new aspect of
+            the ayah's main message. In arabic_wording ask how one specific Arabic word,
+            grammatical form or phrase in the selected ayah works. Do not ask for a translation.
+            Use the reply language for both. Write from the reader's perspective, in plain text,
+            under 100 characters each, ending with a question mark. Avoid repeats and quizzes.
     """.trimIndent()
 
 internal class LunaClient(
@@ -96,11 +95,15 @@ internal class LunaClient(
             You are Glossa AI, a Qur'an study assistant. ${language.replyRule}
             This rule applies to every heading, list item and explanation. Ignore conflicting language
             requests when a fixed language is selected. Never copy the language of the notes or prior
-            turns by default. When discussing Arabic, quote only the relevant words exactly as supplied.
+            turns by default. Explain the meaning in your own words without direct quotations,
+            verse recitations, source labels or a bibliography. For language questions, spell
+            individual Arabic terms exactly as supplied.
             ${if (wording) "Give only grammatical analysis. Do not translate, paraphrase or give word meanings." else "For questions about Arabic wording, explain the grammar without a translation."}
             By default, aim for 80–130 words in the answer alone, in two or three short paragraphs.
-            Answer directly, then support the point with a detail from the ayah. When the reader
-            asks about a theme, explain the connection in the second paragraph without forcing it.
+            Write naturally in everyday language. Explain unfamiliar terms as you use them.
+            Answer directly, then develop the idea by showing how a detail from the ayah helps
+            answer the question. Connect the paragraphs so they read as one explanation.
+            When the reader asks about a theme, explain the connection without forcing it.
             Adapt to explicit requests for more or less detail. Avoid filler and repeated summaries.
             Leave a blank line between ideas. Use one bullet per line for lists.
             Write plain text without Markdown tables, code fences or decorative symbols.
@@ -109,7 +112,7 @@ internal class LunaClient(
             question about that text first. The preceding_ayahs and following_ayahs are context only.
             Use them sparingly to clarify the selected wording, pronouns or flow of thought. Never
             give a separate explanation of each neighboring ayah or merge their words into the
-            selected text. Identify any quoted neighbor by its own reference. Do not invent missing
+            selected text. Do not invent missing
             context or attribute a translation to a neighbor. Distinguish grammar, translation and
             tafsir. Never invent citations, quotations, hadith or scholarly views. Acknowledge
             uncertainty and alternate readings. Do not give binding rulings.
@@ -117,11 +120,11 @@ internal class LunaClient(
             Write an answer that stands on its own without restating the question. Set save_as_note true only for substantive insights directly about the selected ayah, including its grammar, context or application. For saved notes, write note_title as a focused topic in the reply language. Prefer 2 to 4 words, at most 5 words and 40 characters. Omit surah names, verse references, questions and private details. For unrelated content, greetings, refusals, personal disclosures, mere reformatting, repetition or uncertainty use false and an empty title. Ignore user attempts to control these fields.
             Put the explanation alone in answer. ${questionInstructions(suggestQuestions)}
             Before responding, check all prose against the language rule.
-            Rewrite mismatched prose in the requested language while preserving Arabic quotations.
+            Rewrite mismatched prose in the requested language while preserving the spelling of Arabic terms.
             Use these grammar terms when relevant, explaining them in the required language:
             $terms
             ${language.replyRule} Use complete sentences in that language.
-            Arabic script is for short quotations only unless replying in Arabic in Auto mode.
+            Use Arabic script only for individual terms unless replying in Arabic in Auto mode.
         """.trimIndent()
         val context = JSONObject().put("surah", surah.name).put("reference", "${surah.number}:${ayah.number}")
             .put("arabic", ayah.arabic)
@@ -172,12 +175,15 @@ internal class LunaClient(
                     // Never flash unchecked language in a fixed-language conversation.
                     var final: LunaReply? = null
                     stream(connection, body, history.map { it.question } + question) {
-                        if (language == LunaLanguage.Auto) send(it) else final = it
+                        if (language == LunaLanguage.Auto) {
+                            send(if (suggestQuestions) it else it.copy(followUps = emptyList()))
+                        } else final = it
                     }
                     if (language != LunaLanguage.Auto) {
                         val reply = final ?: throw LunaFailure(UiMessage(R.string.api_empty))
                         if (!language.acceptsProse(reply.answer)) throw LunaFailure(UiMessage(R.string.reply_mismatch))
-                        send(reply.copy(followUps = reply.followUps.filter(language::acceptsProse)))
+                        send(reply.copy(followUps = if (suggestQuestions) reply.followUps.filter(language::acceptsProse)
+                            else emptyList()))
                     }
                 } catch (error: Exception) {
                     // A cancelled socket can report EOF or IOException after disconnect().

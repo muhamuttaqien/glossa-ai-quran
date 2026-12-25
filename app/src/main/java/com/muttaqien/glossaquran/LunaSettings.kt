@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -38,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -67,7 +69,10 @@ internal class LunaAccess(context: Context) {
             lines.filterNot { it.startsWith('#') }.joinToString(", ") { it.substringBefore('\t') }
         }
     }
-    private val clients = keys.mapValues { (source, store) -> LunaClient(source, store::read) { terms } }
+    // The repository keys its in-memory search cache by the client instance.
+    // A replaced or deleted key must end that session, even for the same provider.
+    private fun personalClient(provider: AiProvider) = LunaClient(provider, keys.getValue(provider)::read) { terms }
+    private val clients = AiProvider.entries.associateWith(::personalClient).toMutableMap()
     val account = googleAccount(context)
     val hasEndpoint get() = account?.endpoint != null
     var user by mutableStateOf(account?.user)
@@ -127,6 +132,7 @@ internal class LunaAccess(context: Context) {
         if (token.isNotEmpty()) {
             val provider = requireNotNull(source.personal)
             withContext(Dispatchers.IO) { keys.getValue(provider).save(token) }
+            clients[provider] = personalClient(provider)
             saved = saved + provider
         }
         if (source != selection || token.isNotEmpty()) keyVersion++
@@ -146,6 +152,7 @@ internal class LunaAccess(context: Context) {
 
     suspend fun forget(source: AiProvider) {
         withContext(Dispatchers.IO) { keys.getValue(source).remove() }
+        clients[source] = personalClient(source)
         saved = saved - source
         if (source == selection.personal) {
             enabled = false
@@ -156,7 +163,9 @@ internal class LunaAccess(context: Context) {
 }
 
 @Composable
-internal fun LunaSettings(access: LunaAccess, manageKey: Boolean = false, dismiss: () -> Unit) {
+internal fun LunaSettings(
+    access: LunaAccess, manageKey: Boolean = false, lastSources: List<TafsirSource> = emptyList(), dismiss: () -> Unit
+) {
     val ui = LocalUi.current
     // Deliberately keep a replacement key out of saved instance state and never prefill it.
     var selection by remember { mutableStateOf(access.selection) }
@@ -192,10 +201,15 @@ internal fun LunaSettings(access: LunaAccess, manageKey: Boolean = false, dismis
     }
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
+    // Full-width dialogs can measure against the entire display. Reserve the
+    // system bars and keyboard outside the surface, then cap its natural height.
+    val maxPanelHeight = (LocalConfiguration.current.screenHeightDp.dp * .80f).coerceIn(340.dp, 660.dp)
     AlertDialog(
-        modifier = Modifier.padding(horizontal = 14.dp).widthIn(max = 560.dp).fillMaxWidth(),
+        modifier = Modifier.safeDrawingPadding().padding(horizontal = 14.dp, vertical = 12.dp)
+            .widthIn(max = 560.dp).fillMaxWidth().heightIn(max = maxPanelHeight),
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
             securePolicy = SecureFlagPolicy.SecureOn
         ),
         onDismissRequest = { if (!busy) dismiss() },
@@ -280,8 +294,8 @@ internal fun LunaSettings(access: LunaAccess, manageKey: Boolean = false, dismis
                             Text(it, Modifier.padding(bottom = 10.dp), style = type.bodySmall, color = colors.error)
                         }
                     }
+                    GlossaLimits(access)
                 }
-                if (provider == null) GlossaLimits(access)
                 ChoiceRow(
                     ui(R.string.reply_language), LunaLanguage.entries, language,
                     label = { item ->
@@ -312,6 +326,9 @@ internal fun LunaSettings(access: LunaAccess, manageKey: Boolean = false, dismis
                     Text(ui(R.string.auto_notes), Modifier.weight(1f).padding(end = 8.dp),
                         style = type.labelLarge, color = colors.onSurface)
                     Switch(autoNotes, null, enabled = !busy, modifier = Modifier.scale(0.78f))
+                }
+                if (provider == null) {
+                    if (manageKey) TafsirInfo() else TafsirSources(lastSources)
                 }
                 if (manageKey && provider != null) {
                     Text(ui(R.string.api_key, provider.company), Modifier.padding(top = 8.dp), style = type.labelLarge, color = colors.onSurface)

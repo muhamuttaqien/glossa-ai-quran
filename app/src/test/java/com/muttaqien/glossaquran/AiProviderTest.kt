@@ -21,6 +21,11 @@ class AiProviderTest {
         assertThrows(IllegalArgumentException::class.java) { original.edited("Patience", "", "Updated") }
         assertThrows(IllegalArgumentException::class.java) { original.edited("Patience", "Title", "  ") }
         assertEquals("Original", original.body)
+        val legacy = original.copy(body = "Original [T1]", sources = listOf(
+            TafsirSource("T1", 30, "2:153", "2:153", "source", 0, "Excerpt")
+        ))
+        assertEquals(legacy.copy(title = "New title"), legacy.edited("Patience", "New title", "Original"))
+        assertEquals("Revised", legacy.edited("Patience", "Patience", "Revised").body)
     }
 
     @Test fun noteHeadingsHideOnlyTheSelectedVerseCitation() {
@@ -194,6 +199,21 @@ class AiProviderTest {
             CostExample.Search.amounts(AppLanguage.English, AiProvider.Claude))
     }
 
+    @Test fun verifiedLabelsStayOutOfReadingTextAndPersonalNotesRemainIntact() {
+        val source = TafsirSource("T1", 60, "1:2", "1:2", "source", 0, "نص تجريبي")
+        val sources = listOf(source, source.copy(id = "T2", workId = 40))
+        val raw = "First paragraph. [T1, T2]\n\nنص تجريبي [T1]\n\nAI reflection\nPersonal application."
+        val clean = "First paragraph.\n\nنص تجريبي\n\nAI reflection\nPersonal application."
+        assertEquals(clean, raw.withoutSourceLabels(sources, validate = true))
+        assertEquals(clean, raw.withoutSourceLabels(sources))
+        assertEquals(raw, raw.withoutSourceLabels(emptyList()))
+        val custom = "My [T1] example [2:255] [T5]"
+        assertEquals(custom, custom.withoutSourceLabels(sources))
+        for (bad in listOf("No source", "Missing [T1]", "Wrong [T1, T3]", "Fake [T4.1] [T1, T2]")) {
+            assertTrue(runCatching { bad.withoutSourceLabels(sources, validate = true) }.isFailure)
+        }
+    }
+
     @Test fun hostedEvidenceSurvivesEditingAndBackupButNeverEntersTheNextPrompt() = runBlocking {
         val chapter = Surah(1, "Al-Faatiha", "", 7, "")
         val verse = Ayah(2, 2, 1, 1, "", "", "")
@@ -211,6 +231,8 @@ class AiProviderTest {
             client.answer(chapter, verse, LunaLanguage.English, history, "What does it mean?", false).toList().single()
         val reply = answer()
         assertEquals(listOf(reference), reply.sources)
+        assertEquals("This is a test.", reply.answer)
+        assertEquals(reply.answer, reply.toNote(chapter, 2, true, "Fallback")?.body)
         val note = requireNotNull(reply.toNote(chapter, 2, true, "Fallback")).edited("Reading", "Title", "Updated")
         val output = ByteArrayOutputStream()
         NotesBackup.write(output, sequenceOf(note))
@@ -223,6 +245,7 @@ class AiProviderTest {
         }
         answer(listOf(LunaTurn("What?", reply.answer, reply.sources)))
         assertFalse(calls.last().sent.toString("UTF-8").contains(reference.excerpt))
+        assertFalse(calls.last().sent.toString("UTF-8").contains("[T1]"))
         result.put("answer", "This is a test. [T2]")
         assertTrue(runCatching { answer() }.isFailure)
         result.put("answer", "I could not find enough support.").put("grounding", "insufficient")
@@ -354,9 +377,20 @@ class AiProviderTest {
         }
     }
 
+    @Test fun twoQuestionTopicsKeepTheirOrderAndLegacyArraysCannotShowAThirdOption() {
+        fun suggestions(data: String) = completedReply(
+            """{"answer":"Answer","follow_ups":$data}""", listOf("Asked?")).followUps
+        assertEquals(listOf("Apa pesan utamanya?", "Mengapa bentuk kata ini?"),
+            suggestions("""{"arabic_wording":"Mengapa bentuk kata ini?","main_message":"Apa pesan utamanya?"}"""))
+        assertEquals(listOf("What lesson?", "Why this verb?"),
+            suggestions("""["What lesson?", "Why this verb?", "Another?"]"""))
+        assertEquals(listOf("Why?"), suggestions("""["Asked?", "Why?", "Why?"]"""))
+        assertTrue(suggestions("""{"main_message":"Asked?", "arabic_wording":false}""").isEmpty())
+    }
+
     @Test fun eachProviderTestsTheKeySearchesAndAnswersWithTheSameContext() = runBlocking {
         val data = """{"matches":[{"ref":"2:153","cue":"استعينوا بالصبر والصلاة"}]}"""
-        val reply = """{"answer":"Patience brings peace.","follow_ups":["Why?","Why?","How?"],"save_as_note":true,"note_title":"Patience"}"""
+        val reply = """{"answer":"Patience brings peace.","follow_ups":{"arabic_wording":"Why use this verb form?","main_message":"How does patience help?"},"save_as_note":true,"note_title":"Patience"}"""
         for ((provider, key) in keys) {
             val calls = mutableListOf<FakeConnection>()
             val client = LunaClient(provider, { key }, { url ->
@@ -380,12 +414,14 @@ class AiProviderTest {
                 precedingArabic = listOf("before1", "before2"), followingArabic = listOf("after1", "after2"))
             val turns = listOf(LunaTurn("prior", "The main message is patience."))
             val responses = client.answer(chapter, ayah, LunaLanguage.English, turns, "What is the message?", true).toList()
-            assertEquals(LunaReply("Patience brings peace.", listOf("Why?", "How?"), "Patience"), responses.single())
+            assertEquals(LunaReply("Patience brings peace.", listOf("How does patience help?", "Why use this verb form?"), "Patience"), responses.single())
             val chat = calls.last().sent.toString("UTF-8")
-            for (term in listOf("selected", "2:19", "2:23", "before1", "after2", "prior", "translationEN", "follow_ups")) {
+            for (term in listOf("selected", "2:19", "2:23", "before1", "after2", "prior", "translationEN", "follow_ups", "main_message", "arabic_wording")) {
                 assertTrue(term, chat.contains(term))
             }
             assertFalse(chat.contains("translationID"))
+            assertTrue(chat.contains("everyday language"))
+            assertTrue(chat.contains("without direct quotations"))
             val body = JSONObject(chat)
             when (provider) {
                 AiProvider.OpenAI -> assertFalse(body.getBoolean("store"))
@@ -398,7 +434,9 @@ class AiProviderTest {
                     assertEquals("application/json", body.getJSONObject("generationConfig").getString("responseMimeType"))
                 }
             }
-            client.answer(chapter, ayah, LunaLanguage.English, turns, "Explain the Arabic wording.", false).toList()
+            val disabled = client.answer(chapter, ayah, LunaLanguage.English, turns,
+                "Explain the Arabic wording.", false).toList()
+            assertTrue(disabled.single().followUps.isEmpty())
             val grammar = calls.last().sent.toString("UTF-8")
             assertFalse(grammar.contains("translationEN"))
             assertFalse(grammar.contains("The main message is patience."))

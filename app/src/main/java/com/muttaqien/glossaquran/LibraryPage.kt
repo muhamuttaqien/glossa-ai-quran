@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -14,10 +15,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
@@ -26,10 +28,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+
+private enum class LibrarySection(val label: Int) {
+    Notes(R.string.notes), Bookmarks(R.string.bookmark_settings)
+}
+
+// Only reserve space when a partially scrolled header would otherwise jump
+// as a longer section gives way to a shorter one.
+internal fun libraryBodyMinimumPx(availableHeight: Int, headerOffset: Int, headerHeight: Int): Int =
+    if (headerOffset >= 0) 0 else (availableHeight - (headerHeight + headerOffset)).coerceAtLeast(0)
 
 private val selectedVerseSaver = listSaver<VerseReference?, Int>(
     save = { if (it == null) emptyList() else listOf(it.surah, it.ayah) },
@@ -48,16 +61,9 @@ internal fun LibraryPage(
     notes: StudyNotes, bookmarks: Set<String>, surahs: List<Surah>, modifier: Modifier,
     readingHeader: @Composable () -> Unit, open: (Surah, Int) -> Unit
 ) {
-    val ui = LocalUi.current
-    val colors = MaterialTheme.colorScheme
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-    val lists = rememberSaveableStateHolder()
-    val header: @Composable () -> Unit = {
-        Column {
-            readingHeader()
-            LibraryFilter(tab) { tab = it }
-        }
-    }
+    var section by rememberSaveable { mutableStateOf(LibrarySection.Notes) }
+    val listState = rememberLazyListState()
+    var minimumBody by remember { mutableStateOf(0.dp) }
     val revision by notes.revision.collectAsState()
     var selected by rememberSaveable(stateSaver = selectedVerseSaver) { mutableStateOf<VerseReference?>(null) }
     val ref = selected
@@ -65,8 +71,8 @@ internal fun LibraryPage(
     var groups by remember { mutableStateOf<List<NoteGroup>?>(null) }
     var entries by remember(ref) { mutableStateOf<List<StudyNote>?>(null) }
     var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(tab, ref, revision, retry) {
-        if (tab != 1) return@LaunchedEffect
+    LaunchedEffect(section, ref, revision, retry) {
+        if (section != LibrarySection.Notes) return@LaunchedEffect
         failed = false
         try {
             if (ref == null) groups = notes.groups()
@@ -130,56 +136,118 @@ internal fun LibraryPage(
         }
         return
     }
-    lists.SaveableStateProvider(tab) {
-        if (tab == 0) BookmarkList(bookmarks, surahs, modifier, header, open)
-        else LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 12.dp)) {
-            item("readingHeader") { header() }
-            if (failed) item { NotesRetry { retry++ } }
-            else if (groups == null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-            else if (groups.isNullOrEmpty()) item {
-                Text(ui(R.string.no_notes), Modifier.padding(horizontal = 22.dp, vertical = 16.dp),
-                    color = colors.onSurfaceVariant)
+    // Measuring just a header and a loading row would discard a restored list position.
+    if (section == LibrarySection.Notes && groups == null && !failed &&
+        listState.layoutInfo.totalItemsCount == 0 &&
+        (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0)) {
+        Box(modifier.fillMaxWidth()) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+        return
+    }
+    val ui = LocalUi.current
+    val density = LocalDensity.current
+    val saved = remember(bookmarks, surahs) { bookmarkEntries(bookmarks, surahs) }
+    val noteGroups = groups
+    // Both sections share the same scrolling header, just like Surah and Juz.
+    LazyColumn(modifier.fillMaxWidth(), state = listState, contentPadding = PaddingValues(bottom = 12.dp)) {
+        item("readingHeader") {
+            Column {
+                readingHeader()
+                LibraryFilter(section) { next ->
+                    if (next != section) {
+                        val layout = listState.layoutInfo
+                        val header = layout.visibleItemsInfo.firstOrNull { it.key == "readingHeader" }
+                        minimumBody = if (header == null) 0.dp else with(density) {
+                            libraryBodyMinimumPx(
+                                layout.viewportEndOffset - layout.afterContentPadding, header.offset, header.size
+                            ).toDp()
+                        }
+                        section = next
+                    }
+                }
             }
-            items(groups.orEmpty(), key = { it.ref.surah * 1000 + it.ref.ayah }) { group ->
+        }
+        when (section) {
+            LibrarySection.Notes -> libraryRows(
+                if (failed) emptyList() else noteGroups.orEmpty(), minimumBody,
+                key = { it.ref.surah * 1000 + it.ref.ayah },
+                empty = {
+                    when {
+                        failed -> NotesRetry { retry++ }
+                        noteGroups == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                        else -> EmptyLibrary(ui(R.string.no_notes))
+                    }
+                }
+            ) { group ->
                 val verse = group.ref
                 LibraryVerseRow(surahs[verse.surah - 1], verse.ayah, onClick = { selected = verse }) {
                     Text(
                         String.format(Locale.forLanguageTag(ui.language.tag), "%d", group.count),
                         Modifier.clearAndSetSemantics { text = AnnotatedString(ui(R.string.notes_count, group.count)) },
-                        style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     NextChevron()
                 }
+            }
+            LibrarySection.Bookmarks -> libraryRows(
+                saved, minimumBody, key = { "${it.first.number}:${it.second}" },
+                empty = { EmptyLibrary(ui(R.string.no_bookmarks)) }
+            ) { (surah, ayah) ->
+                LibraryVerseRow(surah, ayah, onClick = { open(surah, ayah) }) { BookmarkRibbon() }
             }
         }
     }
 }
 
+// Only group rows that fit within one viewport. Long lists stay lazy.
+private fun <T> LazyListScope.libraryRows(
+    rows: List<T>, minimumBody: Dp, key: (T) -> Any,
+    empty: @Composable () -> Unit, row: @Composable (T) -> Unit
+) {
+    if (rows.isEmpty() || LibraryRowMinHeight * rows.size < minimumBody) {
+        item {
+            Column(Modifier.fillMaxWidth().heightIn(min = minimumBody)) {
+                if (rows.isEmpty()) empty() else rows.forEach { row(it) }
+            }
+        }
+    } else {
+        items(rows, key = key) { row(it) }
+    }
+}
+
 @Composable
-private fun LibraryFilter(selected: Int, onSelect: (Int) -> Unit) {
+private fun EmptyLibrary(message: String) {
+    Text(message, Modifier.padding(horizontal = 22.dp, vertical = 16.dp),
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun LibraryFilter(selected: LibrarySection, onSelect: (LibrarySection) -> Unit) {
     val ui = LocalUi.current
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(50)
+    // Row mirrors in Arabic. Keep Notes physically on the left in every locale.
+    val sections = if (LocalLayoutDirection.current == LayoutDirection.Rtl)
+        LibrarySection.entries.asReversed() else LibrarySection.entries
     Row(
         Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 6.dp)
             .background(colors.surfaceVariant, shape).padding(3.dp).selectableGroup(),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        listOf(R.string.bookmark_settings, R.string.notes).forEachIndexed { index, label ->
-            val active = selected == index
+        sections.forEach { section ->
+            val active = selected == section
             val fill by animateColorAsState(
                 if (active) colors.surfaceBright else colors.surfaceBright.copy(alpha = 0f),
                 label = "Library selection"
             )
             Text(
-                ui(label),
+                ui(section.label),
                 Modifier.weight(1f).clip(shape)
                     .background(fill)
-                    .selectable(active, role = Role.RadioButton) { onSelect(index) }
+                    .selectable(active, role = Role.RadioButton) { onSelect(section) }
                     .heightIn(min = 48.dp).wrapContentHeight().padding(horizontal = 8.dp, vertical = 6.dp),
                 color = if (active) colors.onSurface else colors.onSurfaceVariant,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center
             )
         }
@@ -201,6 +269,7 @@ private fun NoteCard(
     val ui = LocalUi.current
     val topic = remember(note.title, surah) { note.topic(surah) }
     val heading = topic.ifBlank { ui(R.string.note_fallback) }
+    val body = remember(note.body, note.sources) { note.body.withoutSourceLabels(note.sources) }
     val scope = rememberCoroutineScope()
     val type = MaterialTheme.typography
     val colors = MaterialTheme.colorScheme
@@ -240,7 +309,7 @@ private fun NoteCard(
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(text = { Text(ui(R.string.note_edit)) }, onClick = {
                             menu = false
-                            change(NoteDraft(note.id, heading, note.body))
+                            change(NoteDraft(note.id, heading, body))
                         })
                         DropdownMenuItem(text = { Text(ui(R.string.note_delete)) }, onClick = {
                             menu = false
@@ -255,7 +324,7 @@ private fun NoteCard(
             }
             Column(Modifier.padding(horizontal = 18.dp)) {
                 HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 12.dp), color = colors.outlineVariant)
-                LunaAnswer(note.body)
+                LunaAnswer(body)
                 TafsirSources(note.sources, original = true)
             }
         }
