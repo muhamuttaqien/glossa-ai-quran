@@ -211,6 +211,7 @@ test('chat and daily get commentary as context for a connected explanation in on
     assert.equal(request.input.at(-1).content, body.question);
     assert.match(request.instructions, /80–130 words/);
     assert.match(request.instructions, /everyday language/);
+    assert.match(request.instructions, /without direct quotations/);
     assert.match(request.instructions, /Indonesian/);
     assert.doesNotMatch(request.instructions, /brief claims|entire reply concise/);
     const paragraphs = ['First idea. An explanation.', 'A related detail. Its significance.'];

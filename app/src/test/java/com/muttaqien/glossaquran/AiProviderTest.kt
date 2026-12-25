@@ -405,6 +405,7 @@ class AiProviderTest {
             }
             assertFalse(chat.contains("translationID"))
             assertTrue(chat.contains("everyday language"))
+            assertTrue(chat.contains("without direct quotations"))
             val body = JSONObject(chat)
             when (provider) {
                 AiProvider.OpenAI -> assertFalse(body.getBoolean("store"))
