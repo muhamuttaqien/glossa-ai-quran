@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -222,7 +224,9 @@ private fun DailyAyahDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(label, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                    DailyCloseButton(close)
+                    IconButton(onClick = close) {
+                        Icon(Icons.Filled.Close, ui(R.string.daily_close), Modifier.size(20.dp))
+                    }
                 }
                 HorizontalDivider()
                 if (studyAyah != null) {
