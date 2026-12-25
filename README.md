@@ -71,6 +71,8 @@ Review the [privacy and usage notes](docs/reader.md#glossa-ai-for-personal-use) 
 
 ## Build and test
 
+The Android application ID and namespace are `com.muttaqien.glossaquran`. This build installs alongside earlier test builds that used a different ID. Before removing the old app, export bookmarks under **Settings → Bookmarks**, restore them in the new app and verify the list. Configure personal API keys and download offline audio again on the new installation.
+
 Use Android Studio with JDK 17 and Android SDK 35. Run `app` in Android Studio or build from the repository root.
 
 ```sh
