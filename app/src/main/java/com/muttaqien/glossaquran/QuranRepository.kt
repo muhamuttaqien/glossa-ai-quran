@@ -257,10 +257,14 @@ class QuranRepository(private val context: Context) {
     }
 
     // Resolve the daily verse locally, even when translations have not been cached.
-    internal suspend fun dailyAyah(topic: DailyTopic, seed: Long, day: Long) = withContext(Dispatchers.IO) {
-        val pick = context.assets.open("daily_ayah.csv").bufferedReader().useLines { rows ->
+    internal suspend fun dailyPick(topic: DailyTopic, seed: Long, day: Long) = withContext(Dispatchers.IO) {
+        context.assets.open("daily_ayah.csv").bufferedReader().useLines { rows ->
             pickDailyAyah(rows, topic, seed, day)
         }
+    }
+
+    internal suspend fun dailyAyah(topic: DailyTopic, seed: Long, day: Long) = withContext(Dispatchers.IO) {
+        val pick = dailyPick(topic, seed, day)
         val ref = pick.ref
         val numbers = verseNumbers(ref.surah)
         require(ref.ayah in 1..numbers.count())

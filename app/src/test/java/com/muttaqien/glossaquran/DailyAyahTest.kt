@@ -1,10 +1,41 @@
 package com.muttaqien.glossaquran
 
 import java.io.File
+import java.time.ZonedDateTime
 import org.junit.Assert.*
 import org.junit.Test
 
 class DailyAyahTest {
+    @Test fun remindersFollowLocalCalendarAndCustomTime() {
+        val now = ZonedDateTime.parse("2026-12-31T04:59:00+09:00[Asia/Tokyo]")
+        val morning = now.plusMinutes(1)
+        assertEquals(300, DEFAULT_REMINDER_MINUTE)
+        assertEquals(morning, nextReminder(now, DEFAULT_REMINDER_MINUTE, -1))
+        assertEquals(morning.plusDays(1), nextReminder(morning, DEFAULT_REMINDER_MINUTE, -1))
+        assertEquals(now.toLocalDate().plusDays(1).atStartOfDay(now.zone), nextReminder(now, 0, -1))
+        val jakarta = now.withZoneSameInstant(java.time.ZoneId.of("Asia/Jakarta"))
+        assertEquals(jakarta.withHour(18).withMinute(32), nextReminder(jakarta, 18 * 60 + 32, -1))
+    }
+
+    @Test fun remindersRejectOldDatesOldTimesAndSecondDeliveries() {
+        val now = ZonedDateTime.parse("2026-02-06T05:23:00+07:00[Asia/Jakarta]")
+        val alarm = now.withMinute(0).toInstant().toEpochMilli()
+        val today = now.toLocalDate().toEpochDay()
+        assertTrue(reminderDue(now, alarm, 300, today - 1))
+        assertFalse(reminderDue(now, alarm, 301, today - 1))
+        assertFalse(reminderDue(now, alarm, 300, today))
+        assertFalse(reminderDue(now.plusDays(1), alarm, 300, today))
+        assertFalse(reminderDue(now.minusHours(1), alarm, 300, today - 1))
+        assertEquals(now.plusDays(1).withHour(8).withMinute(0), nextReminder(now, 480, today))
+    }
+
+    @Test fun remindersKeepTheirLocalHourAcrossDaylightSavingChanges() {
+        val spring = ZonedDateTime.parse("2026-03-07T05:00:00-05:00[America/New_York]")
+        val fall = ZonedDateTime.parse("2026-10-31T05:00:00-04:00[America/New_York]")
+        assertEquals(spring.plusHours(23), nextReminder(spring, 300, -1))
+        assertEquals(fall.plusHours(25), nextReminder(fall, 300, -1))
+    }
+
     private val rows = File("src/main/assets/daily_ayah.csv").readLines()
 
     @Test fun dailyPreviewCannotReplaceContinueReadingEvenOnTheSamePage() {

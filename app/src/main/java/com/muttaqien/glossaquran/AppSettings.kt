@@ -135,15 +135,19 @@ internal class UiStrings(private val resources: Resources, val language: AppLang
 
 internal val LocalUi = staticCompositionLocalOf<UiStrings> { error("Missing app language") }
 
+internal fun localizedUi(context: Context, language: AppLanguage): UiStrings {
+    val localized = Configuration(context.resources.configuration).apply {
+        setLocale(Locale.forLanguageTag(language.tag))
+    }
+    return UiStrings(context.createConfigurationContext(localized).resources, language)
+}
+
 @Composable
 internal fun AppTheme(theme: ReadingTheme, language: AppLanguage, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val ui = remember(context, configuration, language) {
-        val localized = Configuration(configuration).apply {
-            setLocale(Locale.forLanguageTag(language.tag))
-        }
-        UiStrings(context.createConfigurationContext(localized).resources, language)
+        localizedUi(context, language)
     }
     val direction = if (language == AppLanguage.Arabic) LayoutDirection.Rtl else LayoutDirection.Ltr
     CompositionLocalProvider(LocalUi provides ui, LocalLayoutDirection provides direction) {
@@ -218,6 +222,8 @@ internal fun AppSettingsPage(
                 }
                 SettingsGroup(ui(R.string.reading)) {
                     DailyTopicSetting(settings)
+                    HorizontalDivider(color = colors.outlineVariant)
+                    DailyReminderSetting(settings)
                     HorizontalDivider(color = colors.outlineVariant)
                     Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { audio = true }
                         .heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -333,6 +339,7 @@ private fun CostEstimationSetting(provider: AiProvider) {
 private fun DailyTopicSetting(settings: AppPreferences) {
     val ui = LocalUi.current
     val topic = settings.dailyTopic
+    val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     var choosing by rememberSaveable { mutableStateOf(false) }
     Row(
@@ -356,7 +363,10 @@ private fun DailyTopicSetting(settings: AppPreferences) {
                         val selected = option == topic
                         Row(
                             Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton) {
-                                settings.chooseDailyTopic(option)
+                                if (topic != option) {
+                                    settings.chooseDailyTopic(option)
+                                    DailyReminder(context).dismiss()
+                                }
                                 choosing = false
                             }.heightIn(min = 48.dp),
                             verticalAlignment = Alignment.CenterVertically

@@ -94,7 +94,8 @@ private data class DailySelection(val topic: DailyTopic, val seed: Long, val day
 @Composable
 internal fun rememberDailyAyahBanner(
     repository: QuranRepository, settings: AppPreferences, surahs: List<Surah>,
-    downloads: AudioDownloads, reciter: Reciter, luna: LunaAccess
+    downloads: AudioDownloads, reciter: Reciter, luna: LunaAccess,
+    openDaily: Boolean, dailyOpened: () -> Unit
 ): @Composable () -> Unit {
     // Own this state above the three lazy lists. Changing tabs or recycling the
     // first row must never restart the daily lookup or show a temporary label.
@@ -103,6 +104,12 @@ internal fun rememberDailyAyahBanner(
     val seed = settings.dailySeed
     var openedDay by rememberSaveable(topic.key) { mutableStateOf<Long?>(null) }
     val today = localDay()
+    LaunchedEffect(openDaily) {
+        if (openDaily) {
+            openedDay = ZonedDateTime.now().toLocalDate().toEpochDay()
+            dailyOpened()
+        }
+    }
     val day = openedDay ?: today
     val selection = remember(topic, seed, day) { DailySelection(topic, seed, day) }
     var verse by remember(selection) { mutableStateOf<Pair<DailyPick, String>?>(null) }

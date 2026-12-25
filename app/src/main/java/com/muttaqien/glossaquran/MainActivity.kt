@@ -241,6 +241,12 @@ internal fun readerPalette(theme: ReadingTheme) = when (theme) {
 
 class MainActivity : ComponentActivity() {
     private val volumeNavigation = VolumeNavigation()
+    private var openDaily by mutableStateOf(false)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == OPEN_DAILY) openDaily = true
+    }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
         volumeNavigation.handle(event.keyCode, event.action, event.repeatCount) || super.dispatchKeyEvent(event)
@@ -250,13 +256,19 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val reminder = DailyReminder(applicationContext)
+        if (reminder.enabled) reminder.schedule(restoreOnly = true)
+        openDaily = savedInstanceState == null && intent.action == OPEN_DAILY &&
+            intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
         // Keep the launch artwork out of the running activity, including during transitions.
         window.setBackgroundDrawableResource(android.R.color.black)
         val repository = QuranRepository(applicationContext)
         setContent {
             val settings = remember { AppPreferences(applicationContext) }
             AppTheme(settings.theme, settings.language) {
-                QuranApp(repository, player, settings, window, downloads, volumeNavigation)
+                QuranApp(repository, player, settings, window, downloads, volumeNavigation, openDaily) {
+                    openDaily = false
+                }
             }
         }
     }
@@ -271,7 +283,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun QuranApp(
     repository: QuranRepository, player: VersePlayer,
-    settings: AppPreferences, window: Window, downloads: AudioDownloads, volumeNavigation: VolumeNavigation
+    settings: AppPreferences, window: Window, downloads: AudioDownloads, volumeNavigation: VolumeNavigation,
+    openDaily: Boolean, dailyOpened: () -> Unit
 ) {
     val ui = LocalUi.current
     val night = settings.theme == ReadingTheme.Dark
@@ -667,7 +680,12 @@ private fun QuranApp(
     }
 
     val dailyBanner: @Composable () -> Unit = if (surahs.isEmpty()) ({}) else
-        rememberDailyAyahBanner(repository, settings, surahs, downloads, reciter, luna)
+        rememberDailyAyahBanner(repository, settings, surahs, downloads, reciter, luna, openDaily) {
+            if (selected != null) backToIndex()
+            showSettings = false
+            if (searchInput != null) closeSearch()
+            dailyOpened()
+        }
     // Retain complete results only for the current search, including a visit to the reader.
     val searchResults = remember(searchInput, language, luna.keyVersion, luna.enabled) { SearchResults() }
     val reading = selected != null && !showSettings
