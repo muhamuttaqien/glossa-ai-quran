@@ -52,6 +52,7 @@
     <string name="tour_skip">تخطّي</string>
     <string name="tour_next">التالي</string>
     <string name="tour_done">تم</string>
+    <string name="tour_intro">يساعدك Glossa AI على قراءة القرآن وفهمه. اقرأ ترجمات معاني الآيات، واستمع إلى التلاوات، وضع علامة على أي آية للرجوع إليها.</string>
     <string name="tour_daily">اضغط على بطاقة آية اليوم للاستماع إلى الآية وقراءة ترجمتها. اختر Glossa AI لاستكشاف صلتها بموضوع اليوم.</string>
     <string name="tour_search">افتح البحث واضغط على ⁦G.⁩ للبحث بالمعنى. جرّب كتابة «%1$s» ثم اضغط على زر البحث.</string>
     <string name="tour_chat">اضغط مطولًا على آية في المصحف، ثم افتح تبويب Glossa AI واسأل «ما الرسالة الأساسية لهذه الآية؟»</string>

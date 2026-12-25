@@ -8,7 +8,7 @@ Read the 604-page Madinah Mushaf in Uthmani script, following the Hafs reading f
 
 A fresh launch opens with a 6.5-second ta’awudh by Mishary Al-Afasy, bundled for offline playback. Returning to the app or opening a daily notification skips the introduction.
 
-A short, skippable tour introduces Ayah of the Day, AI Search and Ayah Chat. Replay it from **Settings → About Glossa AI → Glossa AI tour**.
+The four-step tour starts with translations, recitations and bookmarks, then introduces Ayah of the Day, AI Search and Ayah Chat. Replay it from **Settings → About Glossa AI → Glossa AI tour**.
 
 ## Three ways to use Glossa AI
 
