@@ -47,6 +47,7 @@
     <string name="about_body">Baca Mushaf Madinah, dengarkan murotal, dan pelajari setiap ayat melalui terjemahan, catatan tata bahasa, dan Glossa AI.</string>
     <string name="github_unavailable">GitHub tidak dapat dibuka. Pastikan peramban tersedia.</string>
     <string name="version">Versi %1$s</string>
+    <string name="release_date">Dirilis pada 1 Ramadan 1448 H</string>
     <string name="index_caption">EDISI AL-QUR\'AN</string>
     <string name="surah_tab">SURAH</string>
     <string name="juz_tab">JUZ</string>

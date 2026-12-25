@@ -47,6 +47,7 @@
     <string name="about_body">Read the Madinah Mushaf, listen to recitations and explore each ayah with translations, grammar notes and Glossa AI.</string>
     <string name="github_unavailable">Cannot open GitHub. Check that a browser is available.</string>
     <string name="version">Version %1$s</string>
+    <string name="release_date">Released on 1 Ramadan 1448 H</string>
     <string name="index_caption">QUR\'AN VERSION</string>
     <string name="surah_tab">SURAH</string>
     <string name="juz_tab">JUZ</string>

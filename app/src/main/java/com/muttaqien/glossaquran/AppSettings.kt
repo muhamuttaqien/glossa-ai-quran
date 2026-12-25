@@ -258,6 +258,8 @@ internal fun AppSettingsPage(
                     Text(ui(R.string.about_body), style = type.bodyMedium, lineHeight = 22.sp)
                     Text(ui(R.string.version, version), Modifier.padding(top = 10.dp),
                         style = type.bodySmall, color = colors.onSurfaceVariant)
+                    Text(ui(R.string.release_date), Modifier.padding(top = 2.dp),
+                        style = type.bodySmall, color = colors.onSurfaceVariant)
                     HorizontalDivider(Modifier.padding(top = 12.dp), color = colors.outlineVariant)
                     Row(
                         Modifier.fillMaxWidth().clickable(role = Role.Button) {
