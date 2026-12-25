@@ -144,19 +144,20 @@ internal fun ArabicStarterPanel(onDismiss: () -> Unit) {
                     StarterLessonPage(starterLessons[index])
                 }
                 HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = colors.outlineVariant)
-                StarterNavigation(pager)
+                StarterNavigation(pager, onDone = onDismiss)
             }
         }
     }
 }
 
 @Composable
-private fun StarterNavigation(pager: PagerState) {
+private fun StarterNavigation(pager: PagerState, onDone: () -> Unit) {
     val ui = LocalUi.current
     val colors = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
     val current = pager.settledPage
     val count = pager.pageCount
+    val last = current == count - 1
     val progress = ui(R.string.starter_progress, current + 1, count)
     fun goTo(index: Int) {
         if (index !in 0 until count || pager.isScrollInProgress) return
@@ -179,11 +180,14 @@ private fun StarterNavigation(pager: PagerState) {
             }
             Spacer(Modifier.width(4.dp))
             Button(
-                enabled = current < count - 1, onClick = { goTo(current + 1) },
+                onClick = {
+                    if (!last) goTo(current + 1)
+                    else if (!pager.isScrollInProgress && pager.settledPage == current) onDone()
+                },
                 colors = ButtonDefaults.buttonColors(containerColor = colors.actionFill),
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
             ) {
-                Text(ui(R.string.tour_next))
+                Text(ui(if (last) R.string.tour_done else R.string.tour_next))
             }
         }
     }
