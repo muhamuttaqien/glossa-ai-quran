@@ -11,6 +11,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.onEmpty
 import kotlinx.coroutines.flow.flow
@@ -176,17 +177,13 @@ class QuranRepository(private val context: Context) {
             return@flow
         }
         require(kind == SearchKind.Translation)
-        searchLock.withLock {
-            savedTranslations()?.let {
-                emit(it)
-                return@withLock
-            }
-            translationSearch(chapters, { savedChapters(chapters) }) { id ->
+        sharedTranslationSearch(searchLock, ::savedTranslations, { savedChapters(chapters) }) { cached ->
+            translationSearch(chapters, cached) { id ->
                 fetchEdition(id, chapters, requireSaved = false)
-            }.collect { ready ->
-                if (ready.complete) translationIndex = ready
-                emit(ready)
             }
+        }.collect { ready ->
+            if (ready.complete) translationIndex = ready
+            emit(ready)
         }
     }.flowOn(Dispatchers.IO)
 
@@ -233,20 +230,23 @@ class QuranRepository(private val context: Context) {
     }
 
     // Share the same validated files with search. A retry skips any successful edition.
-    internal suspend fun downloadTranslations() = withContext(Dispatchers.IO) {
+    internal suspend fun downloadTranslations(connect: (String) -> HttpURLConnection) = withContext(Dispatchers.IO) {
         searchLock.withLock {
             if (translationsReady()) return@withLock
             val chapters = surahs()
             translationIndex = coroutineScope {
-                val en = async { fetchEdition("en.sahih", chapters) }
-                val id = async { fetchEdition("id.indonesian", chapters) }
+                val en = async { fetchEdition("en.sahih", chapters, connect = connect) }
+                val id = async { fetchEdition("id.indonesian", chapters, connect = connect) }
                 SearchIndex(chapters, english = en.await(), indonesian = id.await())
             }
         }
     }
 
-    private suspend fun fetchEdition(identifier: String, chapters: List<Surah>, requireSaved: Boolean = true) =
-        translations.fetch("quran/$identifier", "search-$identifier.json",
+    private suspend fun fetchEdition(
+        identifier: String, chapters: List<Surah>, requireSaved: Boolean = true,
+        connect: ((String) -> HttpURLConnection)? = null
+    ) =
+        translations.fetch("quran/$identifier", "search-$identifier.json", download = connect,
             timeoutMillis = 30_000L, onUnsaved = { book, failure ->
                 // Search can use verified results in memory, but never promise offline access.
                 if (requireSaved) throw failure
@@ -278,8 +278,22 @@ class QuranRepository(private val context: Context) {
             indonesian = TranslationBook(source.translatorId, id, savedEdition = false))
     }
 
+    internal suspend fun savedTranslationSurahs(): Set<Int> = withContext(Dispatchers.IO) {
+        if (translationsReady()) return@withContext (1..114).toSet()
+        val saved = mutableSetOf<Int>()
+        for (chapter in surahs()) {
+            currentCoroutineContext().ensureActive()
+            val number = chapter.number
+            val numbers = verseNumbers(number)
+            if (translations.read("chapter-bilingual-$number.json") {
+                    chapterTranslations(it, number, numbers)
+                } != null) saved.add(number)
+        }
+        saved
+    }
+
     internal suspend fun prepareOfflineChapter(number: Int, connect: (String) -> HttpURLConnection) = withContext(Dispatchers.IO) {
-        if (savedTranslations() != null) return@withContext
+        if (translationsReady()) return@withContext
         fetchChapter(number, download = connect)
         Unit
     }
@@ -317,7 +331,7 @@ class QuranRepository(private val context: Context) {
 
     suspend fun chapter(surah: Int): Chapter = withContext(Dispatchers.IO) {
         require(surah in 1..114)
-        recent.get(surah) { localChapter(surah) ?: fetchChapter(surah) }
+        recent.get(surah, { localChapter(surah) }) { fetchChapter(surah) }
     }
 
     // A quick share may target another surah on the same page. Never start a
@@ -380,6 +394,24 @@ class QuranRepository(private val context: Context) {
                 pair.indonesian[i], pair.english[i])
         }
         return Chapter(verses, pair.translatorId, pair.translatorEn)
+    }
+}
+
+// A background sync can hold the network lock for seconds. Show local hits
+// immediately and reuse the completed editions once that writer releases it.
+internal fun sharedTranslationSearch(
+    lock: Mutex, restored: suspend () -> SearchIndex?, cached: suspend () -> SearchIndex?,
+    refresh: (suspend () -> SearchIndex?) -> Flow<SearchIndex>
+): Flow<SearchIndex> = flow {
+    val preview = if (lock.isLocked) restored() ?: cached() else null
+    if (preview != null) {
+        emit(preview)
+        if (preview.complete) return@flow
+    }
+    lock.withLock {
+        val ready = restored()
+        if (ready != null) emit(ready)
+        else emitAll(refresh { preview ?: cached() })
     }
 }
 

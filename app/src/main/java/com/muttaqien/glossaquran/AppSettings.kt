@@ -44,8 +44,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
 import java.util.Locale
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 
 private const val REPOSITORY_URL = "https://github.com/muhamuttaqien/glossa-ai-quran"
 
@@ -185,7 +183,7 @@ internal fun AppTheme(theme: ReadingTheme, language: AppLanguage, content: @Comp
 @Composable
 internal fun AppSettingsPage(
     settings: AppPreferences, luna: LunaAccess, back: () -> Unit,
-    repository: QuranRepository, onTranslationsReady: () -> Unit,
+    mushaf: MushafDownloads,
     openTour: () -> Unit,
     bookmarkActions: @Composable () -> Unit,
     audioPage: @Composable (close: () -> Unit) -> Unit
@@ -256,7 +254,7 @@ internal fun AppSettingsPage(
                     HorizontalDivider(color = colors.outlineVariant)
                     DailyReminderSetting(settings)
                     HorizontalDivider(color = colors.outlineVariant)
-                    OfflineTranslations(repository, onTranslationsReady)
+                    OfflineMushaf(mushaf)
                     HorizontalDivider(color = colors.outlineVariant)
                     Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { audio = true }
                         .heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -476,52 +474,6 @@ internal fun <T> ChoiceRow(
             Row {
                 choices.forEach { option(it, Modifier.weight(1f)) }
             }
-        }
-    }
-}
-
-@Composable
-private fun OfflineTranslations(repository: QuranRepository, onReady: () -> Unit) {
-    val ui = LocalUi.current
-    val scope = rememberCoroutineScope()
-    var ready by remember(repository) { mutableStateOf<Boolean?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(repository) {
-        ready = try {
-            repository.translationsReady()
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) { false }
-    }
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(ui(R.string.offline_translations), style = MaterialTheme.typography.titleSmall)
-            Text(ui(when {
-                failed -> R.string.translation_download_failed
-                ready == true -> R.string.all_translations_saved
-                else -> R.string.translation_download_hint
-            }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        if (busy || ready == null) {
-            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-        } else if (ready == false) {
-            TextButton(onClick = {
-                if (busy) return@TextButton
-                busy = true
-                failed = false
-                scope.launch {
-                    try {
-                        repository.downloadTranslations()
-                        ready = true
-                        onReady()
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        failed = true
-                    } finally { busy = false }
-                }
-            }) { Text(ui(if (failed) R.string.retry else R.string.download)) }
         }
     }
 }

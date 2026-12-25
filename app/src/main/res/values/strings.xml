@@ -24,6 +24,7 @@
     <string name="glossa_service">Google account</string>
     <string name="glossa_login">Sign in with Google in Glossa AI settings to use this service.</string>
     <string name="glossa_invited">This Google account needs an invitation to use Glossa AI API.</string>
+    <string name="glossa_generation_failed">Glossa AI could not complete this answer. This request counted toward your weekly limit.</string>
     <string name="glossa_duplicate">This request was already received. Check your remaining quota in Settings.</string>
     <string name="glossa_quota">Weekly limit reached. Check your balance in Glossa AI settings.</string>
     <string name="glossa_service_limit">The shared weekly limit has been reached.</string>
@@ -47,7 +48,7 @@
     <string name="about_body">Read the Madinah Mushaf, listen to recitations and explore the Qur’an with Glossa AI. Search by meaning, ask about an ayah and revisit insights in your Library.</string>
     <string name="github_unavailable">Cannot open GitHub. Check that a browser is available.</string>
     <string name="version">Version %1$s</string>
-    <string name="release_date">Released on 1 Ramadan 1448 H</string>
+    <string name="release_date">Released on 1 Ramadan 1448 H (Insha Allah)</string>
     <string name="tour_name">Glossa AI tour</string>
     <string name="tour_skip">Skip</string>
     <string name="tour_next">Next</string>
@@ -99,9 +100,6 @@
     <string name="unverified_ayah">Could not verify the suggested verses. Try different wording.</string>
     <string name="search_quran">Search in the Qur\'an</string>
     <string name="clear_search">Clear search</string>
-    <string name="offline_translations">Offline translations</string>
-    <string name="translation_download_hint">Save English and Indonesian for all 114 surahs.</string>
-    <string name="all_translations_saved">Both translations are available offline.</string>
     <string name="translation_download_failed">Check your connection and available storage, then try again.</string>
     <string name="loading_translation">Loading translation…</string>
     <string name="translation_missing">Translation unavailable. Check your connection and try again.</string>
@@ -191,7 +189,6 @@
     <string name="sentence_example">Example in a sentence</string>
     <string name="retry">Retry</string>
     <string name="surahs_error">Couldn\'t load surahs. Check your internet connection.</string>
-    <string name="juz_error">Couldn\'t open Juz %1$d. Try again.</string>
     <string name="chapter_error">Couldn\'t load verses. Try again.</string>
     <string name="translation_error">Couldn\'t load this page\'s translation. Try again.</string>
     <string name="audio_missing">Audio for verse %1$d is unavailable.</string>
@@ -297,7 +294,7 @@
     <string name="notes_saved">Notes backed up · %1$d</string>
     <string name="notes_added">New notes added · %1$d</string>
     <string name="tafsir_context_title">Tafsir references</string>
-    <string name="tafsir_context">Ayah Chat and Ayah of the Day draw on six tafsir works, including Ibn Kathir and Al-Tabari. The model uses its own knowledge to explain and illustrate their insights. AI Search and personal API keys do not use this collection.</string>
+    <string name="tafsir_context">Ayah Chat and Ayah of the Day draw on six tafsir works, including Ibn Kathir and Al-Tabari. AI Search and personal API keys do not use this collection.</string>
     <string name="tafsir_sources">Sources for the last answer (%1$d)</string>
     <string name="original_sources">Original sources (%1$d)</string>
     <string name="parallel_passage">Related passage · %1$s</string>

@@ -44,10 +44,9 @@ internal fun AudioDownloadsPage(
     }
     var confirmAll by remember(reciter) { mutableStateOf(false) }
     var removing by remember(reciter) { mutableStateOf<Surah?>(null) }
-    val counts by key(reciter, surahs) {
-        produceState<Map<Int, Int>?>(null, downloads.revision) {
-            value = withContext(Dispatchers.IO) { downloads.store.counts(reciter, surahs) }
-        }
+    var counts by remember(reciter, surahs) { mutableStateOf<Map<Int, Int>?>(null) }
+    LaunchedEffect(reciter, surahs, downloads.revision) {
+        counts = withContext(Dispatchers.IO) { downloads.store.counts(reciter, surahs) }
     }
     fun title(s: Surah) = if (ui.language == AppLanguage.Arabic) s.arabicName else s.name
     LaunchedEffect(wifi) { if (!wifi) confirmAll = false }
@@ -157,7 +156,7 @@ internal fun AudioDownloadsPage(
                             ) {
                                 Text(ui(when {
                                     complete -> R.string.all_audio_saved
-                                    files.isNotEmpty() -> R.string.resume_all
+                                    files.keys.any { it != 1 } -> R.string.resume_all
                                     else -> R.string.download_all
                                 }))
                             }
@@ -190,7 +189,7 @@ internal fun AudioDownloadsPage(
                                 focus.clearFocus()
                                 downloads.run(reciter, surah, repository)
                             }) { Text(ui(if (count > 0) R.string.resume_download else R.string.download)) }
-                            if (count > 0) IconButton(enabled = task == null, onClick = { removing = surah }) {
+                            if (surah.number != 1 && count > 0) IconButton(enabled = task == null, onClick = { removing = surah }) {
                                 Icon(Icons.Filled.Delete, ui(R.string.remove_audio), modifier = Modifier.size(19.dp),
                                     tint = if (task == null) colors.onSurfaceVariant else LocalContentColor.current)
                             }

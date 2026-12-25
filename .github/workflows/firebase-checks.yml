@@ -4,16 +4,13 @@ on:
     branches: [development]
     paths:
       - app/build.gradle.kts
-      - app/src/firebase/**
-      - app/src/standalone/**
-      - app/src/main/java/**/GlossaAccount.kt
-      - app/src/main/java/**/GlossaClient.kt
-      - app/src/test/java/**/AiProviderTest.kt
-      - app/src/main/java/**/LunaSettings.kt
+      - app/src/**
+      - tools/mushaf-2600-v1.sha256
+      - tools/fatihah.sha256
+      - tools/check_study_locales.py
+      - tools/import_morphology.py
+      - tools/mushaf_release.py
       - server/**
-      - app/src/main/assets/daily_ayah.csv
-      - app/src/main/assets/qpc_hafs_v22.dat
-      - app/src/main/assets/surahs.json
       - .github/workflows/firebase-checks.yml
 
 permissions:
@@ -34,6 +31,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Verify reader content and offline release manifest
+        run: |
+          python3 tools/check_study_locales.py
+          python3 tools/mushaf_release.py build
+          cmp app/src/main/assets/mushaf/manifest.json build/mushaf-delivery/release/manifest.json
       - name: Check standalone Android build
         run: ./gradlew :app:testDebugUnitTest :app:compileDebugKotlin
       - name: Build with synthetic Firebase resources
@@ -57,12 +59,47 @@ jobs:
           endpoint=https://glossa-api-123456789000.asia-southeast2.run.app
           echo "$endpoint" > glossa-api-url.local
           git check-ignore -q glossa-api-url.local
-          ./gradlew :app:testDebugUnitTest :app:assembleDebug
+          ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          from zipfile import ZipFile, ZIP_STORED
+          from hashlib import sha256
+          tracks = {f"assets/fatihah/{path}": digest for digest, path in
+                    (line.split() for line in Path("tools/fatihah.sha256").read_text().splitlines())}
+          assert len(tracks) == 42
+          source = Path("app/src/main/assets")
+          for variant in ("debug", "release"):
+              apk, = Path(f"app/build/outputs/apk/{variant}").glob("*.apk")
+              with ZipFile(apk) as archive:
+                  pages = {name for name in archive.namelist() if name.startswith("assets/mushaf/") and name.endswith(".png")}
+                  assert pages == {f"assets/mushaf/{n}.png" for n in (1, 2, 3)}, pages
+                  assert {n for n in archive.namelist() if n.startswith("assets/fatihah/")} == tracks.keys()
+                  for name, digest in tracks.items():
+                      assert archive.getinfo(name).compress_type == ZIP_STORED, name
+                      assert sha256(archive.read(name)).hexdigest() == digest, name
+                  for file in source.rglob("*"):
+                      if not file.is_file():
+                          continue
+                      name = "assets/" + file.relative_to(source).as_posix()
+                      if name.startswith("assets/mushaf/") and name.endswith(".png") and name not in pages:
+                          continue
+                      assert archive.read(name) == file.read_bytes(), name
+              print(f"{apk.name}: {apk.stat().st_size} bytes. Verified opening pages, 42 Al-Fatihah recordings and offline assets.")
+          PYTHON
           grep -RFq "$endpoint" app/build/generated/res/resValues/debug
           if ./gradlew -PglossaApiUrl=https://example.invalid :app:help > "$RUNNER_TEMP/endpoint.log" 2>&1; then
             exit 1
           fi
           grep -Fq 'Use the verified Glossa Cloud Run URL' "$RUNNER_TEMP/endpoint.log"
+      - name: Check Android release lint
+        run: |
+          status=0
+          ./gradlew :app:lintRelease || status=$?
+          report=app/build/reports/lint-results-release.txt
+          if [ -f "$report" ]; then
+            grep -E 'Error:|Warning:|errors?, [0-9]+ warnings?' "$report" | head -100 || true
+          fi
+          exit "$status"
       - name: Verify Auth and Firestore on localhost
         working-directory: server
         run: |
@@ -91,13 +128,3 @@ jobs:
               throw Error("Unexpected unauthenticated response");
             }
             throw Error("Server failed to start");'
-          tar -czf glossa-server.tar.gz -C "$source_dir" .
-          sha256sum glossa-server.tar.gz | tee glossa-server.sha256
-      - uses: actions/upload-artifact@v4
-        with:
-          name: glossa-server-${{ github.event.pull_request.head.sha }}
-          path: |
-            glossa-server.tar.gz
-            glossa-server.sha256
-          if-no-files-found: error
-          retention-days: 30

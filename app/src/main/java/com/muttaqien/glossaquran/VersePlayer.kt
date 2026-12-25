@@ -1,5 +1,6 @@
 package com.muttaqien.glossaquran
 
+import android.content.res.AssetManager
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.PlaybackParams
@@ -11,7 +12,8 @@ import androidx.compose.runtime.setValue
 class VersePlayer(
     private val onUnreadable: (String) -> Unit = {},
     private val localPath: (String) -> String? = { null },
-    private val streamError: (String) -> Int = { R.string.playback_error }
+    private val streamError: (String) -> Int = { R.string.playback_error },
+    private val assets: AssetManager? = null
 ) {
     var playing by mutableStateOf(false)
         private set
@@ -114,10 +116,15 @@ class VersePlayer(
                 if (track.media === failed) handleFailure(track, unreadable = true)
                 true
             }
-            val file = if (track.triedLocal) null else localPath(track.url)
+            val bundled = if (!track.triedLocal && assets != null) bundledFatihah(track.url) else null
+            val file = if (track.triedLocal || bundled != null) null else localPath(track.url)
             track.triedLocal = true
-            track.local = file != null
-            media.setDataSource(file ?: track.url)
+            track.local = file != null || bundled != null
+            if (bundled != null && assets != null) {
+                assets.openFd(bundled).use { media.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+            } else {
+                media.setDataSource(file ?: track.url)
+            }
             media.prepareAsync()
         } catch (_: Exception) {
             handleFailure(track)
@@ -203,7 +210,7 @@ class VersePlayer(
         // A removed or unreadable file may fail between lookup and preparation.
         if (track.local && (unreadable || !track.ready) && (track === current || track === queued)) {
             track.unreadableLocal = true
-            onUnreadable(track.url)
+            if (bundledFatihah(track.url) == null) onUnreadable(track.url)
         }
         if (track.local && !track.ready && (track === current || track === queued)) {
             track.release()

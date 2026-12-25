@@ -24,6 +24,7 @@
     <string name="glossa_service">حساب Google</string>
     <string name="glossa_login">سجّل الدخول باستخدام Google في إعدادات Glossa AI لاستخدام الخدمة.</string>
     <string name="glossa_invited">يحتاج حساب Google هذا إلى دعوة لاستخدام Glossa AI API.</string>
+    <string name="glossa_generation_failed">تعذّر على Glossa AI إكمال الإجابة. احتُسب هذا الطلب ضمن حصتك الأسبوعية.</string>
     <string name="glossa_duplicate">تم استلام هذا الطلب من قبل. راجع الحصة المتبقية في الإعدادات.</string>
     <string name="glossa_quota">بلغت الحد الأسبوعي. راجع الحصة المتبقية في إعدادات Glossa AI.</string>
     <string name="glossa_service_limit">نفدت حصة الخدمة المشتركة لهذا الأسبوع.</string>
@@ -47,7 +48,7 @@
     <string name="about_body">اقرأ مصحف المدينة واستمع إلى التلاوات وتدبّر القرآن مع Glossa AI. ابحث بالمعنى، واسأل عن الآيات، وراجع ملاحظاتك في المكتبة.</string>
     <string name="github_unavailable">تعذّر فتح GitHub. تأكد من توفر متصفح.</string>
     <string name="version">الإصدار %1$s</string>
-    <string name="release_date">صدر في ١ رمضان ١٤٤٨ هـ</string>
+    <string name="release_date">صدر في ١ رمضان ١٤٤٨ هـ (إن شاء الله)</string>
     <string name="tour_name">جولة في Glossa AI</string>
     <string name="tour_skip">تخطّي</string>
     <string name="tour_next">التالي</string>
@@ -99,9 +100,6 @@
     <string name="unverified_ayah">تعذّر التحقق من الآيات المقترحة. جرّب صياغة أخرى.</string>
     <string name="search_quran">البحث في القرآن</string>
     <string name="clear_search">مسح البحث</string>
-    <string name="offline_translations">الترجمات دون اتصال</string>
-    <string name="translation_download_hint">احفظ الترجمتين الإنجليزية والإندونيسية للسور الـ١١٤.</string>
-    <string name="all_translations_saved">الترجمتان متاحتان دون اتصال.</string>
     <string name="translation_download_failed">تحقّق من الاتصال ومساحة التخزين ثم حاول مجددًا.</string>
     <string name="loading_translation">جارٍ تحميل الترجمة…</string>
     <string name="translation_missing">الترجمة غير متاحة. تحقّق من الاتصال وحاول مجددًا.</string>
@@ -191,7 +189,6 @@
     <string name="sentence_example">مثال في جملة</string>
     <string name="retry">إعادة المحاولة</string>
     <string name="surahs_error">تعذّر تحميل السور. تحقّق من اتصالك بالإنترنت.</string>
-    <string name="juz_error">تعذّر فتح الجزء %1$d. حاول مرة أخرى.</string>
     <string name="chapter_error">تعذّر تحميل الآيات. حاول مرة أخرى.</string>
     <string name="translation_error">تعذّر تحميل ترجمة هذه الصفحة. حاول مرة أخرى.</string>
     <string name="audio_missing">تلاوة الآية %1$d غير متاحة.</string>
@@ -297,7 +294,7 @@
     <string name="notes_saved">الملاحظات المنسوخة · %1$d</string>
     <string name="notes_added">الملاحظات المضافة · %1$d</string>
     <string name="tafsir_context_title">مراجع التفسير</string>
-    <string name="tafsir_context">تعتمد محادثة الآية وآية اليوم على ستة كتب تفسير، منها تفسير ابن كثير وتفسير الطبري. ويستعين النموذج بمعرفته لتوضيح المعنى وضرب الأمثلة. لا تُستخدم هذه المجموعة في البحث بالذكاء الاصطناعي أو مع مفاتيح API الشخصية.</string>
+    <string name="tafsir_context">تعتمد محادثة الآية وآية اليوم على ستة كتب تفسير، منها تفسير ابن كثير وتفسير الطبري. لا تُستخدم هذه المجموعة في البحث بالذكاء الاصطناعي أو مع مفاتيح API الشخصية.</string>
     <string name="tafsir_sources">مصادر الإجابة الأخيرة (%1$d)</string>
     <string name="original_sources">المصادر الأصلية (%1$d)</string>
     <string name="parallel_passage">موضع ذو صلة · %1$s</string>

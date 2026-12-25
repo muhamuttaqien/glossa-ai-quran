@@ -150,7 +150,8 @@ internal fun rememberDailyAyahBanner(
         else ui(if (failed) R.string.retry else R.string.loading)
     if (openedDay != null && surah != null) {
         val previewPlayer = remember(downloads) { downloads.newPlayer() }
-        DailyAyahDialog(repository, settings, surah, daily.first, daily.second, title, previewPlayer, reciter, luna) {
+        DailyAyahDialog(repository, settings, surah, daily.first, daily.second, title, previewPlayer, reciter, luna,
+            translationReady = surah.number in downloads.mushaf.translated) {
             openedDay = null
         }
     }
@@ -165,7 +166,8 @@ internal fun rememberDailyAyahBanner(
 @Composable
 private fun DailyAyahDialog(
     repository: QuranRepository, settings: AppPreferences, surah: Surah, pick: DailyPick,
-    arabic: String, title: String, player: VersePlayer, reciter: Reciter, luna: LunaAccess, close: () -> Unit
+    arabic: String, title: String, player: VersePlayer, reciter: Reciter, luna: LunaAccess,
+    translationReady: Boolean, close: () -> Unit
 ) {
     val ui = LocalUi.current
     val ayah = pick.ref.ayah
@@ -184,6 +186,9 @@ private fun DailyAyahDialog(
     var chapter by remember { mutableStateOf<Chapter?>(null) }
     var failed by remember { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
+    LaunchedEffect(translationReady) {
+        if (translationReady && failed) retry++
+    }
     LaunchedEffect(retry) {
         failed = false
         try {

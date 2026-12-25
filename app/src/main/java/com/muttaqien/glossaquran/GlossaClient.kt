@@ -137,17 +137,30 @@ internal class GlossaClient(
                     }
                     val status = connection.responseCode
                     if (status != 200) {
-                        val unavailable = connection.errorStream?.use { stream ->
-                            status == 503 && runCatching {
-                                JSONObject(stream.bufferedReader().readText()).optString("error") == "knowledge_unavailable"
-                            }.getOrDefault(false)
-                        } == true
+                        // Only read the small error envelope. Never display upstream text.
+                        val reason = if (status == 429 || status == 502 || status == 503) {
+                            runCatching {
+                                connection.errorStream?.bufferedReader()?.use { reader ->
+                                    val buffer = CharArray(4096)
+                                    var size = 0
+                                    while (size < buffer.size) {
+                                        val count = reader.read(buffer, size, buffer.size - size)
+                                        if (count < 0) break
+                                        size += count
+                                    }
+                                    if (size == buffer.size) null else JSONObject(String(buffer, 0, size)).optString("error")
+                                }
+                            }.getOrNull()
+                        } else null
+                        currentCoroutineContext().ensureActive()
                         throw LunaFailure(UiMessage(when (status) {
                             401 -> R.string.glossa_login
                             403 -> R.string.glossa_invited
                             409 -> R.string.glossa_duplicate
-                            429 -> R.string.glossa_quota
-                            503 -> if (unavailable) R.string.tafsir_unavailable else R.string.api_unavailable
+                            429 -> if (reason == "service_limit") R.string.glossa_service_limit else R.string.glossa_quota
+                            502 -> if (reason == "generation_failed" && (route == "chat" || route == "daily"))
+                                R.string.glossa_generation_failed else R.string.api_unavailable
+                            503 -> if (reason == "knowledge_unavailable") R.string.tafsir_unavailable else R.string.api_unavailable
                             else -> R.string.api_unavailable
                         }))
                     }

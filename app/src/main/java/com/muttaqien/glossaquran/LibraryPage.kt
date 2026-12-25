@@ -143,9 +143,13 @@ internal fun LibraryPage(
         return
     }
     // Measuring just a header and a loading row would discard a restored list position.
-    if (section == LibrarySection.Notes && groups == null && !failed &&
-        listState.layoutInfo.totalItemsCount == 0 &&
-        (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0)) {
+    val restoringScroll by remember(listState) {
+        derivedStateOf {
+            listState.layoutInfo.totalItemsCount == 0 &&
+                (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0)
+        }
+    }
+    if (section == LibrarySection.Notes && groups == null && !failed && restoringScroll) {
         Box(modifier.fillMaxWidth()) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         return
     }

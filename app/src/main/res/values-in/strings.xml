@@ -24,6 +24,7 @@
     <string name="glossa_service">Akun Google</string>
     <string name="glossa_login">Masuk dengan Google di pengaturan Glossa AI untuk menggunakan layanan ini.</string>
     <string name="glossa_invited">Akun Google ini memerlukan undangan untuk menggunakan Glossa AI API.</string>
+    <string name="glossa_generation_failed">Glossa AI belum berhasil memberikan jawaban. Permintaan ini terhitung dalam kuota mingguan Anda.</string>
     <string name="glossa_duplicate">Permintaan ini sudah diterima. Periksa sisa kuota di Pengaturan.</string>
     <string name="glossa_quota">Kuota mingguan habis. Cek sisa kuota di pengaturan Glossa AI.</string>
     <string name="glossa_service_limit">Kuota bersama pekan ini habis.</string>
@@ -47,7 +48,7 @@
     <string name="about_body">Baca Mushaf Madinah, dengarkan tilawah, dan pelajari Al-Qur’an bersama Glossa AI. Cari ayat berdasarkan makna, ajukan pertanyaan, dan baca kembali catatan di Pustaka.</string>
     <string name="github_unavailable">GitHub tidak dapat dibuka. Pastikan peramban tersedia.</string>
     <string name="version">Versi %1$s</string>
-    <string name="release_date">Dirilis pada 1 Ramadan 1448 H</string>
+    <string name="release_date">Dirilis pada 1 Ramadan 1448 H (Insya Allah)</string>
     <string name="tour_name">Tur Glossa AI</string>
     <string name="tour_skip">Lewati</string>
     <string name="tour_next">Lanjut</string>
@@ -99,9 +100,6 @@
     <string name="unverified_ayah">Ayat yang disarankan belum dapat diverifikasi. Coba gunakan kata lain.</string>
     <string name="search_quran">Cari dalam Al-Qur\'an</string>
     <string name="clear_search">Hapus pencarian</string>
-    <string name="offline_translations">Terjemahan offline</string>
-    <string name="translation_download_hint">Simpan terjemahan Inggris dan Indonesia untuk 114 surah.</string>
-    <string name="all_translations_saved">Kedua terjemahan tersedia offline.</string>
     <string name="translation_download_failed">Periksa koneksi dan ruang penyimpanan, lalu coba lagi.</string>
     <string name="loading_translation">Memuat terjemahan…</string>
     <string name="translation_missing">Terjemahan belum tersedia. Periksa koneksi lalu coba lagi.</string>
@@ -191,7 +189,6 @@
     <string name="sentence_example">Contoh dalam kalimat</string>
     <string name="retry">Coba lagi</string>
     <string name="surahs_error">Daftar surah gagal dimuat. Periksa koneksi internet Anda.</string>
-    <string name="juz_error">Juz %1$d tidak dapat dibuka. Coba lagi.</string>
     <string name="chapter_error">Ayat gagal dimuat. Coba lagi.</string>
     <string name="translation_error">Terjemahan halaman ini gagal dimuat. Coba lagi.</string>
     <string name="audio_missing">Audio ayat %1$d tidak tersedia.</string>
@@ -297,7 +294,7 @@
     <string name="notes_saved">Catatan dicadangkan · %1$d</string>
     <string name="notes_added">Catatan baru ditambahkan · %1$d</string>
     <string name="tafsir_context_title">Rujukan tafsir</string>
-    <string name="tafsir_context">Tanya Jawab Ayat dan Ayat Hari Ini mengutamakan enam kitab tafsir, termasuk karya Ibnu Katsir dan Ath-Thabari. Model juga memakai pengetahuannya untuk memperjelas makna dan memberi contoh. Pencarian AI dan API pribadi tidak memakai koleksi ini.</string>
+    <string name="tafsir_context">Tanya Jawab Ayat dan Ayat Hari Ini mengutamakan enam kitab tafsir, termasuk karya Ibnu Katsir dan Ath-Thabari. Pencarian AI dan API pribadi tidak memakai koleksi ini.</string>
     <string name="tafsir_sources">Rujukan jawaban terakhir (%1$d)</string>
     <string name="original_sources">Rujukan asli (%1$d)</string>
     <string name="parallel_passage">Pembahasan terkait · %1$s</string>

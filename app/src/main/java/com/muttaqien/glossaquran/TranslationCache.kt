@@ -24,11 +24,21 @@ internal class RecentChapters {
 
     @Synchronized fun peek(number: Int): Chapter? = chapters[number]
 
-    suspend fun get(number: Int, load: suspend () -> Chapter): Chapter {
+    suspend fun get(
+        number: Int, local: suspend () -> Chapter? = { null }, load: suspend () -> Chapter
+    ): Chapter {
         peek(number)?.let { return it }
         return locks[number - 1].withLock {
             peek(number)?.let { return@withLock it }
-            val loaded = load()
+            val loaded = local() ?: try {
+                load()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Offline sync may have saved the chapter while this request was in flight.
+                currentCoroutineContext().ensureActive()
+                local() ?: throw e
+            }
             currentCoroutineContext().ensureActive()
             synchronized(this) {
                 chapters[number] = loaded

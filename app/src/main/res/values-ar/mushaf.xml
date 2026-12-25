@@ -1,0 +1,22 @@
+<resources>
+    <string name="offline_mushaf">المصحف دون إنترنت</string>
+    <string name="mushaf_count">الحزم المحفوظة · %1$d/%2$d</string>
+    <string name="mushaf_all">تنزيل الكل</string>
+    <string name="mushaf_resume_all">استئناف الكل</string>
+    <string name="mushaf_page">صفحة المصحف %1$d</string>
+    <string name="mushaf_pack">الأجزاء من %1$d إلى %2$d · صفحات المصحف والترجمتان</string>
+    <string name="mushaf_progress">الصفحات من %1$d إلى %2$d · %3$d%%</string>
+    <string name="mushaf_wifi">اتصل بشبكة واي فاي متصلة بالإنترنت لتنزيل الصفحات.</string>
+    <string name="mushaf_interrupted">توقف التنزيل. تحقق من الاتصال ثم استأنف التنزيل.</string>
+    <string name="mushaf_storage">حرّر بعض مساحة التخزين ثم استأنف التنزيل.</string>
+    <string name="mushaf_invalid">تعذّر التحقق من الصفحات. أعد تنزيل هذه الحزمة.</string>
+    <string name="mushaf_index_error">تعذّرت قراءة قائمة الصفحات. حدّث التطبيق أو أعد تثبيته.</string>
+    <string name="mushaf_remove">حذف الصفحات المنزّلة</string>
+    <string name="mushaf_remove_hint">هل تريد حذف الصفحات المنزّلة وإيقاف التنزيل التلقائي؟ ستبقى الصفحات الثلاث الأولى والترجمات والعلامات والملاحظات والتلاوات على الجهاز.</string>
+    <string name="mushaf_remove_failed">تعذّر حذف بعض حزم الصفحات. حاول مرة أخرى.</string>
+    <string name="mushaf_auto">التنزيل التلقائي</string>
+    <string name="mushaf_hint">احفظ جميع الصفحات والترجمتين الإنجليزية والإندونيسية في الخلفية عبر واي فاي.</string>
+    <string name="mushaf_translating">جارٍ حفظ الترجمتين…</string>
+    <string name="mushaf_queued">التنزيل في قائمة الانتظار</string>
+    <string name="mushaf_priority">إعطاء الأولوية</string>
+</resources>

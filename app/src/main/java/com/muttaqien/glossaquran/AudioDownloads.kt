@@ -14,7 +14,6 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import java.io.IOException
 import java.net.HttpURLConnection
-import java.net.URL
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -24,7 +23,7 @@ import kotlinx.coroutines.withContext
 internal fun allowsAudioDownload(wifi: Boolean, cellular: Boolean, internet: Boolean, validated: Boolean) =
     wifi && !cellular && internet && validated
 
-private fun NetworkCapabilities.canDownload() = allowsAudioDownload(
+internal fun NetworkCapabilities.canDownload() = allowsAudioDownload(
     hasTransport(NetworkCapabilities.TRANSPORT_WIFI),
     hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR),
     hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
@@ -34,7 +33,8 @@ private fun NetworkCapabilities.canDownload() = allowsAudioDownload(
 // Activity-scoped so navigating back to the reader or rotating the phone keeps the job.
 internal class AudioDownloads(app: Application) : AndroidViewModel(app) {
     private val manager = app.getSystemService(ConnectivityManager::class.java)
-    val store = AudioStore(app.noBackupFilesDir.resolve("recitations"), ::openDownload)
+    val store = AudioStore(app.noBackupFilesDir.resolve("recitations"), includeFatihah = true, connect = ::openDownload)
+    val mushaf = MushafDownloads.get(app)
     var wifiAvailable by mutableStateOf(false)
         private set
     var interrupted by mutableStateOf<Reciter?>(null)
@@ -80,6 +80,7 @@ internal class AudioDownloads(app: Application) : AndroidViewModel(app) {
 
     private fun updateWifi(available: Boolean) {
         wifiAvailable = available
+        mushaf.onWifiChanged(available)
         val running = task ?: return
         if (!available && !running.deleting && running.done < running.total) {
             interrupted = running.reciter
@@ -89,19 +90,14 @@ internal class AudioDownloads(app: Application) : AndroidViewModel(app) {
 
     // Recheck every request and pin its socket to the eligible network. A
     // default URL connection could switch to cellular after the initial check.
-    private fun openDownload(url: String): HttpURLConnection = try {
-        val network = manager?.activeNetwork ?: throw DownloadWifiRequired()
-        if (manager.getNetworkCapabilities(network)?.canDownload() != true) throw DownloadWifiRequired()
-        network.openConnection(URL(url)) as HttpURLConnection
-    } catch (_: SecurityException) {
-        throw DownloadWifiRequired()
-    }
+    private fun openDownload(url: String): HttpURLConnection = manager.openWifi(url)
 
     // The reader and daily dialog share downloaded files, never playback state.
     fun newPlayer() = VersePlayer(
         onUnreadable = { repair(it, true) },
         localPath = ::playbackPath,
-        streamError = ::streamError
+        streamError = ::streamError,
+        assets = getApplication<Application>().assets
     )
 
     // Only consult network state after a stream fails. Never gate offline files or playback.

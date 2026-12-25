@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
 import org.json.JSONObject
@@ -98,6 +99,54 @@ class TranslationCacheTest {
         assertNull(recent.peek(2))
         val chapter = Chapter(emptyList(), "ID", "EN")
         assertSame(chapter, recent.get(2) { chapter })
+    }
+
+    @Test fun concurrentOfflineSaveRescuesAFailedReadWithoutAnotherRequest() = runBlocking {
+        val recent = RecentChapters()
+        val offline = Chapter(emptyList(), "ID", "EN")
+        var saved: Chapter? = null
+        val recovered = recent.get(2, { saved }) {
+            saved = offline
+            throw IOException("Lost connection")
+        }
+        assertSame(offline, recovered)
+        assertSame(offline, recent.peek(2))
+        assertSame(offline, recent.get(3, { saved }) { error("Unexpected network access") })
+    }
+
+    @Test fun cancelledLoadNeverFallsBackToNewCache() = runBlocking {
+        val recent = RecentChapters()
+        var reads = 0
+        try {
+            recent.get(2, { reads++; null }) { throw kotlinx.coroutines.CancellationException() }
+            fail("Expected cancellation")
+        } catch (_: kotlinx.coroutines.CancellationException) {}
+        assertEquals(1, reads)
+        assertNull(recent.peek(2))
+    }
+
+    @Test fun searchShowsSavedChaptersWhileSyncOwnsTheLockAndReusesItsResult() = runBlocking {
+        val lock = Mutex(locked = true)
+        val chapters = listOf(Surah(1, "", "", 2, ""))
+        val partial = SearchIndex(chapters, english = TranslationBook("EN", listOf(SearchText("peace"), null)))
+        val full = SearchIndex(chapters,
+            english = TranslationBook("EN", listOf(SearchText("peace"), SearchText("one"))),
+            indonesian = TranslationBook("ID", listOf(SearchText("damai"), SearchText("satu"))))
+        var saved: SearchIndex? = null
+        val results = mutableListOf<SearchIndex>()
+        withTimeout(2_000) {
+            sharedTranslationSearch(lock, { saved }, { partial }) {
+                error("Duplicate edition download")
+            }.collect {
+                results.add(it)
+                if (it === partial) {
+                    saved = full
+                    lock.unlock()
+                }
+            }
+        }
+        assertEquals(listOf(partial, full), results)
+        assertFalse(lock.isLocked)
     }
 
     @Test fun cachedHitsAppearBeforeDownloadsAndSurviveAPartialFailure() = runBlocking {

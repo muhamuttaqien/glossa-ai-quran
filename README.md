@@ -2,7 +2,7 @@
 
 **v1.8.5 · Android 8.0+ · Kotlin and Jetpack Compose**
 
-Read the 604-page Madinah Mushaf in Uthmani script, following the Hafs reading from Asim. Search for an ayah from memory, explore its Arabic grammar, or reflect on a daily verse. The reader works offline. You can also connect your preferred AI provider.
+Read the 604-page Madinah Mushaf in Uthmani script, following the Hafs reading from Asim. Search for an ayah from memory, explore its Arabic grammar, or reflect on a daily verse. Pages 1–3 and Al-Fatihah audio for all six reciters are included. After the opening, the app queues the remaining pages and both translations over Wi-Fi. Choose individual five-juz packs in **Settings → Reading → Offline Mushaf**. You can also connect your preferred AI provider.
 
 [Reader guide](docs/reader.md) · [AI setup](#choose-an-ai-provider) · [v1.8.5 preview](preview/glossa-quran-v1.8.5-preview.png) · [Credits](#credits) · [Build and test](#build-and-test)
 
@@ -47,7 +47,7 @@ Turn on **Daily reminder** in **Settings → Reading** and choose a local time (
 - **Read offline.** A circle beside the juz number marks the current section (¼, ½, ¾, or full). Enable **Volume Key Navigation** in Reading settings to slide between pages with the volume buttons. Browse by surah or juz, jump to `2:255`, or search Arabic text. In **Arabic** search, terms such as `human` and `manusia` find the same verses using a built-in index of word meanings and synonyms.
 - **Library → Bookmarks.** Tapping the bookmark icon closes the menu. Saved ayahs stay highlighted in the Mushaf and appear with a solid ribbon. Sort both Bookmarks and Notes by **Date added** (newest first) or **Location in Qur'an** (the default).
 - **Library → Notes.** Revisit AI answers grouped by ayah. Use ⋮ to edit a note directly on its card, delete it or read the ayah. The model suggests a title and decides relevance in the same response. The app saves the answer locally without your question. Turn off **Automatically save notes** in Glossa AI settings at any time. The hosted option needs a [compatible server](server/README.md).
-- **Translation** offers English, Indonesian, or both. Use **Settings → Reading → Offline translations → Download** to save all 114 surahs. The reader and translation search share the same files. The reader saves translations as you open each surah. Search can show matches from saved surahs while the full editions download.
+- **Translation** offers English, Indonesian, or both. Each offline pack includes English and Indonesian. The reader and translation search share the same files. The reader saves translations as you open each surah. Search can show matches from saved surahs while the full editions download.
 - **Morphology** covers 77,429 word entries across all 30 juz. Tap a word or open **Full glossary** to explore 169 grammar terms. Tap the [Basic Arabic Language banner](preview/glossa-quran-v1.8.5-preview.png) above the cards for seven short offline lessons. Swipe or tap **Next** to continue and **Done** to return to the cards.
 - Pull the ayah panel’s handle up for more space in any tab. In **Translation**, tap **Show Arabic**, then the speaker at the end of the ayah to listen and reveal the audio controls. **Play** continues through the surah. Select one of six reciters, repeat an ayah range, adjust listening speed, or download recitations over Wi-Fi for offline use. If Wi-Fi drops, reconnect and resume to skip saved ayahs. Streaming can still use mobile data.
 
@@ -55,9 +55,9 @@ Choose English, Indonesian, or Arabic for the interface. Light, Sepia and Dark a
 
 ## Choose an AI provider
 
-Open **Settings → Smart Assistant → Glossa AI**. New installations default to **Glossa AI API**. Standalone builds show **Coming soon** and keep search local. The [invitation-only pilot](server/README.md) requires a Firebase build with a verified server URL, Google sign-in and activation in Settings.
+Open **Settings → Smart Assistant → Glossa AI**. New installations default to **Glossa AI API**. Standalone builds show **Coming soon** and keep search local. The [invitation-only pilot](server/README.md) requires a Firebase build with a verified server URL. Signing in with an invited Google account activates Glossa AI API once access is confirmed.
 
-Each pilot account has weekly limits of 250 Ayah Chat requests, 50 Ayah of the Day requests and 50 AI searches. All accounts share a service limit of 350 requests per week. Personal quotas reset on Monday at 00:00 in the device time zone used for the first request of the week. Check your balance in **Settings → Smart Assistant → Glossa AI** without spending a request.
+Each pilot account has weekly limits of 250 Ayah Chat requests, 50 Ayah of the Day requests and 50 AI searches. All accounts share a service limit of 350 requests per week. Personal quotas reset on Monday at 00:00 in the device time zone used for the first request of the week. Check your balance in **Settings → Smart Assistant → Glossa AI** without spending a request. The app distinguishes personal and shared limits. If generation fails after the server reserves a request, it still counts toward the weekly limit.
 
 To use a personal key, select a provider below, enter your key, and tap **Test key**. Turn on Glossa AI and tap **Save**. The same selection applies to all three features.
 
@@ -69,10 +69,16 @@ To use a personal key, select a provider below, enter your key, and tap **Test k
 
 These figures show each model’s capacity. Google lists its input limit separately from its output limit. Glossa sends only the context needed for each request. **Cost Estimation** shows sample charges in USD and IDR.
 
+### Tafsir-driven answers
+
+For Ayah Chat and Ayah of the Day, the hosted Glossa AI API uses retrieval-augmented generation (RAG). The server ranks passages from six tafsir works for the selected ayah using keyword matches and vector similarity. These passages guide the answer, and the model draws on its own knowledge to clarify wording and give examples. Retrieval runs locally on the server, with at most one GPT call per question.
+
+**Planned improvements** include matching passages to the question’s intent, expanding multilingual queries, and removing redundant excerpts. We plan to test multilingual embeddings and local reranking against a benchmark of answer accuracy, source relevance, latency, and token use.
+
 ### What context does Glossa AI use?
 
 - **Ayah Chat** uses your question, up to four recent exchanges, and the Arabic text and reference of the selected ayah. It includes up to two ayahs on each side within the same surah. For example, a question about **2:22** uses **2:20–24**. Personal providers also receive available translations and word notes.
-- **Tafsir sources** are available in Ayah Chat and Ayah of the Day when the hosted service runs with the private research index. Relevant tafsir guides the answer. The model also draws on its own knowledge to explain the wording, make connections and give examples. The main Glossa AI settings explain **Tafsir references**. In chat settings, expand **Sources for the last answer** to read the passages used. Personal API connections and AI Search do not use this index.
+- **Tafsir sources** are described under **Tafsir references** in the main Glossa AI settings. In chat settings, expand **Sources for the last answer** to read the passages used. Personal API connections and AI Search do not use this index.
 - **Explain the Arabic wording** uses the Arabic verses without translations, word meanings or chat history. Personal providers also receive grammar notes.
 - **Ayah of the Day** uses the same context as Ayah Chat and starts with a question about the daily topic. Starter questions follow the selected reply language. In **Auto**, they use the app language.
 - **AI Search** sends a description of up to 240 characters without chat history or verse notes. The app resolves verse references locally and reuses up to 32 cached results per provider during the session.
@@ -94,6 +100,16 @@ Use Android Studio with JDK 17 and Android SDK 35. Run `app` in Android Studio o
 Google sign-in is optional. To build with Firebase Authentication, register the signing certificate’s SHA-1, enable Google sign-in and put the refreshed Android configuration for the Glossa project in `app/google-services.json` before Gradle sync. Keep that file local. Without it, the app builds without the Firebase SDK or Google sign-in. Firestore quota access stays on the server. For the invitation-only Jakarta pilot, save the verified service URL on one line in `glossa-api-url.local` at the project root and rebuild. Both local configuration files are ignored by Git.
 
 Find the debug APK in `app/build/outputs/apk/debug/`.
+
+The first build with assets needs internet access to fetch seven Al-Fatihah ayahs for each of six reciters from EveryAyah. Gradle verifies the 42 recordings against `tools/fatihah.sha256` and caches them in the Gradle user home. Review the recording permissions before distributing an APK.
+
+### Mushaf page packs
+
+Gradle bundles the first three pages and a pinned manifest. The reader downloads the remaining 601 pages from [GitHub Releases](https://github.com/muhamuttaqien/glossa-ai-quran/releases/tag/mushaf-2600-v1) in 20 packs (about 218 MB total). The six five-juz choices reuse these ZIPs, including any shared boundary files. Updates from the full APK also need this download. The app checks SHA-256 before saving each pack and verifies each PNG when opening it. Pages are read directly from the ZIPs in private storage.
+
+To reproduce the release locally, run `python3 tools/mushaf_release.py build` with Python 3.10 or newer. Under `build/mushaf-delivery/`, `assets/` contains pages 1–3, the manifest, all reading maps and the other offline data. Only `release/` is intended for [GitHub Releases](https://github.com/muhamuttaqien/glossa-ai-quran/releases/tag/mushaf-2600-v1). It contains the manifest and 20 ZIP files for pages 4–604.
+
+To verify a download against the checksum in this checkout and the original artwork, run `python3 tools/mushaf_release.py verify --directory /path/to/downloads` in the repository. Use a directory containing just those 21 files. Future artwork or map changes require a new data version.
 
 ## Credits
 
