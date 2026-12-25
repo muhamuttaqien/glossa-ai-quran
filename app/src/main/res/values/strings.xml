@@ -287,7 +287,7 @@
     <string name="notes_saved">Notes backed up · %1$d</string>
     <string name="notes_added">New notes added · %1$d</string>
     <string name="tafsir_context_title">Tafsir references</string>
-    <string name="tafsir_context">For Ayah Chat and Ayah of the Day, Glossa AI draws on relevant passages from six tafsir works, including those by Ibn Kathir and Al-Tabari. AI Search and personal API keys do not use this collection.</string>
+    <string name="tafsir_context">Ayah Chat and Ayah of the Day draw on six tafsir works, including Ibn Kathir and Al-Tabari. The model uses its own knowledge to explain and illustrate their insights. AI Search and personal API keys do not use this collection.</string>
     <string name="tafsir_sources">Sources for the last answer (%1$d)</string>
     <string name="original_sources">Original sources (%1$d)</string>
     <string name="parallel_passage">Related passage · %1$s</string>

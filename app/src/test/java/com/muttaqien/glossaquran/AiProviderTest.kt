@@ -248,7 +248,17 @@ class AiProviderTest {
         assertFalse(calls.last().sent.toString("UTF-8").contains("[T1]"))
         result.put("answer", "This is a test. [T2]")
         assertTrue(runCatching { answer() }.isFailure)
-        result.put("answer", "I could not find enough support.").put("grounding", "insufficient")
+        result.put("answer", "This is a test. [T1]\n\nHere is a related point.").put("supplemented", true)
+        val mixed = answer()
+        assertEquals("This is a test.\n\nHere is a related point.", mixed.answer)
+        assertEquals(listOf(reference), mixed.sources)
+        result.remove("grounding")
+        result.put("answer", "Here is a related point.").put("references", JSONArray())
+        val independent = answer()
+        assertTrue(independent.sources.isEmpty())
+        assertEquals("Here is a related point.", independent.answer)
+        assertEquals("Reading", independent.noteTitle)
+        result.put("answer", "This is a reply from the previous server.").put("grounding", "insufficient")
         assertNull(answer().noteTitle)
     }
 
@@ -421,6 +431,8 @@ class AiProviderTest {
             }
             assertFalse(chat.contains("translationID"))
             assertTrue(chat.contains("everyday language"))
+            assertTrue(chat.contains("well-established general knowledge"))
+            assertTrue(chat.contains("Skip stock refusals"))
             assertTrue(chat.contains("without direct quotations"))
             val body = JSONObject(chat)
             when (provider) {

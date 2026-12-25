@@ -67,13 +67,12 @@ export function handler({ book, db, verify, invited, maxTotal, generate, index, 
           }
         }
         request = ground(request, body, index);
-        if (request.refusal) return send(200, { result: request.refusal, usage: await usageFor(undefined, id) });
       }
       const usage = await usageFor(feature, id);
       // Reserve before dispatch. Never retry a potentially billable call.
       try {
         const result = await generate(feature, request);
-        if (cacheKey && result.grounding === 'tafsir') {
+        if (cacheKey && (result.grounding === 'tafsir' || result.supplemented === true)) {
           const ttl = 15 * 60000;
           const entry = { result, until: now().getTime() + ttl };
           cache.set(cacheKey, entry);
@@ -95,7 +94,7 @@ export function handler({ book, db, verify, invited, maxTotal, generate, index, 
 export function openAI(key, book, transport = fetch) {
   return async (feature, request) => {
     const { instructions, input, schema } = request;
-    if (feature !== 'search' && !request.evidence?.length) throw Error('Missing tafsir evidence');
+    if (feature !== 'search' && !Array.isArray(request.evidence)) throw Error('Missing tafsir retrieval');
     const search = feature === 'search';
     const response = await transport('https://api.openai.com/v1/responses', {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(45000),
@@ -120,7 +119,6 @@ export function openAI(key, book, transport = fetch) {
       return { matches: value.matches.map(({ ref, cue }) => ({ ref, cue })) };
     }
     const verified = resolveClaims(value, request);
-    if (verified.grounding === 'insufficient') return verified;
     if (!nonempty(verified.answer)) throw new Error('Missing answer');
     const save = value.save_as_note === true && nonempty(value.note_title) &&
       value.note_title.length <= 100 && !/[\r\n]/.test(value.note_title);
