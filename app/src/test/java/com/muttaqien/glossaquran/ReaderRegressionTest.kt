@@ -1,5 +1,6 @@
 package com.muttaqien.glossaquran
 
+import android.content.Intent
 import android.view.KeyEvent
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextLinkStyles
@@ -17,6 +18,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ReaderRegressionTest {
+    @Test fun openingOnlyPlaysOnFreshLauncherStarts() {
+        assertTrue(shouldShowOpening(false, Intent.ACTION_MAIN, Intent.FLAG_ACTIVITY_NEW_TASK))
+        assertFalse(shouldShowOpening(true, Intent.ACTION_MAIN, 0))
+        assertFalse(shouldShowOpening(false, Intent.ACTION_MAIN, Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY))
+        assertFalse(shouldShowOpening(false, OPEN_DAILY, 0))
+        assertFalse(shouldShowOpening(false, Intent.ACTION_VIEW, 0))
+        assertEquals(6500L, OPENING_DURATION_MS)
+    }
+
     @Test fun costExamplesShowSmallUsdAmountsAndRoundedRupiah() {
         assertEquals("USD\u00a00.00013  ·  IDR\u00a02.40", CostExample.Search.amounts(AppLanguage.English))
         assertEquals("USD\u00a00,00050  ·  IDR\u00a09,22", CostExample.Question.amounts(AppLanguage.Indonesian))

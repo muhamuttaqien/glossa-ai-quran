@@ -6,6 +6,8 @@ Read the 604-page Madinah Mushaf in Uthmani script, following the Hafs reading f
 
 [Reader guide](docs/reader.md) · [AI setup](#choose-an-ai-provider) · [v1.5.3 preview](preview/glossa-quran-v1.5.3-preview.png) · [Credits](#credits) · [Build and test](#build-and-test)
 
+A fresh launch opens with a 6.5-second ta’awudh by Mishary Al-Afasy, bundled for offline playback. Returning to the app or opening a daily notification skips the introduction.
+
 ## Three ways to use Glossa AI
 
 *Select a preview to enlarge it. These interface mockups include an illustrative conversation.*
@@ -97,6 +99,7 @@ Thank you to the publishers, translators, reciters, researchers, and developers 
 | Madinah Mushaf | [Quran.com’s image generator](https://github.com/quran/quran.com-images) produced all 604 pages and their ayah coordinates. Earlier versions used [Miftah Fentaw’s Quran Images](https://github.com/Miftah-Fentaw/Quran-Images). |
 | Navigation | Glossa uses [Quran Touch](https://qurantouch.com/juz/) for juz boundaries and checks page references against a map adapted from [GitCreativeCode’s quran-ayah-coords](https://github.com/GitCreativeCode/quran-ayah-coords). |
 | Translations and surah details | [AlQuran Cloud](https://alquran.cloud/api) provides the surah index, Saheeh International’s English translation (`en.sahih`), and the Indonesian edition (`id.indonesian`). |
+| Opening | Mishary Al-Afasy, ta’awudh (6.5-second MP3 supplied for Glossa). |
 | Recitation | [EveryAyah](https://everyayah.com/data/) hosts recordings by Abdurrahman As-Sudais, Abu Bakr Ash-Shatri, Hani Ar-Rifai, Maher Al Muaiqly, Mishary Al-Afasy, and Saad Al-Ghamdi. |
 | Morphology | Glossa’s study notes draw on [Tanzil’s Uthmani text](https://tanzil.net/), the [Quranic Arabic Corpus](https://corpus.quran.com/download/) by Kais Dukes and contributors, and [MASAQ v6](https://doi.org/10.17632/9yvrzxktmr.6) by Majdi Sawalha and colleagues. |
 | Word meanings and search | Glossa adapted the Indonesian word glosses from [Sadman Samee’s SadaqaWorks project](https://github.com/SadaqaWorks/Word-By-Word-Quran-Android/tree/b56b5fa05ea061ecea3f9058e86763b3f8601dcc). |

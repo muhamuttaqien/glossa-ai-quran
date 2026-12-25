@@ -91,7 +91,7 @@ internal fun DailyReminderSetting(settings: AppPreferences) {
         .heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(ui(R.string.daily_time), Modifier.weight(1f), style = type.bodyMedium)
         Text(String.format(Locale.forLanguageTag(ui.language.tag), "%02d:%02d", minute / 60, minute % 60),
-            style = type.titleSmall, color = colors.onSurface)
+            style = type.bodySmall, color = colors.onSurfaceVariant)
         Spacer(Modifier.width(8.dp))
         NextChevron()
     }

@@ -242,10 +242,24 @@ internal fun readerPalette(theme: ReadingTheme) = when (theme) {
 class MainActivity : ComponentActivity() {
     private val volumeNavigation = VolumeNavigation()
     private var openDaily by mutableStateOf(false)
+    private var opening by mutableStateOf<OpeningAudio?>(null)
+
+    private fun finishOpening() {
+        opening?.release()
+        opening = null
+    }
+
+    override fun onPause() {
+        finishOpening()
+        super.onPause()
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.action == OPEN_DAILY) openDaily = true
+        if (intent.action == OPEN_DAILY) {
+            finishOpening()
+            openDaily = true
+        }
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
@@ -260,14 +274,21 @@ class MainActivity : ComponentActivity() {
         if (reminder.enabled) reminder.schedule(restoreOnly = true)
         openDaily = savedInstanceState == null && intent.action == OPEN_DAILY &&
             intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
+        if (shouldShowOpening(savedInstanceState != null, intent.action, intent.flags)) {
+            opening = OpeningAudio(applicationContext)
+        }
         // Keep the launch artwork out of the running activity, including during transitions.
         window.setBackgroundDrawableResource(android.R.color.black)
         val repository = QuranRepository(applicationContext)
         setContent {
             val settings = remember { AppPreferences(applicationContext) }
             AppTheme(settings.theme, settings.language) {
-                QuranApp(repository, player, settings, window, downloads, volumeNavigation, openDaily) {
-                    openDaily = false
+                val intro = opening
+                Box(Modifier.fillMaxSize()) {
+                    QuranApp(repository, player, settings, window, downloads, volumeNavigation, intro != null, openDaily) {
+                        openDaily = false
+                    }
+                    if (intro != null) OpeningScreen(intro, ::finishOpening)
                 }
             }
         }
@@ -284,7 +305,7 @@ class MainActivity : ComponentActivity() {
 private fun QuranApp(
     repository: QuranRepository, player: VersePlayer,
     settings: AppPreferences, window: Window, downloads: AudioDownloads, volumeNavigation: VolumeNavigation,
-    openDaily: Boolean, dailyOpened: () -> Unit
+    opening: Boolean, openDaily: Boolean, dailyOpened: () -> Unit
 ) {
     val ui = LocalUi.current
     val night = settings.theme == ReadingTheme.Dark
@@ -698,8 +719,8 @@ private fun QuranApp(
             onDispose { volumeNavigation.turn = null }
         }
     }
-    val darkSystemBars = reading || night
-    val systemBarColor = if (darkSystemBars) Background else MaterialTheme.colorScheme.background
+    val darkSystemBars = opening || reading || night
+    val systemBarColor = if (opening) Color.Black else if (darkSystemBars) Background else MaterialTheme.colorScheme.background
     SideEffect {
         window.decorView.keepScreenOn = reading && settings.keepAwake
         window.navigationBarColor = systemBarColor.toArgb()
@@ -714,7 +735,7 @@ private fun QuranApp(
     }
 
     Scaffold(
-        modifier = if (showSettings || focusedAyah != null) Modifier.clearAndSetSemantics { } else Modifier,
+        modifier = if (opening || showSettings || focusedAyah != null) Modifier.clearAndSetSemantics { } else Modifier,
         containerColor = if (selected != null) Background else MaterialTheme.colorScheme.background
     ) { padding ->
         val readerSurah = selected
