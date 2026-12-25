@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -23,6 +24,8 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun DailyReminderSetting(settings: AppPreferences) {
@@ -35,6 +38,8 @@ internal fun DailyReminderSetting(settings: AppPreferences) {
     var minute by remember { mutableIntStateOf(reminder.minute) }
     var blocked by rememberSaveable { mutableStateOf(false) }
     var choosing by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    var testing by remember { mutableStateOf(false) }
 
     fun enableIfAllowed() {
         blocked = !reminder.allowed()
@@ -47,11 +52,22 @@ internal fun DailyReminderSetting(settings: AppPreferences) {
         if (it) enableIfAllowed() else blocked = true
     }
     val focused = LocalWindowInfo.current.isWindowFocused
-    LaunchedEffect(focused) {
-        if (focused && enabled) blocked = !reminder.allowed()
+    LaunchedEffect(focused, enabled, ui) {
+        if (focused && enabled) {
+            reminder.prepareChannel(ui(R.string.daily_ayah))
+            blocked = !reminder.allowed()
+        }
     }
     val notificationSettings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        enableIfAllowed()
+        // Returning from channel settings must not postpone an already scheduled alert.
+        if (enabled) blocked = !reminder.allowed() else enableIfAllowed()
+    }
+    fun openNotificationSettings() {
+        try {
+            notificationSettings.launch(reminder.notificationSettings())
+        } catch (_: ActivityNotFoundException) {
+            notificationSettings.launch(Intent(Settings.ACTION_SETTINGS))
+        }
     }
     Row(Modifier.fillMaxWidth().toggleable(enabled, role = Role.Switch, onValueChange = { turnOn ->
         when {
@@ -74,22 +90,39 @@ internal fun DailyReminderSetting(settings: AppPreferences) {
             colors = SwitchDefaults.colors(checkedTrackColor = colors.primary))
     }
     if (blocked) {
-        TextButton(onClick = {
-            try {
-                notificationSettings.launch(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
-            } catch (_: ActivityNotFoundException) {
-                notificationSettings.launch(Intent(Settings.ACTION_SETTINGS))
-            }
-        }) { Text(ui(R.string.daily_allow)) }
+        TextButton(onClick = ::openNotificationSettings) { Text(ui(R.string.daily_allow)) }
     }
     Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { choosing = true }
         .heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(ui(R.string.daily_time), Modifier.weight(1f), style = type.bodyMedium)
         Text(String.format(Locale.forLanguageTag(ui.language.tag), "%02d:%02d", minute / 60, minute % 60),
-            style = type.titleSmall, color = colors.primary)
+            style = type.titleSmall, color = colors.onSurface)
         Spacer(Modifier.width(8.dp))
         NextChevron()
+    }
+    if (enabled && !blocked) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = ::openNotificationSettings, modifier = Modifier.weight(1f)) {
+                Text(ui(R.string.daily_popup))
+            }
+            TextButton(enabled = !testing, modifier = Modifier.weight(1f), onClick = {
+                testing = true
+                scope.launch {
+                    try {
+                        if (!reminder.sendTest()) {
+                            blocked = !reminder.allowed()
+                            if (!blocked) Toast.makeText(context, ui(R.string.daily_test_failed), Toast.LENGTH_SHORT).show()
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        Toast.makeText(context, ui(R.string.daily_test_failed), Toast.LENGTH_SHORT).show()
+                    } finally {
+                        testing = false
+                    }
+                }
+            }) { Text(ui(R.string.daily_test)) }
+        }
     }
     if (choosing) {
         DisposableEffect(context, settings.theme, ui) {

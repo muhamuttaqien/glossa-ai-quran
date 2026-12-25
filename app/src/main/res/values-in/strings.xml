@@ -56,6 +56,9 @@
     <string name="daily_reminder">Pengingat harian</string>
     <string name="daily_reminder_hint">Terima notifikasi untuk Ayat Hari Ini.</string>
     <string name="daily_allow">Izinkan notifikasi di pengaturan HP</string>
+    <string name="daily_popup">Atur pop-up</string>
+    <string name="daily_test">Kirim uji coba</string>
+    <string name="daily_test_failed">Notifikasi uji coba gagal dikirim.</string>
     <string name="daily_time">Waktu pengingat</string>
     <string name="daily_choose">Pilih tema</string>
     <string name="daily_close">Tutup</string>
