@@ -991,7 +991,10 @@ private fun QuranApp(
                         AyahQuickActions(
                             target, "${ref.surah}:${ref.ayah}" in bookmarks,
                             dismiss = { quickAction = null },
-                            bookmark = { toggleBookmark(ref.surah, ref.ayah) },
+                            bookmark = {
+                                toggleBookmark(ref.surah, ref.ayah)
+                                quickAction = null
+                            },
                             share = { sharing = true },
                             showPanel = {
                                 quickAction = null
