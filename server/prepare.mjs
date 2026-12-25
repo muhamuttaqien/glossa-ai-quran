@@ -10,7 +10,8 @@ import { limits } from './quota.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const project = 'glossa-ai-quran';
-const region = 'asia-northeast1';
+const region = 'asia-southeast2';
+const databaseRegion = 'asia-northeast1';
 const service = 'glossa-api';
 const identity = name => service + '-' + name + '@' + project + '.iam.gserviceaccount.com';
 const required = ['run', 'cloudbuild', 'artifactregistry', 'secretmanager', 'firestore', 'identitytoolkit'];
@@ -26,7 +27,7 @@ export function checkCloud(read) {
   const services = read('services', 'list', '--enabled').map(s => s.config.name);
   for (const name of required) check(services.includes(name + '.googleapis.com'), 'Missing API: ' + name);
   const database = read('firestore', 'databases', 'describe', '--database=(default)');
-  check(database.locationId === region && database.type === 'FIRESTORE_NATIVE', 'Check the Firestore database');
+  check(database.locationId === databaseRegion && database.type === 'FIRESTORE_NATIVE', 'Check the Firestore database');
   for (const name of ['runtime', 'build']) {
     const id = identity(name);
     const account = read('iam', 'service-accounts', 'describe', id);

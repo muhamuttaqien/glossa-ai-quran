@@ -54,7 +54,7 @@ jobs:
           }
           JSON
           ./gradlew :app:compileDebugKotlin
-          ./gradlew -PglossaApiUrl=https://glossa-api-123456789000.asia-northeast1.run.app :app:testDebugUnitTest :app:assembleDebug
+          ./gradlew -PglossaApiUrl=https://glossa-api-123456789000.asia-southeast2.run.app :app:testDebugUnitTest :app:assembleDebug
       - name: Verify Auth and Firestore on localhost
         working-directory: server
         run: |

@@ -26,7 +26,7 @@ if (withFirebase) {
     }
     val number = (config["project_info"] as Map<*, *>)["project_number"].toString()
     require(apiUrl.isEmpty() || (number.all(Char::isDigit) &&
-        apiUrl == "https://glossa-api-$number.asia-northeast1.run.app")) {
+        apiUrl == "https://glossa-api-$number.asia-southeast2.run.app")) {
         "Use the verified Glossa Cloud Run URL for this Firebase project"
     }
     apply(plugin = "com.google.gms.google-services")

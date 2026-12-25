@@ -4,7 +4,7 @@ import { checkCloud, plan, validateLock } from './prepare.mjs';
 
 test('initial plan keeps the service private and limits scale and usage', () => {
   const args = plan();
-  for (const item of ['--project=glossa-ai-quran', '--region=asia-northeast1', '--source=.',
+  for (const item of ['--project=glossa-ai-quran', '--region=asia-southeast2', '--source=.',
     '--no-allow-unauthenticated', '--invoker-iam-check', '--min=0', '--max=1',
     '--set-env-vars=SERVICE_DAILY_LIMIT=30']) assert.ok(args.includes(item));
   assert.ok(args.includes('--set-secrets=OPENAI_API_KEY=glossa-openai-key:1,INVITED_EMAILS=glossa-invited-emails:1'));
@@ -34,12 +34,17 @@ test('cloud checks read only metadata and reject unavailable secrets or existing
         case 'secrets versions':
           assert.equal(args[2], 'describe');
           return { state: secretState };
-        case 'run services': assert.equal(args[2], 'list'); return services;
+        case 'run services':
+          assert.deepEqual(args, ['run', 'services', 'list', '--region=asia-southeast2']);
+          return services;
         default: assert.fail('Unexpected command');
       }
     };
   }
   checkCloud(fixture());
+  const read = fixture();
+  assert.throws(() => checkCloud((...args) => args[0] === 'firestore'
+    ? { locationId: 'asia-southeast2', type: 'FIRESTORE_NATIVE' } : read(...args)), /Firestore database/);
   assert.throws(() => checkCloud(fixture('DISABLED')), /Unavailable/);
   assert.throws(() => checkCloud(fixture('ENABLED', [{ metadata: { name: 'glossa-api' } }])), /Existing service/);
 });

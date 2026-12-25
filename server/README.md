@@ -16,7 +16,9 @@ The tests use the Android edition and daily topics with simulated identity, tran
 
 ## Firebase test setup
 
-The test project uses Spark, Google Authentication and the default Standard Firestore database in Tokyo (`asia-northeast1`). Keep billing disabled. The Android app uses Credential Manager and Firebase Auth. The Admin SDK in `main.mjs` owns all database access. Keep the default database rules consistent with [firestore.rules](firestore.rules), including for signed-in users. No client may write a quota or grant an invitation.
+The Cloud Run test service targets Jakarta (`asia-southeast2`). The existing default Standard Firestore database stays in Tokyo (`asia-northeast1`). Allow for cross-region latency and data transfer costs when testing. Quotas still reset at midnight Tokyo time. Firebase sign-in testing works on Spark. Cloud Run requires a linked billing account and Blaze.
+
+The Android app uses Credential Manager and Firebase Auth. The Admin SDK in `main.mjs` owns all database access. Keep the default database rules consistent with [firestore.rules](firestore.rules), including for signed-in users. No client may write a quota or grant an invitation.
 
 For an Android test, register the signing SHA-1 for `com.muttaqien.glossaquran`, download the updated configuration to `app/google-services.json`, sync Gradle and rebuild. Check cancellation, sign-in, session restoration after restart, and sign-out under **Settings → Smart Assistant → Glossa AI → Glossa AI API**. Use a fresh configuration after changing OAuth clients. Only the debug certificate covers a local debug build. Register the release certificate separately before distributing a signed build.
 
@@ -29,7 +31,7 @@ npx --yes firebase-tools@14.22.0 emulators:exec --project demo-glossa --only aut
 
 ## Android connection
 
-Keep `glossaApiUrl` unset while billing is disabled. The standard Firebase build supports account testing without any service traffic. After an approved deployment, verify the exact HTTPS URL of the `glossa-api` service in `asia-northeast1` against Cloud Run. Supply it at build time as `-PglossaApiUrl="$VERIFIED_URL"` or via a user-local Gradle property. The build accepts only the canonical hostname for the Firebase project number and rejects other destinations. Never put provider secrets or ID tokens into Gradle properties.
+Keep `glossaApiUrl` unset while billing is disabled. The standard Firebase build supports account testing without any service traffic. After an approved deployment, verify the exact HTTPS URL of the `glossa-api` service in `asia-southeast2` against Cloud Run. Supply it at build time as `-PglossaApiUrl="$VERIFIED_URL"` or via a user-local Gradle property. The build accepts only the canonical hostname for the Firebase project number and rejects other destinations. Never put provider secrets or ID tokens into Gradle properties.
 
 Open the main Glossa AI settings and choose Glossa AI API. A signed-in user can check the balance before enabling AI. Each settings visit reads usage without reserving a slot. Reopen the panel after a quota or duplicate error to refresh the balance. Verify access using both an invited and a non-invited test account before distribution. The Android client does not retry failed POSTs or redirect Firebase credentials.
 
