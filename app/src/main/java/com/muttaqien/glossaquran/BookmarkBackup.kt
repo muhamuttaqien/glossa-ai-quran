@@ -1,7 +1,6 @@
 package com.muttaqien.glossaquran
 
 import android.content.ActivityNotFoundException
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -106,10 +105,11 @@ private fun BackupActions(
     export: suspend (java.io.OutputStream) -> UiMessage, restore: suspend (InputStream) -> UiMessage
 ) {
     val context = LocalContext.current
+    val notices = LocalNotices.current
     val ui = LocalUi.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
-    fun notify(message: String) = Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+    fun notify(message: String) { notices.show(message, long = true) }
     var confirming by remember(count) { mutableStateOf(false) }
     fun perform(error: Int = R.string.bookmark_file_error, block: suspend () -> String) {
         if (busy) return
