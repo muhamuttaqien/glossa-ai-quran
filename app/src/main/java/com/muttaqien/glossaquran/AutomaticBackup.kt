@@ -41,6 +41,13 @@ private fun InputStream.digest(): String {
 // Only rotate documents created by this installation. Never scan or delete by filename.
 internal data class BackupCopy(val uri: String, val digest: String)
 
+internal enum class BackupResult { Empty, Unchanged, Saved }
+
+internal data class LibraryBackupResult(val bookmarks: BackupResult, val notes: BackupResult) {
+    val hadData get() = bookmarks != BackupResult.Empty || notes != BackupResult.Empty
+    val savedNewCopy get() = bookmarks == BackupResult.Saved || notes == BackupResult.Saved
+}
+
 internal interface BackupFolder {
     fun create(name: String): String
     fun write(uri: String): OutputStream
@@ -52,12 +59,11 @@ internal interface BackupFolder {
 internal suspend fun BackupFolder.exportCopy(
     cache: File, name: String, history: List<BackupCopy>, record: (List<BackupCopy>) -> Unit,
     write: suspend (OutputStream) -> Int
-): Boolean {
+): BackupResult {
     val file = File.createTempFile("glossa-", ".tmp", cache)
     try {
-        if (file.outputStream().use { write(it) } == 0) return false
-        saveCopy(name, file, history, record)
-        return true
+        if (file.outputStream().use { write(it) } == 0) return BackupResult.Empty
+        return saveCopy(name, file, history, record)
     } finally {
         file.delete()
     }
@@ -65,7 +71,7 @@ internal suspend fun BackupFolder.exportCopy(
 
 private suspend fun BackupFolder.saveCopy(
     name: String, source: File, history: List<BackupCopy>, record: (List<BackupCopy>) -> Unit
-) {
+): BackupResult {
     val digest = source.inputStream().use { it.digest() }
     fun intact(copy: BackupCopy) = try {
         read(copy.uri).use { it.digest() } == copy.digest
@@ -74,7 +80,7 @@ private suspend fun BackupFolder.saveCopy(
     }
     // If the latest file was removed or edited, protect the older good copy instead.
     val latest = history.firstOrNull(::intact)
-    if (latest?.digest == digest && latest == history.firstOrNull()) return
+    if (latest?.digest == digest && latest == history.firstOrNull()) return BackupResult.Unchanged
     currentCoroutineContext().ensureActive()
     val created = BackupCopy(create(name), digest)
     check(history.none { it.uri == created.uri })
@@ -91,6 +97,7 @@ private suspend fun BackupFolder.saveCopy(
     history.getOrNull(1)?.takeIf { it != latest }?.let { old ->
         runCatching { if (intact(old)) delete(old.uri) }
     }
+    return BackupResult.Saved
 }
 
 internal class LocalBackupFolder(private val resolver: ContentResolver, tree: Uri) : BackupFolder {
@@ -110,12 +117,12 @@ internal class LocalBackupFolder(private val resolver: ContentResolver, tree: Ur
 
 internal const val FolderAccess = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 
-internal suspend fun exportLibrary(context: Context, folder: String): Boolean {
+internal suspend fun exportLibrary(context: Context, folder: String): LibraryBackupResult {
     val destination = LocalBackupFolder(context.contentResolver, Uri.parse(folder))
     destination.label() // Detect missing folders even before there is anything to export.
     val history = context.getSharedPreferences("backup_copies", Context.MODE_PRIVATE)
     val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss", Locale.ROOT))
-    suspend fun export(kind: String, write: suspend (OutputStream) -> Int): Boolean {
+    suspend fun export(kind: String, write: suspend (OutputStream) -> Int): BackupResult {
         val key = "$folder/$kind"
         fun copy(slot: Int): BackupCopy? {
             val uri = history.getString("$key/$slot/uri", null) ?: return null
@@ -141,5 +148,5 @@ internal suspend fun exportLibrary(context: Context, folder: String): Boolean {
         bookmarks.size
     }
     val savedNotes = export("notes", StudyNotes(context)::export)
-    return savedBookmarks || savedNotes
+    return LibraryBackupResult(savedBookmarks, savedNotes)
 }
