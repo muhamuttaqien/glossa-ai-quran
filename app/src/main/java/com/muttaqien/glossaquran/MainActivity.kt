@@ -595,6 +595,7 @@ private fun QuranApp(
     LaunchedEffect(opening == null) {
         if (opening == null) downloads.mushaf.afterOpening()
     }
+    LaunchedEffect(Unit) { AutomaticBackup.get(context).restoreSchedule() }
     LaunchedEffect(downloads.mushaf.translated) {
         val ready = downloads.mushaf.translated
         if (chapterError != null && selected?.number in ready) chapterRetry++
