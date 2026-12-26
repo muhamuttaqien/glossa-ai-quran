@@ -245,7 +245,7 @@ internal fun ApiStatusLabel(
         val intensity by pulse.animateFloat(
             initialValue = 0f, targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1250, easing = FastOutSlowInEasing),
+                animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
                 repeatMode = RepeatMode.Reverse
             ),
             label = "Glow intensity"
