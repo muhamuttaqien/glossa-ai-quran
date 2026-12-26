@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.LocaleList
@@ -203,7 +204,7 @@ internal fun AppTheme(theme: ReadingTheme, language: AppLanguage, content: @Comp
     }
     val direction = if (language == AppLanguage.Arabic) LayoutDirection.Rtl else LayoutDirection.Ltr
     CompositionLocalProvider(LocalUi provides ui, LocalLayoutDirection provides direction) {
-        MaterialTheme(colorScheme = readerPalette(theme)) { GlossaNoticeHost(content) }
+        MaterialTheme(colorScheme = readerPalette(theme), content = content)
     }
 }
 
@@ -226,7 +227,6 @@ internal fun AppSettingsPage(
     val type = MaterialTheme.typography
     val context = LocalContext.current
     val focus = LocalFocusManager.current
-    val notices = LocalNotices.current
     LaunchedEffect(Unit) { focus.clearFocus() }
     val version = remember(context) {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
@@ -337,9 +337,9 @@ internal fun AppSettingsPage(
                             try {
                                 context.startActivity(intent)
                             } catch (_: ActivityNotFoundException) {
-                                notices.show(ui(R.string.github_unavailable), long = true)
+                                Toast.makeText(context, ui(R.string.github_unavailable), Toast.LENGTH_LONG).show()
                             } catch (_: SecurityException) {
-                                notices.show(ui(R.string.github_unavailable), long = true)
+                                Toast.makeText(context, ui(R.string.github_unavailable), Toast.LENGTH_LONG).show()
                             }
                         }.heightIn(min = 48.dp),
                         verticalAlignment = Alignment.CenterVertically
