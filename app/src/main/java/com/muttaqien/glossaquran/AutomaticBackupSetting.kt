@@ -81,8 +81,6 @@ internal fun AutomaticBackupSetting() {
         SettingSwitch(enabled, !busy)
     }
     if (enabled) {
-        ChoiceRow(ui(R.string.backup_frequency), BackupFrequency.entries, plan.frequency,
-            { ui(it.label) }, { update { backup.changeFrequency(it) } }, enabled = !busy)
         Row(Modifier.fillMaxWidth().clickable(enabled = !busy, role = Role.Button, onClick = ::chooseFolder)
             .heightIn(min = 48.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(end = 12.dp)) {

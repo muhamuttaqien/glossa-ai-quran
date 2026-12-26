@@ -118,7 +118,7 @@
     <string name="hizb_label">Hizb</string>
     <string name="juz_sections">Reading sections for Juz %1$d</string>
     <string name="juz_section_label">Juz %1$d, part %2$d of 4</string>
-    <string name="entering_juz">Entering Juz %1$d</string>
+    <string name="juz_section_notice">Juz %1$d • Hizb %2$d</string>
     <string name="pages">Pages %1$d–%2$d</string>
     <string name="expanded">Expanded</string>
     <string name="collapsed">Collapsed</string>
@@ -128,6 +128,12 @@
     <string name="reader_menu">Reader menu</string>
     <string name="back_to_menu">‹ Menu</string>
     <string name="back_to_index">Back to index</string>
+    <string name="go_to_page">Go to page</string>
+    <string name="page_number">Page number</string>
+    <string name="surah_name">Surah</string>
+    <string name="ayah_number">Ayah number</string>
+    <string name="jump_go">Go</string>
+    <string name="jump_range">1–%1$d</string>
     <string name="range_action">Play ayah range</string>
     <string name="end_range">End range</string>
     <string name="reciter">Reciter</string>
@@ -261,11 +267,7 @@
     <string name="all_audio_saved">All 114 surahs available offline</string>
     <string name="download_all_hint">Download all 114 surahs by %1$s over Wi-Fi? Saved ayahs will be skipped. Make sure you have enough storage.</string>
     <string name="auto_backup">Automatic backup</string>
-    <string name="auto_backup_hint">Save bookmarks and notes as plain text in a private folder on your phone. The two latest versions of each are kept.</string>
-    <string name="backup_frequency">Backup frequency</string>
-    <string name="backup_daily">Daily</string>
-    <string name="backup_weekly">Weekly</string>
-    <string name="backup_monthly">Monthly</string>
+    <string name="auto_backup_hint">Glossa backs up changes to your bookmarks and notes daily, keeping the two latest versions on your phone.</string>
     <string name="backup_folder">Backup folder</string>
     <string name="backup_pending">First backup scheduled</string>
     <string name="backup_empty">No bookmarks or notes to back up yet.</string>

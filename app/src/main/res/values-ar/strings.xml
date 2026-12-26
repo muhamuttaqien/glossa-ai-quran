@@ -118,7 +118,7 @@
     <string name="hizb_label">حزب</string>
     <string name="juz_sections">أقسام القراءة للجزء %1$d</string>
     <string name="juz_section_label">الجزء %1$d، القسم %2$d من ٤</string>
-    <string name="entering_juz">بداية الجزء %1$d</string>
+    <string name="juz_section_notice">الجزء %1$d • الحزب %2$d</string>
     <string name="pages">الصفحات %1$d–%2$d</string>
     <string name="expanded">موسّع</string>
     <string name="collapsed">مطويّ</string>
@@ -128,6 +128,12 @@
     <string name="reader_menu">قائمة القراءة</string>
     <string name="back_to_menu">‹ القائمة</string>
     <string name="back_to_index">العودة إلى الفهرس</string>
+    <string name="go_to_page">الانتقال إلى صفحة</string>
+    <string name="page_number">رقم الصفحة</string>
+    <string name="surah_name">السورة</string>
+    <string name="ayah_number">رقم الآية</string>
+    <string name="jump_go">انتقال</string>
+    <string name="jump_range">١–%1$d</string>
     <string name="range_action">تشغيل مقطع من الآيات</string>
     <string name="end_range">إنهاء تشغيل المقطع</string>
     <string name="reciter">القارئ</string>
@@ -261,11 +267,7 @@
     <string name="all_audio_saved">جميع السور الـ١١٤ متاحة دون اتصال</string>
     <string name="download_all_hint">هل تريد تنزيل جميع السور الـ١١٤ بصوت %1$s عبر الواي فاي؟ سيتم تخطي الآيات المحفوظة. تأكد من توفر مساحة تخزين كافية.</string>
     <string name="auto_backup">النسخ الاحتياطي التلقائي</string>
-    <string name="auto_backup_hint">احفظ العلامات والملاحظات كنص عادي في مجلد خاص على هاتفك. يُحتفظ بآخر نسختين من كل ملف.</string>
-    <string name="backup_frequency">تكرار النسخ الاحتياطي</string>
-    <string name="backup_daily">يوميًا</string>
-    <string name="backup_weekly">أسبوعيًا</string>
-    <string name="backup_monthly">شهريًا</string>
+    <string name="auto_backup_hint">ينسخ التطبيق التغييرات في العلامات والملاحظات احتياطيًا كل يوم ويحتفظ بآخر نسختين على هاتفك.</string>
     <string name="backup_folder">مجلد النسخ الاحتياطي</string>
     <string name="backup_pending">تمت جدولة أول نسخة احتياطية</string>
     <string name="backup_empty">لا توجد علامات أو ملاحظات لنسخها احتياطيًا بعد.</string>
