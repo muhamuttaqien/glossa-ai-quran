@@ -923,7 +923,7 @@ private fun QuranApp(
                         )
                         // Align both indicators even when only one localized title wraps.
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup()) {
-                            listOf(R.string.read_arabic, R.string.translation).forEachIndexed { index, label ->
+                            listOf(R.string.reader_mushaf, R.string.reader_verses).forEachIndexed { index, label ->
                                 val active = mode == index
                                 Column(Modifier.weight(1f).fillMaxHeight()) {
                                     Tab(
@@ -1022,8 +1022,8 @@ private fun QuranApp(
                 }
             }
 
-            // Retain the current small preview when switching to Translation.
-            // The full bitmap and adjacent previews still leave with Read Arabic.
+            // Retain the current small preview when switching to Verses.
+            // The full bitmap and adjacent previews still leave with Mushaf.
             val previews = rememberPagePreviews(downloads.mushaf, currentPage, visible = mode == 0)
             Box(Modifier.fillMaxSize().padding(padding)) {
                 if (mode == 0) {
@@ -1119,10 +1119,6 @@ private fun QuranApp(
                                     label = if (shown.showSurah)
                                         "${item.surah.displayName(ui.language)} • ${ui(R.string.ayah, item.ayah.number)}" else ui(R.string.ayah, item.ayah.number),
                                     isBookmarked = "${item.surah.number}:${item.ayah.number}" in bookmarks,
-                                    audioReady = if (item.surah.number == readerSurah.number)
-                                        audioUrls.containsKey(item.ayah.number) else true,
-                                    isListening = isListeningTo(item.reference),
-                                    listen = { toggleListen(item.reference) },
                                     bookmark = { toggleBookmark(item.surah.number, item.ayah.number) },
                                     share = { shareAyah(item.surah, item.ayah, item.chapter) },
                                 ) {
@@ -2107,8 +2103,8 @@ internal fun ReaderCard(night: Boolean, content: @Composable () -> Unit) {
 @Composable
 private fun AyahCard(
     ayah: Ayah, night: Boolean, language: TranslationLanguage, chapter: Chapter,
-    label: String, isBookmarked: Boolean, audioReady: Boolean, isListening: Boolean,
-    listen: () -> Unit, bookmark: () -> Unit, share: () -> Unit, read: () -> Unit
+    label: String, isBookmarked: Boolean,
+    bookmark: () -> Unit, share: () -> Unit, read: () -> Unit
 ) {
     val ui = LocalUi.current
     var actionsExpanded by remember { mutableStateOf(value = false) }
@@ -2139,19 +2135,6 @@ private fun AyahCard(
                             actionsExpanded = false
                             share()
                         })
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    ui(if (isListening) R.string.stop else R.string.listen),
-                                    color = if (audioReady || isListening) MaterialTheme.colorScheme.primary else Color.Unspecified
-                                )
-                            },
-                            enabled = audioReady || isListening,
-                            onClick = {
-                                actionsExpanded = false
-                                listen()
-                            }
-                        )
                     }
                 }
             }
