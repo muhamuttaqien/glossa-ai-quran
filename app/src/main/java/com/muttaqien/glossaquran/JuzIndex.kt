@@ -18,20 +18,14 @@ private val sectionsInReadingOrder = juzSections.flatten()
 internal fun juzSectionForPage(page: Int): JuzSection? =
     sectionsInReadingOrder.firstOrNull { page in it.pages }
 
-internal enum class JuzNotice { Section, NewJuz }
-
 /** A fresh reader starts silently. Each boundary announces only the section reached. */
 internal class JuzSectionTracker {
     private var previous: JuzSection? = null
 
-    fun enter(section: JuzSection): JuzNotice? {
+    fun enter(section: JuzSection): JuzSection? {
         val from = previous
         previous = section
-        return when {
-            from == null || from == section -> null
-            from.juz != section.juz && section.quarter == 1 -> JuzNotice.NewJuz
-            else -> JuzNotice.Section
-        }
+        return section.takeIf { from != null && from != it }
     }
 }
 
