@@ -267,7 +267,7 @@
     <string name="all_audio_saved">Semua 114 surah tersedia offline</string>
     <string name="download_all_hint">Unduh semua 114 surah dengan bacaan %1$s melalui Wi-Fi? Ayat yang sudah tersimpan akan dilewati. Pastikan ruang penyimpanan cukup.</string>
     <string name="auto_backup">Pencadangan otomatis</string>
-    <string name="auto_backup_hint">Glossa memeriksa penanda dan catatan setiap hari. Jika ada perubahan, Glossa menyimpannya di folder HP yang Anda pilih. Dua versi terbaru dari setiap file tetap tersimpan.</string>
+    <string name="auto_backup_hint">Glossa mencadangkan perubahan pada penanda dan catatan setiap hari serta menyimpan dua versi terbaru di ponsel Anda.</string>
     <string name="backup_folder">Folder cadangan</string>
     <string name="backup_pending">Cadangan pertama sudah dijadwalkan</string>
     <string name="backup_empty">Belum ada penanda atau catatan untuk dicadangkan.</string>

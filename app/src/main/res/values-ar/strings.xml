@@ -267,7 +267,7 @@
     <string name="all_audio_saved">جميع السور الـ١١٤ متاحة دون اتصال</string>
     <string name="download_all_hint">هل تريد تنزيل جميع السور الـ١١٤ بصوت %1$s عبر الواي فاي؟ سيتم تخطي الآيات المحفوظة. تأكد من توفر مساحة تخزين كافية.</string>
     <string name="auto_backup">النسخ الاحتياطي التلقائي</string>
-    <string name="auto_backup_hint">يتحقق التطبيق يوميًا من العلامات والملاحظات ويحفظ أي تغييرات في المجلد الذي تختاره على هاتفك. ويحتفظ بآخر نسختين من كل ملف.</string>
+    <string name="auto_backup_hint">ينسخ التطبيق التغييرات في العلامات والملاحظات احتياطيًا كل يوم ويحتفظ بآخر نسختين على هاتفك.</string>
     <string name="backup_folder">مجلد النسخ الاحتياطي</string>
     <string name="backup_pending">تمت جدولة أول نسخة احتياطية</string>
     <string name="backup_empty">لا توجد علامات أو ملاحظات لنسخها احتياطيًا بعد.</string>
