@@ -383,6 +383,27 @@ class AiProviderTest {
         assertNull(answer().noteTitle)
     }
 
+    @Test fun hostedPlanIsValidatedWithoutRetryOrMixingLegacyResults() = runBlocking {
+        val plan = JSONObject("""{"intent":"patience","primary_concepts":["patience"],
+            "secondary_concepts":[],"related_concepts":[]}""")
+        var calls = 0
+        val client = GlossaClient("https://example.invalid", { "test-token" }, { true }) { url ->
+            calls++
+            FakeConnection(url, JSONObject().put("result", plan).toString())
+        }
+        assertEquals(SearchPlan("patience", listOf("patience"), emptyList(), emptyList()),
+            client.findAyahs("patience"))
+        plan.put("matches", JSONArray())
+        assertTrue(runCatching { client.findAyahs("patience") }.exceptionOrNull() is LunaFailure)
+        plan.remove("matches")
+        for (invalid in listOf(JSONArray(), JSONArray().put(1), JSONArray().put(" "),
+            JSONArray().put("x".repeat(65)), JSONArray(List(7) { "patience" }))) {
+            plan.put("primary_concepts", invalid)
+            assertTrue(runCatching { client.findAyahs("patience") }.exceptionOrNull() is LunaFailure)
+        }
+        assertEquals(7, calls)
+    }
+
     @Test fun hostedRoutesUseOnlyFirebaseAndKeepDailyFollowUpsSeparate() = runBlocking {
         val calls = mutableListOf<FakeConnection>()
         val client = GlossaClient("https://example.invalid", { "test-token" }, { true }) { url ->
@@ -399,7 +420,8 @@ class AiProviderTest {
         assertEquals(listOf(250, 50, 50), usage.limits.values.toList())
         assertEquals("GET", calls.single().requestMethod)
         assertNull(calls.single().getRequestProperty("Idempotency-Key"))
-        assertEquals("2:153", client.findAyahs("patience").single().ref)
+        assertEquals("2:153", (client.findAyahs("patience") as LegacyMatches).candidates.single().ref)
+        assertEquals("concepts-v1", calls.last().getRequestProperty("X-Glossa-Search"))
         assertEquals(1, JSONObject(calls.last().sent.toString("UTF-8")).length())
         val chapter = Surah(2, "Al-Baqara", "", 286, "")
         val ayah = Ayah(255, 262, 42, 3, "local-only", "id-text", "en-text")
@@ -553,7 +575,8 @@ class AiProviderTest {
     }
 
     @Test fun eachProviderTestsTheKeySearchesAndAnswersWithTheSameContext() = runBlocking {
-        val data = """{"matches":[{"ref":"2:153","cue":"استعينوا بالصبر والصلاة"}]}"""
+        val data = """{"intent":"patience in adversity","primary_concepts":["patience hardship"],
+            "secondary_concepts":["steadfast"],"related_concepts":[]}"""
         val reply = """{"answer":"Patience brings peace.","follow_ups":{"arabic_wording":"Why use this verb form?","main_message":"How does patience help?"},"save_as_note":true,"note_title":"Patience"}"""
         for ((provider, key) in keys) {
             val calls = mutableListOf<FakeConnection>()
@@ -571,12 +594,15 @@ class AiProviderTest {
             client.test(null)
             assertEquals(provider.modelUrl, calls.single().url.toString())
             assertEquals(0, calls.single().sent.size())
-            assertEquals(listOf(AyahCandidate("2:153", "استعينوا بالصبر والصلاة")),
+            assertEquals(SearchPlan("patience in adversity", listOf("patience hardship"),
+                listOf("steadfast"), emptyList()),
                 client.findAyahs("patience during hardship"))
             val search = calls.last().sent.toString("UTF-8")
             assertTrue(search.contains("patience during hardship"))
-            assertTrue(search.contains("paraphrases") && search.contains("closest first"))
+            assertTrue(search.contains("paraphrases") && search.contains("primary_concepts"))
             assertFalse(search.contains("glossary"))
+            assertFalse(search.contains("matches"))
+            assertEquals(provider != AiProvider.Claude, search.contains("maxItems"))
             val chapter = Surah(2, "Al-Baqara", "", 286, "")
             val ayah = Ayah(21, 28, 4, 1, "selected", "translationID", "translationEN",
                 precedingArabic = listOf("before1", "before2"), followingArabic = listOf("after1", "after2"))

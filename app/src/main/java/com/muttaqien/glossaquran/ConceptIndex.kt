@@ -12,6 +12,8 @@ internal class ConceptIndex private constructor(
 ) {
     private class Entry(val label: String, val locations: IntArray)
 
+    val semantic by lazy { SemanticIndex(terms.mapValues { it.value.locations }, references, verses) }
+
     fun find(key: String): List<VerseHit> {
         val term = key.replace(separators, " ").trim()
         val entry = terms[term] ?: return emptyList()

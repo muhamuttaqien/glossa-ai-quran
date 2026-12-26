@@ -62,9 +62,11 @@ Send a Firebase ID token in the HTTPS `Authorization: Bearer` header. Only verif
 | Route | Request | Result |
 | --- | --- | --- |
 | GET /v1/usage | No body | Week start (Monday), zone, feature limits, remaining counts and service cap status |
-| POST /v1/search | `{"query":"patience during hardship"}` | Up to five candidate references and Arabic cues |
+| POST /v1/search | `{"query":"patience during hardship"}` | Search intent and concept groups for supported clients, or references and cues for legacy clients |
 | POST /v1/chat | `{"ref":"2:22","question":"What is the main message?","language":"en"}` | Answer and optional follow-up questions |
 | POST /v1/daily | `{"ref":"2:255","topic":"theology","question":"How does this ayah relate to theology?"}` | Answer about an ayah in the selected topic |
+
+Android sends `X-Glossa-Search: concepts-v1` for hybrid search. The response under `result` contains `intent`, `primary_concepts`, `secondary_concepts` and `related_concepts`. Each group contains at most six short phrases. The phone ranks and highlights the results locally, so the number of ayahs has no effect on the request count. Clients without this header retain the original response with up to five references and Arabic cues. Deploy the updated server to enable concept mode for Glossa AI API.
 
 Chat and daily accept optional `language` (auto, en, id), `suggest` (default true), `wording` (default false), and up to four `history` entries with question and answer strings. Use the daily route throughout a daily conversation. The server reads the selected verse and up to two neighbors on either side from the same surah. The current server omits translation and morphology notes. Search results still need the reader’s Arabic cue verification before navigation.
 

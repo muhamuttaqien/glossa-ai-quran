@@ -1,7 +1,7 @@
 import { Failure, limits, quota } from './quota.mjs';
 import { createHash } from 'node:crypto';
 import { ground, resolveClaims } from './grounding.mjs';
-import { prepare } from './study.mjs';
+import { prepare, validSearchPlan } from './study.mjs';
 
 const maxBytes = 48 * 1024;
 
@@ -65,7 +65,7 @@ export function handler({ book, db, verify, invited, maxTotal, generate, index, 
         throw new Failure(400, 'request_id_required');
       }
       const body = await parseBody(req);
-      let request = prepare(book, feature, body);
+      let request = prepare(book, feature, body, req.headers['x-glossa-search'] === 'concepts-v1');
       let cacheKey;
       if (feature !== 'search') {
         if (!index) throw new Failure(503, 'knowledge_unavailable');
@@ -204,6 +204,10 @@ export function openAI(key, book, transport = fetch) {
     }
     const nonempty = x => typeof x === 'string' && x.trim().length > 0;
     if (search) {
+      if (request.concepts) {
+        if (!validSearchPlan(value)) throw new GenerationFailure('concepts', 'Invalid search plan');
+        return value;
+      }
       if (!Array.isArray(value.matches) || value.matches.length > 5) {
         throw new GenerationFailure('matches', 'Invalid matches');
       }

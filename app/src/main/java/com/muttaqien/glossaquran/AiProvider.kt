@@ -57,10 +57,10 @@ internal fun AiProvider.payload(
             .put("max_output_tokens", if (search) 384 else 1600)
             .put("text", JSONObject().put("format", format))
         AiProvider.Claude -> {
-            // Only the search results are an array. Chat uses two named question fields.
-            val array = schema.getJSONObject("properties").optJSONObject("matches")
-            array?.remove("minItems")
-            array?.remove("maxItems")
+            if (search) {
+                val properties = schema.getJSONObject("properties")
+                for (key in properties.keys()) properties.getJSONObject(key).remove("maxItems")
+            }
             val output = JSONObject().put("type", "json_schema").put("schema", schema)
             JSONObject().put("model", model).put("system", instructions).put("messages", messages)
                 .put("max_tokens", if (search) 1024 else 2400)

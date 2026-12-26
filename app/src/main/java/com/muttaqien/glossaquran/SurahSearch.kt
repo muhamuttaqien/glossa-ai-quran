@@ -247,10 +247,18 @@ internal fun ColumnScope.SurahSearch(
                         Text(reason, padding, style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Text(ui(matches.label, results.size), padding,
-                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(padding) {
+                        Text(ui(matches.label, results.size), style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (matches.showSemanticOrder) {
+                            Text(ui(R.string.semantic_order), style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
-                items(results, key = { it.reference.toString() }) { result ->
+                // Index keys avoid reading future batches during Compose key lookup.
+                items(results.size) { index ->
+                    val result = results[index]
                     val ref = result.reference
                     SearchResult(surahs[ref.surah - 1], ref, result) {
                         focus.clearFocus()
