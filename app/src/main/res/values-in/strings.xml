@@ -111,6 +111,7 @@
     <string name="loading_translations">Memuat terjemahan Inggris dan Indonesia…</string>
     <string name="searching_verses">Mencari ayat…</string>
     <string name="search_incomplete">Hasil belum lengkap. Hubungkan ke internet untuk memuat semua ayat.</string>
+    <string name="semantic_order">Diurutkan berdasarkan kedekatan makna</string>
     <string name="verse_matches">Ayat yang cocok · %1$d</string>
     <string name="no_search_results">Tidak ada surah atau ayat yang cocok.</string>
     <string name="search_surahs">Cari surah</string>

@@ -111,6 +111,7 @@
     <string name="loading_translations">جارٍ تحميل الترجمتين الإنجليزية والإندونيسية…</string>
     <string name="searching_verses">جارٍ البحث في الآيات…</string>
     <string name="search_incomplete">النتائج غير مكتملة. اتصل بالإنترنت لتحميل جميع الآيات.</string>
+    <string name="semantic_order">مرتبة حسب قرب المعنى</string>
     <string name="verse_matches">الآيات المطابقة · %1$d</string>
     <string name="no_search_results">لم يتم العثور على سور أو آيات مطابقة.</string>
     <string name="search_surahs">البحث عن سورة</string>

@@ -19,6 +19,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -209,7 +210,7 @@ class ReaderRegressionTest {
         }, { error("Unexpected concept scan") }, { true })
         val result = finder.find("opening words", { error("Unexpected translation scan") }) {
             sent = true
-            listOf(AyahCandidate("1:1", "بسم الله الرحمن"))
+            LegacyMatches(listOf(AyahCandidate("1:1", "بسم الله الرحمن")))
         }
         assertEquals(VerseReference(1, 1), result.hits.single().reference)
     }
@@ -245,13 +246,85 @@ class ReaderRegressionTest {
         }
     }
 
+    @Test fun semanticResultsUseLocalSpansAndOnlyMaterializeTenAtATime() = runBlocking {
+        val data = SearchAssets()
+        val finder = data.finder()
+        val plan = SearchPlan("importance of seeking knowledge",
+            listOf("increase knowledge", "given knowledge degrees", "know equal", "seek knowledge"),
+            listOf("teach", "wisdom", "understanding"), listOf("reflect"))
+        var calls = 0
+        val result = finder.find("knowledge urgency", { error("Unexpected translation scan") }) {
+            assertEquals("knowledge urgency", it)
+            calls++
+            plan
+        }
+        val ranked = result.hits as RankedVerses
+        assertTrue(result.showSemanticOrder)
+        assertTrue(ranked.size > 20)
+        assertEquals(0, ranked.loadedCount)
+        val first = ranked.take(10).map { it.reference }
+        assertEquals(10, ranked.loadedCount)
+        assertFalse(first.contains(VerseReference(21, 109)))
+        assertTrue(first.toString(), first.containsAll(listOf(VerseReference(20, 114),
+            VerseReference(58, 11), VerseReference(39, 9))))
+        val cached = finder.find(" KNOWLEDGE urgency ", { null }) { error("Second API call") }
+        assertSame(ranked, cached.hits)
+        assertNotNull(cached.hits[10])
+        assertEquals(20, ranked.loadedCount)
+        assertEquals(ranked[1], cached.hits[1])
+        assertEquals(20, ranked.loadedCount)
+        assertEquals(1, calls)
+        assertEquals(ranked.size, ranked.map { it.reference }.distinct().size)
+        assertEquals(ranked.size, ranked.loadedCount)
+        assertTrue(ranked.all { it.text.substring(it.match).isNotBlank() && it.source.isEmpty() })
+        assertThrows(IndexOutOfBoundsException::class.java) { ranked[ranked.size] }
+        assertEquals(first, ranked.take(10).map { it.reference })
+        assertFalse(finder.find("20:114", { null }, null).showSemanticOrder)
+    }
+
+    @Test fun semanticSearchFindsRelatedGlossWithoutLiteralMatchAndHandlesEmptyPlans() = runBlocking {
+        val data = SearchAssets()
+        val finder = data.finder()
+        val plan = SearchPlan("teaching", listOf("teach"), emptyList(), emptyList())
+        val ranked = finder.find("pengajaran", { null }) { plan }.hits
+        val literal = data.concepts.find("teach").map { it.reference }.toSet()
+        assertTrue(ranked.any { it.reference !in literal })
+        assertTrue(ranked.first().reference in literal)
+        val arabic = finder.find("كل نفس ذائقة الموت", { null }) {
+            SearchPlan("death", listOf("death"), emptyList(), emptyList())
+        }
+        assertEquals(listOf(VerseReference(3, 185), VerseReference(21, 35), VerseReference(29, 57)),
+            arabic.hits.take(3).map { it.reference })
+        assertTrue(arabic.hits.take(3).all { it.text.substring(it.match).searchKey() == "كل نفس ذائقة الموت" })
+        val missing = finder.find("unknownxyz", { null }) {
+            SearchPlan("", emptyList(), emptyList(), emptyList())
+        }
+        assertTrue(missing.hits.isEmpty())
+        assertFalse(missing.showSemanticOrder)
+        val offline = data.finder { false }.find("knowledge", { null }) { error("Offline") }
+        assertFalse(offline.showSemanticOrder)
+        assertEquals(data.concepts.find("knowledge").size, offline.hits.size)
+    }
+
+    @Test fun broadSemanticQueryKeepsAllVerifiedRowsAndHonorsCancellation() = runBlocking {
+        val data = SearchAssets()
+        val plan = SearchPlan("human", listOf("human"), emptyList(), emptyList())
+        val cancelled = kotlinx.coroutines.Job().apply { cancel() }
+        assertThrows(CancellationException::class.java) { data.concepts.semantic.search(plan, cancelled) }
+        val hits = data.finder().find("humankind", { null }) { plan }.hits
+        val expected = data.concepts.find("human")
+        assertEquals(344, expected.size)
+        assertEquals(expected.map { it.reference }, hits.take(expected.size).map { it.reference })
+        assertTrue(hits.all { it.text.substring(it.match).isNotBlank() })
+    }
+
     @Test fun submittedDescriptionsUseAiBeforeLocalMatchesExceptForReferencesAndCache() = runBlocking {
         var online = true
         val finder = SearchAssets().finder { online }
         var requests = 0
         suspend fun search(text: String) = finder.find(text, { error("Unexpected translation scan") }) {
             requests++
-            listOf(AyahCandidate("2:153", "استعينوا بالصبر والصلاة"))
+            LegacyMatches(listOf(AyahCandidate("2:153", "استعينوا بالصبر والصلاة")))
         }
         assertEquals(VerseReference(2, 255), search("٢:٢٥٥").hits.single().reference)
         assertEquals(VerseReference(2, 255), search("“\u200f٢\u00a0:\u202f٢٥٥”").hits.single().reference)
@@ -299,7 +372,7 @@ class ReaderRegressionTest {
         assertEquals(1, calls)
         val interrupted = finder.find(example, { null }) { calls++; throw IOException() }
         assertEquals(R.string.api_interrupted, interrupted.localReason?.id)
-        val fresh = finder.find(example, { null }) { calls++; emptyList() }
+        val fresh = finder.find(example, { null }) { calls++; LegacyMatches(emptyList()) }
         assertEquals(VerseReference(2, 177), fresh.hits.single().reference)
         assertEquals(R.string.related_verse_matches, fresh.label)
         assertNull(fresh.localReason)
@@ -320,11 +393,11 @@ class ReaderRegressionTest {
         }
         val finder = data.finder()
         var requests = 0
-        check(finder.find(phrase, { null }) { requests++; emptyList() })
+        check(finder.find(phrase, { null }) { requests++; LegacyMatches(emptyList()) })
         check(finder.find(" DUNIA   tempat senda gurau belaka ", { null }) { error("Cache miss") })
         check(data.finder().find(phrase, { null }) {
             requests++
-            listOf(AyahCandidate("1:1", "لعب ولهو"), AyahCandidate("6:32", "كلام مختلف"))
+            LegacyMatches(listOf(AyahCandidate("1:1", "لعب ولهو"), AyahCandidate("6:32", "كلام مختلف")))
         })
         assertEquals(2, requests)
         val offline = data.finder { false }
@@ -333,7 +406,7 @@ class ReaderRegressionTest {
             check(offline.find(text, { null }) { error("Unexpected request") })
         }
         val verified = data.finder().find(phrase, { error("Unexpected translation scan") }) {
-            listOf(AyahCandidate("6:32", "الحياة الدنيا إلا لعب ولهو"))
+            LegacyMatches(listOf(AyahCandidate("6:32", "الحياة الدنيا إلا لعب ولهو")))
         }
         assertEquals(R.string.verse_matches, verified.label)
         assertEquals(VerseReference(6, 32), verified.hits.single().reference)
@@ -343,7 +416,7 @@ class ReaderRegressionTest {
         val finder = SearchAssets().finder()
         val query = "dunia tempat senda gurau belaka"
         for (response in listOf("bad json", """{"matches":[{},null]}""")) {
-            val local = finder.find(query, { null }) { parseMatches(response) }
+            val local = finder.find(query, { null }) { parseLegacyMatches(JSONObject(response)) }
             assertEquals(R.string.ai_search_failed, local.localReason?.id)
             assertTrue(local.hits.any { it.reference == VerseReference(29, 64) })
         }
@@ -352,7 +425,7 @@ class ReaderRegressionTest {
         }.exceptionOrNull() as LunaFailure
         assertEquals(R.string.glossa_invited, denied.notice.id)
         val mixed = finder.find(query, { error("Unexpected local search") }) {
-            parseMatches("""{"matches":[null,{"ref":"6:32"},{"ref":"29:64","cue":"إلا لهو ولعب"}]}""")
+            parseLegacyMatches(JSONObject("""{"matches":[null,{"ref":"6:32"},{"ref":"29:64","cue":"إلا لهو ولعب"}]}"""))
         }
         assertEquals(VerseReference(29, 64), mixed.hits.single().reference)
     }
@@ -379,7 +452,7 @@ class ReaderRegressionTest {
     @Test fun cachedMissRechecksNewLocalTranslationsButDoesNotGuessOrResubmit() = runBlocking {
         val finder = SearchAssets().finder()
         val text = "previously unavailable wording"
-        assertTrue(finder.find(text, { null }) { emptyList() }.hits.isEmpty())
+        assertTrue(finder.find(text, { null }) { LegacyMatches(emptyList()) }.hits.isEmpty())
         val edition = TranslationBook("sample", listOf(SearchText(text)))
         val book = SearchIndex(listOf(Surah(1, "", "", 1, "")), english = edition)
         val local = finder.find(text, { book }) { error("Unexpected request") }
@@ -406,21 +479,21 @@ class ReaderRegressionTest {
         val finder = data.finder()
         val first = AyahCandidate("2:255", "وسع كرسيه السماوات والأرض")
         var calls = 0
-        suspend fun lookup(query: String) = finder.find(query, { null }) { calls++; listOf(first) }
+        suspend fun lookup(query: String) = finder.find(query, { null }) { calls++; LegacyMatches(listOf(first)) }
         val result = lookup("Where is the verse of the throne?")
         assertEquals(VerseReference(2, 255), result.hits.single().reference)
         assertEquals(data.verses[261], result.hits.single().text)
         assertEquals(result, lookup(" WHERE   is the verse of the throne? "))
         assertEquals(1, calls)
         val shared = finder.find("wording repeated in different chapters", { null }) {
-            listOf(AyahCandidate("3:185", "كل نفس ذائقة الموت"))
+            LegacyMatches(listOf(AyahCandidate("3:185", "كل نفس ذائقة الموت")))
         }
         assertEquals(VerseReference(3, 185), shared.hits.single().reference)
         val bad = listOf(AyahCandidate("115:1", first.cue), first.copy(ref = "1:1"), first.copy(ref = "2:287"),
             AyahCandidate("1:1", "بسمabc الله"), AyahCandidate("1:1", "بسم الله١"))
         val other = "unverified query"
-        assertThrows(LunaFailure::class.java) { runBlocking { finder.find(other, { null }) { bad } } }
-        val mixed = finder.find(other, { null }) { bad.take(3) + first + first }
+        assertThrows(LunaFailure::class.java) { runBlocking { finder.find(other, { null }) { LegacyMatches(bad) } } }
+        val mixed = finder.find(other, { null }) { LegacyMatches(bad.take(3) + first + first) }
         assertEquals(1, mixed.hits.size)
         assertEquals(VerseReference(2, 255), mixed.hits.single().reference)
         assertThrows(LunaFailure::class.java) { runBlocking { finder.find("an uncached idea", { null }, null) } }
@@ -437,7 +510,7 @@ class ReaderRegressionTest {
             requests++
             yield()
             if (requests == 1) throw CancellationException()
-            emptyList()
+            LegacyMatches(emptyList())
         }
         try {
             lookup()

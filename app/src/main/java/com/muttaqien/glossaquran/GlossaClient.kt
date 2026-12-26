@@ -19,7 +19,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal interface StudyClient {
-    suspend fun findAyahs(query: String): List<AyahCandidate>
+    suspend fun findAyahs(query: String): AyahSearch
     fun answer(
         surah: Surah, ayah: Ayah, language: LunaLanguage, history: List<LunaTurn>, question: String,
         suggestQuestions: Boolean, dailyTopic: DailyTopic? = null
@@ -53,9 +53,10 @@ internal class GlossaClient(
         GlossaUsage(remaining, limits, data.getBoolean("serviceLimitReached"), data.getString("zone"))
     }
 
-    override suspend fun findAyahs(query: String): List<AyahCandidate> = health.track {
+    override suspend fun findAyahs(query: String): AyahSearch = health.track {
         require(query.isNotBlank() && query.length <= MAX_AYAH_QUERY && !looksLikeApiKey(query))
-        parseMatches(request("search", JSONObject().put("query", query)).toString())
+        val data = request("search", JSONObject().put("query", query))
+        if (data.has("matches") && data.length() == 1) parseLegacyMatches(data) else parseSearchPlan(data)
     }
 
     override fun answer(
@@ -126,6 +127,7 @@ internal class GlossaClient(
                         setRequestProperty("Authorization", "Bearer $bearer")
                         setRequestProperty("Accept", "application/json")
                         setRequestProperty("X-Time-Zone", TimeZone.getDefault().id)
+                        if (route == "search") setRequestProperty("X-Glossa-Search", "concepts-v1")
                         if (body != null) {
                             val bytes = body.toString().toByteArray()
                             require(bytes.size <= MAX_BODY)

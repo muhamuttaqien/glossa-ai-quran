@@ -15,10 +15,11 @@ internal data class AyahMatches(
     val hits: List<VerseHit>,
     val localReason: UiMessage? = null,
     @StringRes val label: Int = R.string.verse_matches
-)
+) {
+    val showSemanticOrder get() = hits is RankedVerses && hits.size > 1
+}
 
-// Show only bundled Arabic or local translation excerpts. The service supplies
-// references and evidence spans, never navigation actions or display strings.
+// Providers describe the query. Only local data supplies the text and highlight.
 internal class AyahFinder(
     private val chapters: List<Surah>,
     loadArabic: () -> List<SearchText>,
@@ -34,7 +35,7 @@ internal class AyahFinder(
 
     suspend fun find(
         input: String, translations: suspend () -> SearchIndex?,
-        ask: (suspend (String) -> List<AyahCandidate>)?
+        ask: (suspend (String) -> AyahSearch)?
     ): AyahMatches = lock.withLock {
         val text = cleanSearchInput(input)
         require(text.length in 1..MAX_AYAH_QUERY && !looksLikeApiKey(text))
@@ -51,7 +52,7 @@ internal class AyahFinder(
         if (ask == null) return local(query, translations, UiMessage(R.string.setup_prompt))
         if (!online()) return local(query, translations, UiMessage(R.string.ai_search_offline))
         currentCoroutineContext().ensureActive()
-        val candidates = try {
+        val response = try {
             ask(text)
         } catch (_: JSONException) {
             currentCoroutineContext().ensureActive()
@@ -62,20 +63,32 @@ internal class AyahFinder(
             return local(query, translations, ayahSearchNotice(failure))
         }
         currentCoroutineContext().ensureActive()
-        val hits = candidates.take(5).mapNotNull { candidate ->
-            val ref = SearchQuery(candidate.ref).reference(chapters) ?: return@mapNotNull null
-            val original = verse(ref).text
-            val span = verifiedSpan(original, candidate.cue) ?: return@mapNotNull null
-            VerseHit(ref, original, span)
-        }.distinctBy { it.reference }
-        // Never trust a bare reference. If there is no verified cue, search independently.
+        val hits = when (response) {
+            is SearchPlan -> {
+                val literal: ((Int) -> IntRange?)? = if (query.kind == SearchKind.Arabic) {
+                    { row -> arabic[row].match(query.key) }
+                } else null
+                concepts().semantic.search(response, currentCoroutineContext().job, literal)
+            }
+            is LegacyMatches -> verify(response.candidates)
+        }
         val result = if (hits.isEmpty()) local(query, translations) else AyahMatches(hits)
-        if (candidates.isNotEmpty() && result.hits.isEmpty()) throw LunaFailure(UiMessage(R.string.unverified_ayah))
+        if (response is LegacyMatches && response.candidates.isNotEmpty() && result.hits.isEmpty()) {
+            throw LunaFailure(UiMessage(R.string.unverified_ayah))
+        }
         currentCoroutineContext().ensureActive()
         cache[key] = hits
         if (cache.size > 32) cache.remove(cache.keys.first())
         result
     }
+
+    private fun verify(candidates: List<AyahCandidate>) =
+        candidates.mapNotNull { candidate ->
+            val ref = SearchQuery(candidate.ref).reference(chapters) ?: return@mapNotNull null
+            val original = verse(ref).text
+            val span = verifiedSpan(original, candidate.cue) ?: return@mapNotNull null
+            VerseHit(ref, original, span)
+        }.distinctBy { it.reference }
 
     private suspend fun local(
         query: SearchQuery, translations: suspend () -> SearchIndex?, reason: UiMessage? = null
