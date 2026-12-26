@@ -115,7 +115,8 @@
     <string name="juz_label">الجزء %1$s</string>
     <string name="hizb_label">حزب</string>
     <string name="juz_sections">أقسام القراءة للجزء %1$d</string>
-    <string name="juz_section_label">الجزء %1$d، القسم %2$d من 4</string>
+    <string name="juz_section_label">الجزء %1$d، القسم %2$d من ٤</string>
+    <string name="entering_juz">بداية الجزء %1$d</string>
     <string name="pages">الصفحات %1$d–%2$d</string>
     <string name="expanded">موسّع</string>
     <string name="collapsed">مطويّ</string>
