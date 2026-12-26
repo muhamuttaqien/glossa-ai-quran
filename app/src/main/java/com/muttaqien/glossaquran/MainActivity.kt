@@ -480,21 +480,25 @@ private fun QuranApp(
         }
     }
 
-    fun openSurah(surah: Surah, ayah: Int = 1) {
+    fun stopPlayback() {
+        pendingPlay = null
+        pendingListen = null
         player.stop()
         currentVerse = -1
         listening = false
         activeRange = null
+        audioError = null
+    }
+
+    fun openSurah(surah: Surah, ayah: Int = 1) {
+        stopPlayback()
         rangeSurah = null
         focusedAyah = null
         searchLanguage = null
         bookmarkedTarget = null
         pendingFocusedAyah = null
-        pendingListen = null
-        pendingPlay = null
         chapter = null
         chapterError = null
-        audioError = null
         hitMap.pageFor(VerseReference(surah.number, ayah))?.let { currentPage = it }
         selected = surah
         chromeVisible = false
@@ -795,30 +799,19 @@ private fun QuranApp(
 
     fun chooseReciter(next: Reciter) {
         if (reciter == next) return
-        pendingPlay = null
-        pendingListen = null
-        audioError = null
-        player.stop()
-        currentVerse = -1
-        listening = false
-        activeRange = null
+        stopPlayback()
         reciter = next
         preferences.edit { putString("reciter", next.key) }
     }
 
     fun backToIndex() {
-        player.stop()
-        currentVerse = -1
-        listening = false
-        activeRange = null
+        stopPlayback()
         rangeSurah = null
         selected = null
         focusedAyah = null
         searchLanguage = null
         bookmarkedTarget = null
         pendingFocusedAyah = null
-        pendingListen = null
-        pendingPlay = null
     }
     fun closeSearch() {
         searchInput = null
@@ -913,12 +906,7 @@ private fun QuranApp(
                                 rangePlays = if (range == null) 1 else range.totalPlays
                                 pageChoices.firstOrNull()?.let(::selectRangeSurah)
                             },
-                            onEndRange = {
-                                player.stop()
-                                currentVerse = -1
-                                listening = false
-                                activeRange = null
-                            }
+                            onEndRange = ::stopPlayback
                         )
                         // Align both indicators even when only one localized title wraps.
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup()) {
@@ -999,6 +987,7 @@ private fun QuranApp(
                         PlayerBar(
                             player, currentVerse, readerSurah.ayahCount, activeRange, listening,
                             audioUrls.isEmpty(),
+                            onEndRange = ::stopPlayback,
                             onPrevious = { playVerses((currentVerse - 1).coerceAtLeast(activeRange?.first ?: 0), activeRange) },
                             onNext = { playVerses((currentVerse + 1).coerceAtMost(activeRange?.last ?: readerSurah.ayahCount - 1), activeRange) },
                             onToggle = {
@@ -1262,6 +1251,8 @@ private fun QuranApp(
                         val range = PlaybackRange(from - 1, to - 1, rangePlays)
                         rangeSurah = null
                         playReference(VerseReference(targetSurah.number, range.first + 1), range)
+                        // Switching surahs on a shared page hides the reader controls.
+                        chromeVisible = true
                     },
                     enabled = validRange && canStart,
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.actionFill),
@@ -2105,7 +2096,7 @@ private fun AyahCard(
 @Composable
 private fun PlayerBar(
     player: VersePlayer, verse: Int, count: Int, range: PlaybackRange?, listening: Boolean, audioLoading: Boolean,
-    onPrevious: () -> Unit, onNext: () -> Unit, onToggle: () -> Unit
+    onEndRange: () -> Unit, onPrevious: () -> Unit, onNext: () -> Unit, onToggle: () -> Unit
 ) {
     val ui = LocalUi.current
     Surface(color = SurfaceBlack, shadowElevation = 2.dp) {
@@ -2138,10 +2129,12 @@ private fun PlayerBar(
                 }
                 Button(
                     onClick = onToggle, enabled = !audioLoading && (!player.loading || listening),
+                    modifier = Modifier.weight(1f, fill = false),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.actionFill)
                 ) {
                     Text(if (player.playing && !listening) ui(R.string.pause) else ui(R.string.play))
                 }
+                if (range != null) PlaybackStopButton(onEndRange)
                 IconButton(onClick = onNext, enabled = canGoNext) {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, ui(R.string.next_verse))
                 }

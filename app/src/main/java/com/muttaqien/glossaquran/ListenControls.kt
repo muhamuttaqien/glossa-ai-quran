@@ -52,14 +52,20 @@ internal fun ListenControlsSlot(player: VersePlayer, visible: Boolean, onStop: (
 }
 
 @Composable
+internal fun PlaybackStopButton(onStop: () -> Unit, modifier: Modifier = Modifier) {
+    val label = LocalUi.current(R.string.stop)
+    IconButton(onClick = onStop, modifier = modifier.semantics { contentDescription = label }) {
+        Box(Modifier.size(15.dp).background(LocalContentColor.current, MaterialTheme.shapes.extraSmall))
+    }
+}
+
+@Composable
 private fun ListenControls(player: VersePlayer, singleRow: Boolean, rateStyle: TextStyle, onStop: () -> Unit) {
     val options = player.listenOptions ?: return
     val ui = LocalUi.current
     val ready = !player.loading && player.error == null
     val transport: @Composable RowScope.() -> Unit = {
-        IconButton(onClick = onStop, modifier = Modifier.weight(1f).semantics { contentDescription = ui(R.string.stop) }) {
-            Box(Modifier.size(15.dp).background(LocalContentColor.current, MaterialTheme.shapes.extraSmall))
-        }
+        PlaybackStopButton(onStop, Modifier.weight(1f))
         SeekButton(false, ready, player::seekListen)
         val label = when {
             player.loading -> R.string.loading
