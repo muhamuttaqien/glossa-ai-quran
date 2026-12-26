@@ -319,7 +319,7 @@ internal fun LunaSettings(
                     Box(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 14.dp)) {
                         OutlinedButton(onClick = { choosing = true }, enabled = !busy,
                             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
-                            ApiStatusLabel(selection.name, active, type.labelLarge, Modifier.weight(1f), colors.onSurface)
+                            Text(selection.name, Modifier.weight(1f), style = type.labelLarge, color = colors.onSurface)
                             DisclosureArrow()
                         }
                         DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
