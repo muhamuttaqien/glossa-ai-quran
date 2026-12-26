@@ -30,7 +30,7 @@
     <string name="glossa_service_limit">نفدت حصة الخدمة المشتركة لهذا الأسبوع.</string>
     <string name="glossa_remaining">المتبقي هذا الأسبوع</string>
     <string name="glossa_balance">\u2066%1$d/%2$d\u2069</string>
-    <string name="glossa_privacy">ترسل Glossa بحثك أو مرجع الآية وسؤالك والمحادثة الأخيرة إلى OpenAI.</string>
+    <string name="glossa_privacy">ترسل Glossa بحثك أو مرجع الآية وسؤالك والمحادثة الأخيرة إلى خادمنا المخصّص.</string>
     <string name="google_sign_in">تسجيل الدخول باستخدام Google</string>
     <string name="google_sign_out">تسجيل الخروج</string>
     <string name="google_sign_in_failed">تعذّر تسجيل الدخول. تحقّق من اتصالك وحساب Google، ثم حاول مجددًا.</string>
