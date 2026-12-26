@@ -67,21 +67,23 @@ internal enum class AppLanguage(val tag: String, val label: String, val defaultT
     Indonesian("id", "Indonesia", TranslationLanguage.Indonesian)
 }
 
-internal fun initialLanguage(saved: String?, locale: Locale?): AppLanguage {
-    // Only a saved "ja" refers to the old Japanese option that Arabic replaced.
-    if (saved == "ja") return AppLanguage.Arabic
-    return AppLanguage.entries.find { it.tag == saved } ?: when (locale?.language) {
-        "id", "in" -> AppLanguage.Indonesian
-        "ar" -> AppLanguage.Arabic
-        else -> AppLanguage.English
-    }
+// A missing override means Auto. Only the legacy preference maps Japanese to Arabic.
+internal fun savedLanguage(tag: String?): AppLanguage? =
+    if (tag == "ja") AppLanguage.Arabic else AppLanguage.entries.find { it.tag == tag }
+
+internal fun deviceLanguage(locale: Locale?): AppLanguage = when (locale?.language) {
+    "id", "in" -> AppLanguage.Indonesian
+    "ar" -> AppLanguage.Arabic
+    else -> AppLanguage.English
 }
 
-internal fun initialTheme(saved: String?, legacyNight: Boolean?, uiMode: Int): ReadingTheme {
-    val dark = legacyNight ?: ((uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES)
-    return ReadingTheme.entries.find { it.key == saved }
-        ?: if (dark) ReadingTheme.Dark else ReadingTheme.Light
-}
+internal fun savedTheme(key: String?, legacyNight: Boolean?): ReadingTheme? =
+    ReadingTheme.entries.find { it.key == key }
+        ?: legacyNight?.let { if (it) ReadingTheme.Dark else ReadingTheme.Light }
+
+internal fun deviceTheme(uiMode: Int): ReadingTheme =
+    if ((uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES) ReadingTheme.Dark
+    else ReadingTheme.Light
 
 internal enum class LibrarySort(val key: String, @StringRes val label: Int) {
     DateAdded("date", R.string.library_date_added),
@@ -110,25 +112,25 @@ internal class AppPreferences(context: Context) {
         }
     }
 
-    var theme by mutableStateOf(initialTheme(prefs.getString("theme", null),
-        if (prefs.contains("night")) prefs.getBoolean("night", false) else null, context.resources.configuration.uiMode))
+    private val resources = context.resources
+    var themeOverride by mutableStateOf(savedTheme(prefs.getString("theme", null),
+        if (prefs.contains("night")) prefs.getBoolean("night", false) else null))
         private set
-    private val storedLanguage = prefs.getString("app_language", null)
-    var language by mutableStateOf(initialLanguage(storedLanguage, LocaleList.getDefault()[0]))
+    val theme get() = themeOverride ?: deviceTheme(resources.configuration.uiMode)
+    var languageOverride by mutableStateOf(savedLanguage(prefs.getString("app_language", null)))
         private set
+    // The app's resource locales may put a secondary supported language first.
+    val language get() = languageOverride ?: deviceLanguage(LocaleList.getDefault()[0])
+
     private val storedTranslation = prefs.getInt("translation_language", language.defaultTranslation.id)
     var translation by mutableStateOf(TranslationLanguage.entries.find { it.id == storedTranslation }
         ?: language.defaultTranslation)
         private set
 
     init {
-        // Seed these once. A later system change must never replace a reading preference.
-        if (storedLanguage != language.tag || !prefs.contains("theme") || !prefs.contains("translation_language")) {
-            prefs.edit {
-                if (storedLanguage != language.tag) putString("app_language", language.tag)
-                if (!prefs.contains("theme")) putString("theme", theme.key)
-                if (!prefs.contains("translation_language")) putInt("translation_language", translation.id)
-            }
+        // Keep the reader's translation independent of later phone language changes.
+        if (!prefs.contains("translation_language")) {
+            prefs.edit { putInt("translation_language", translation.id) }
         }
     }
 
@@ -149,14 +151,17 @@ internal class AppPreferences(context: Context) {
         prefs.edit { putString("daily_topic", value.key) }
     }
 
-    fun chooseTheme(value: ReadingTheme) {
-        theme = value
-        prefs.edit { putString("theme", value.key) }
+    fun chooseTheme(value: ReadingTheme?) {
+        themeOverride = value
+        prefs.edit {
+            remove("night")
+            putString("theme", value?.key)
+        }
     }
 
-    fun chooseLanguage(value: AppLanguage) {
-        language = value
-        prefs.edit { putString("app_language", value.tag) }
+    fun chooseLanguage(value: AppLanguage?) {
+        languageOverride = value
+        prefs.edit { putString("app_language", value?.tag) }
     }
 
     fun chooseTranslation(value: TranslationLanguage) {
@@ -243,11 +248,11 @@ internal fun AppSettingsPage(
                 .padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 SettingsGroup(ui(R.string.appearance)) {
-                    ChoiceRow(ui(R.string.theme), ReadingTheme.entries, settings.theme,
-                        { ui(it.label) }, settings::chooseTheme)
+                    ChoiceRow(ui(R.string.theme), listOf(null) + ReadingTheme.entries, settings.themeOverride,
+                        { ui(it?.label ?: R.string.automatic) }, settings::chooseTheme)
                     HorizontalDivider(Modifier.padding(vertical = 16.dp), color = colors.outlineVariant)
-                    ChoiceRow(ui(R.string.app_language), AppLanguage.entries, settings.language,
-                        { it.label }, settings::chooseLanguage)
+                    ChoiceRow(ui(R.string.app_language), listOf(null) + AppLanguage.entries, settings.languageOverride,
+                        { it?.label ?: ui(R.string.automatic) }, settings::chooseLanguage)
                     Text(ui(R.string.language_hint), Modifier.padding(top = 8.dp),
                         style = type.bodySmall, color = colors.onSurfaceVariant)
                 }

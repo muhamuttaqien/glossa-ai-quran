@@ -17,37 +17,39 @@ import org.junit.rules.TemporaryFolder
 class AutomaticSettingsTest {
     @get:Rule val temp = TemporaryFolder()
 
-    @Test fun initialLanguageUsesPhoneWhenNoChoiceWasSaved() {
+    @Test fun languageDefaultsToAutoAndFollowsSupportedPhoneLanguages() {
+        assertNull(savedLanguage(null))
         for (tag in listOf("id-ID", "in-ID")) {
-            assertEquals(AppLanguage.Indonesian, initialLanguage(null, Locale.forLanguageTag(tag)))
+            assertEquals(AppLanguage.Indonesian, deviceLanguage(Locale.forLanguageTag(tag)))
         }
-        assertEquals(AppLanguage.Arabic, initialLanguage(null, Locale.forLanguageTag("ar-EG")))
+        assertEquals(AppLanguage.Arabic, deviceLanguage(Locale.forLanguageTag("ar-EG")))
         for (tag in listOf("en-AU", "ja-JP", "fr", "und")) {
-            assertEquals(AppLanguage.English, initialLanguage(null, Locale.forLanguageTag(tag)))
+            assertEquals(AppLanguage.English, deviceLanguage(Locale.forLanguageTag(tag)))
         }
-        assertEquals(AppLanguage.English, initialLanguage(null, null))
+        assertEquals(AppLanguage.English, deviceLanguage(null))
     }
 
-    @Test fun savedAppLanguageSurvivesPhoneLanguageChanges() {
+    @Test fun explicitLanguageAndLegacySelectionArePreserved() {
         for (choice in AppLanguage.entries) {
-            for (phone in AppLanguage.entries) {
-                assertEquals(choice, initialLanguage(choice.tag, Locale.forLanguageTag(phone.tag)))
-            }
+            assertEquals(choice, savedLanguage(choice.tag))
         }
-        assertEquals(AppLanguage.Arabic, initialLanguage("ja", Locale.ENGLISH))
+        assertEquals(AppLanguage.Arabic, savedLanguage("ja"))
     }
 
-    @Test fun savedReadingThemeWinsOverPhoneAndLegacyPreferences() {
+    @Test fun themeDefaultsToAutoAndFollowsPhoneNightMode() {
         val dark = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL
-        val light = Configuration.UI_MODE_NIGHT_NO
-        assertEquals(ReadingTheme.Dark, initialTheme(null, null, dark))
-        assertEquals(ReadingTheme.Light, initialTheme(null, null, light))
-        assertEquals(ReadingTheme.Light, initialTheme(null, null, Configuration.UI_MODE_NIGHT_UNDEFINED))
-        assertEquals(ReadingTheme.Light, initialTheme(null, false, dark))
-        assertEquals(ReadingTheme.Dark, initialTheme(null, true, light))
+        assertNull(savedTheme(null, null))
+        assertEquals(ReadingTheme.Dark, deviceTheme(dark))
+        assertEquals(ReadingTheme.Light, deviceTheme(Configuration.UI_MODE_NIGHT_NO))
+        assertEquals(ReadingTheme.Light, deviceTheme(Configuration.UI_MODE_NIGHT_UNDEFINED))
+    }
+
+    @Test fun savedReadingThemeWinsOverLegacyPreferences() {
+        assertEquals(ReadingTheme.Light, savedTheme(null, false))
+        assertEquals(ReadingTheme.Dark, savedTheme(null, true))
         for (theme in ReadingTheme.entries) {
-            assertEquals(theme, initialTheme(theme.key, false, dark))
-            assertEquals(theme, initialTheme(theme.key, true, light))
+            assertEquals(theme, savedTheme(theme.key, false))
+            assertEquals(theme, savedTheme(theme.key, true))
         }
     }
 
