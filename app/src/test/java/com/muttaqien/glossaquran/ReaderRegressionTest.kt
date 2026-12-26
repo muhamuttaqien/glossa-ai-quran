@@ -654,6 +654,32 @@ class ReaderRegressionTest {
         }
     }
 
+    @Test fun juzNoticesFollowTheReaderAcrossAll604Pages() {
+        val tracker = JuzSectionTracker()
+        val notices = (1..604).mapNotNull { page ->
+            val section = requireNotNull(juzSectionForPage(page))
+            val notice = tracker.enter(section)
+            assertNull(tracker.enter(section))
+            notice?.let { page to it }
+        }
+        assertEquals(juzSections.flatten().drop(1).map { it.pages.first }, notices.map { it.first })
+        assertEquals(90, notices.count { it.second == JuzNotice.Section })
+        assertEquals((22..582 step 20).toList(), notices.filter { it.second == JuzNotice.NewJuz }.map { it.first })
+    }
+
+    @Test fun juzNoticesStartQuietlyAndFollowReverseTurnsAndJumps() {
+        val tracker = JuzSectionTracker()
+        fun read(page: Int) = tracker.enter(requireNotNull(juzSectionForPage(page)))
+        assertNull(read(22))
+        assertEquals(JuzNotice.Section, read(21))
+        assertEquals(JuzNotice.NewJuz, read(22))
+        assertNull(read(26))
+        assertEquals(JuzNotice.Section, read(27))
+        assertEquals(JuzNotice.Section, read(26))
+        assertEquals(JuzNotice.Section, read(604))
+        assertNull(JuzSectionTracker().enter(requireNotNull(juzSectionForPage(604))))
+    }
+
     @Test fun studyDataCoversAllJuzAndReloadsOlderEntries() {
         val opened = mutableListOf<String>()
         val data = Morphology { path ->
