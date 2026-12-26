@@ -262,7 +262,7 @@ internal fun AppSettingsPage(
                         GlossaMark()
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                             Text(ui(R.string.ai_name), style = type.titleSmall)
-                            ApiStatusLabel(luna.selection.name, luna.providerActive, type.bodySmall, color = colors.onSurfaceVariant)
+                            ApiStatusLabel(luna.selection.name, luna.providerStatus, type.bodySmall, color = colors.onSurfaceVariant)
                             if (!luna.configured) {
                                 val pending = luna.selection == AiSelection.Glossa && !luna.hasEndpoint
                                 Text(ui(if (pending) R.string.glossa_soon else R.string.ai_setup),
