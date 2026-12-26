@@ -8,7 +8,7 @@
     <string name="sepia_theme">ورقي</string>
     <string name="dark_theme">داكن</string>
     <string name="app_language">لغة التطبيق</string>
-    <string name="language_hint">عند تغيير لغة التطبيق تتغيّر الترجمة أيضًا. إذا اخترت العربية، تظهر الترجمتان الإنجليزية والإندونيسية معًا. يمكنك تغيير الترجمة من قائمة القراءة.</string>
+    <string name="language_hint">يتبع الوضع التلقائي لغة الهاتف، ويستخدم الإنجليزية إذا لم تكن اللغة مدعومة. يمكنك اختيار الترجمة بشكل مستقل من قائمة القراءة.</string>
     <string name="reading">القراءة</string>
     <string name="volume_nav">التنقل بأزرار الصوت</string>
     <string name="volume_nav_hint">اضغط زر خفض الصوت للتقدم وزر رفع الصوت للرجوع. أثناء التلاوة يتحكم الزران بمستوى الصوت.</string>
@@ -61,6 +61,7 @@
     <string name="surah_tab">السور</string>
     <string name="juz_tab">الأجزاء</string>
     <string name="library_tab">المكتبة</string>
+    <string name="start_reading">ابدأ القراءة</string>
     <string name="continue_reading">متابعة القراءة</string>
     <string name="daily_ayah">آية اليوم</string>
     <string name="daily_question">ما الرسالة الأساسية لهذه الآية، وما علاقتها بموضوع %1$s؟</string>
@@ -256,6 +257,17 @@
     <string name="resume_all">استئناف تنزيل السور الـ١١٤</string>
     <string name="all_audio_saved">جميع السور الـ١١٤ متاحة دون اتصال</string>
     <string name="download_all_hint">هل تريد تنزيل جميع السور الـ١١٤ بصوت %1$s عبر الواي فاي؟ سيتم تخطي الآيات المحفوظة. تأكد من توفر مساحة تخزين كافية.</string>
+    <string name="auto_backup">النسخ الاحتياطي التلقائي</string>
+    <string name="auto_backup_hint">احفظ العلامات والملاحظات كنص عادي في مجلد خاص على هاتفك. يُحتفظ بآخر نسختين من كل ملف.</string>
+    <string name="backup_frequency">تكرار النسخ الاحتياطي</string>
+    <string name="backup_daily">يوميًا</string>
+    <string name="backup_weekly">أسبوعيًا</string>
+    <string name="backup_monthly">شهريًا</string>
+    <string name="backup_folder">مجلد النسخ الاحتياطي</string>
+    <string name="backup_pending">تمت جدولة أول نسخة احتياطية</string>
+    <string name="backup_empty">لا توجد علامات أو ملاحظات لنسخها احتياطيًا بعد.</string>
+    <string name="backup_verified">آخر تحقق في %1$s</string>
+    <string name="backup_problem">تعذّر النسخ الاحتياطي. تحقّق من المساحة المتاحة وأعد اختيار المجلد.</string>
     <string name="bookmark_settings">العلامات</string>
     <string name="bookmark_hint">المحفوظة: %1$d. تُضاف العلامات الجديدة فقط عند الاستعادة.</string>
     <string name="bookmark_backup">إنشاء نسخة احتياطية للعلامات</string>

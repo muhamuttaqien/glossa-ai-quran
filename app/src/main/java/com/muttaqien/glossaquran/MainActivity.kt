@@ -595,6 +595,7 @@ private fun QuranApp(
     LaunchedEffect(opening == null) {
         if (opening == null) downloads.mushaf.afterOpening()
     }
+    LaunchedEffect(Unit) { AutomaticBackup.get(context).restoreSchedule() }
     LaunchedEffect(downloads.mushaf.translated) {
         val ready = downloads.mushaf.translated
         if (chapterError != null && selected?.number in ready) chapterRetry++
@@ -1451,15 +1452,12 @@ private fun IndexScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 dailyBanner()
-                val lastSurah = surahs.getOrNull(lastRead.surah - 1)
-                if (lastSurah != null) {
-                    val ayah = lastRead.ayah.coerceIn(1, lastSurah.ayahCount)
-                    ReadingBanner(
-                        title = ui(R.string.continue_reading),
-                        subtitle = ui.verseLabel(lastSurah, ayah),
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer
-                    ) { open(lastSurah, ayah) }
-                }
+                val target = readingTarget(surahs, lastRead)
+                ReadingBanner(
+                    title = ui(target.titleRes),
+                    subtitle = ui.verseLabel(target.surah, target.ayah),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                ) { open(target.surah, target.ayah) }
             }
         }
         indexTabState.SaveableStateProvider(tab) {

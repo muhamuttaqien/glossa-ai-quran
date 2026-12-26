@@ -7,6 +7,7 @@ import android.net.Uri
 import android.widget.Toast
 import android.content.res.Configuration
 import android.content.res.Resources
+import android.os.LocaleList
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -66,6 +67,18 @@ internal enum class AppLanguage(val tag: String, val label: String, val defaultT
     Indonesian("id", "Indonesia", TranslationLanguage.Indonesian)
 }
 
+internal fun deviceLanguage(locale: Locale?): AppLanguage = when (locale?.language) {
+    "id", "in" -> AppLanguage.Indonesian
+    "ar" -> AppLanguage.Arabic
+    else -> AppLanguage.English
+}
+
+internal fun initialTheme(saved: String?, legacyNight: Boolean?, uiMode: Int): ReadingTheme {
+    val dark = legacyNight ?: ((uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES)
+    return ReadingTheme.entries.find { it.key == saved }
+        ?: if (dark) ReadingTheme.Dark else ReadingTheme.Light
+}
+
 internal enum class LibrarySort(val key: String, @StringRes val label: Int) {
     DateAdded("date", R.string.library_date_added),
     Location("location", R.string.library_location)
@@ -93,17 +106,30 @@ internal class AppPreferences(context: Context) {
         }
     }
 
-    private val storedTheme = prefs.getString("theme", null)
+    var theme by mutableStateOf(initialTheme(prefs.getString("theme", null),
+        if (prefs.contains("night")) prefs.getBoolean("night", false) else null, context.resources.configuration.uiMode))
+        private set
+    // The old Arabic preference used "ja". A Japanese phone still falls back to English.
     private val storedLanguage = prefs.getString("app_language", null)?.let { if (it == "ja") "ar" else it }
-    var theme by mutableStateOf(ReadingTheme.entries.find { it.key == storedTheme }
-        ?: if (prefs.getBoolean("night", false)) ReadingTheme.Dark else ReadingTheme.Light)
+    var languageOverride by mutableStateOf(AppLanguage.entries.find { it.tag == storedLanguage })
         private set
-    var language by mutableStateOf(AppLanguage.entries.find { it.tag == storedLanguage } ?: AppLanguage.English)
-        private set
+    // Android can move another supported locale to the front of the app's resources.
+    val language get() = languageOverride ?: deviceLanguage(LocaleList.getDefault()[0])
     private val storedTranslation = prefs.getInt("translation_language", language.defaultTranslation.id)
     var translation by mutableStateOf(TranslationLanguage.entries.find { it.id == storedTranslation }
         ?: language.defaultTranslation)
         private set
+
+    init {
+        // Seed these once. A later system change must never replace a reading preference.
+        if (!prefs.contains("theme") || !prefs.contains("translation_language")) {
+            prefs.edit {
+                if (!prefs.contains("theme")) putString("theme", theme.key)
+                if (!prefs.contains("translation_language")) putInt("translation_language", translation.id)
+            }
+        }
+    }
+
     var volumeNavigation by mutableStateOf(prefs.getBoolean("volume_navigation", false))
         private set
     var keepAwake by mutableStateOf(prefs.getBoolean("keep_awake", false))
@@ -126,14 +152,9 @@ internal class AppPreferences(context: Context) {
         prefs.edit { putString("theme", value.key) }
     }
 
-    fun chooseLanguage(value: AppLanguage) {
-        if (value == language) return
-        language = value
-        translation = value.defaultTranslation
-        prefs.edit {
-            putString("app_language", value.tag)
-            putInt("translation_language", value.defaultTranslation.id)
-        }
+    fun chooseLanguage(value: AppLanguage?) {
+        languageOverride = value
+        prefs.edit { putString("app_language", value?.tag) }
     }
 
     fun chooseTranslation(value: TranslationLanguage) {
@@ -223,8 +244,8 @@ internal fun AppSettingsPage(
                     ChoiceRow(ui(R.string.theme), ReadingTheme.entries, settings.theme,
                         { ui(it.label) }, settings::chooseTheme)
                     HorizontalDivider(Modifier.padding(vertical = 16.dp), color = colors.outlineVariant)
-                    ChoiceRow(ui(R.string.app_language), AppLanguage.entries, settings.language,
-                        { it.label }, settings::chooseLanguage)
+                    ChoiceRow(ui(R.string.app_language), listOf(null) + AppLanguage.entries, settings.languageOverride,
+                        { it?.label ?: ui(R.string.automatic) }, settings::chooseLanguage)
                     Text(ui(R.string.language_hint), Modifier.padding(top = 8.dp),
                         style = type.bodySmall, color = colors.onSurfaceVariant)
                 }
@@ -282,7 +303,11 @@ internal fun AppSettingsPage(
                         SettingSwitch(settings.keepAwake)
                     }
                 }
-                SettingsGroup(ui(R.string.library)) { bookmarkActions() }
+                SettingsGroup(ui(R.string.library)) {
+                    AutomaticBackupSetting()
+                    HorizontalDivider(color = colors.outlineVariant)
+                    bookmarkActions()
+                }
                 SettingsGroup(ui(R.string.about)) {
                     Text(ui(R.string.about_body), style = type.bodyMedium, lineHeight = 22.sp)
                     Text(ui(R.string.version, version), Modifier.padding(top = 10.dp),
@@ -465,14 +490,18 @@ internal fun <T> ChoiceRow(
             }
         }
         // Measure all labels in bold so selecting an option never changes the layout.
-        val slot = maxWidth / choices.size - 12.dp
-        if (!labelsFit(choices.map(label), style.copy(fontWeight = FontWeight.Bold), slot)) {
-            Column {
-                choices.forEach { option(it, Modifier.fillMaxWidth()) }
-            }
-        } else {
-            Row {
-                choices.forEach { option(it, Modifier.weight(1f)) }
+        val labels = choices.map(label)
+        val bold = style.copy(fontWeight = FontWeight.Bold)
+        val columns = when {
+            labelsFit(labels, bold, maxWidth / choices.size - 12.dp) -> choices.size
+            choices.size == 4 && labelsFit(labels, bold, maxWidth / 2 - 12.dp) -> 2
+            else -> 1
+        }
+        Column {
+            choices.chunked(columns).forEach { row ->
+                Row(Modifier.fillMaxWidth()) {
+                    row.forEach { option(it, Modifier.weight(1f)) }
+                }
             }
         }
     }

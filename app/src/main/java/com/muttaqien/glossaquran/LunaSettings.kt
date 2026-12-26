@@ -71,8 +71,13 @@ internal class LunaAccess(
     var selection by mutableStateOf(AiSelection.restore(prefs.getString("provider", null), saved))
         private set
     private val terms by lazy {
-        context.assets.open("morphology/grammar.tsv").bufferedReader().useLines { lines ->
-            lines.filterNot { it.startsWith('#') }.joinToString(", ") { it.substringBefore('\t') }
+        try {
+            context.assets.open("morphology/grammar.tsv").bufferedReader().useLines { lines ->
+                lines.filterNot { it.startsWith('#') }.joinToString(", ") { it.substringBefore('\t') }
+            }
+        } catch (_: java.io.IOException) {
+            // The glossary is optional. The selected ayah is still available.
+            ""
         }
     }
     // The repository keys its in-memory search cache by the client instance.

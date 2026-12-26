@@ -527,7 +527,40 @@ test('2:26 keeps only the independent answer when its supporting paragraph fails
   }
 });
 
-test('only a complete independent opening survives a token limit, never a refusal or fabricated attribution', async () => {
+test('keep verified paragraphs when optional fields fail, without reusing discarded metadata', async () => {
+  const overview = 'A complete opening.';
+  const full = JSON.stringify({ overview, claims, reflection: 'Unverified [T9]', follow_ups: suggestions,
+    save_as_note: true, note_title: 'Discard this' });
+  const partial = full.slice(0, full.indexOf('Unverified') + 2);
+  for (const [feature, body] of [['chat', chat], ['daily', daily]]) {
+    for (const text of [full, partial, partial.replace('T1.1', 'T9.1')]) {
+      let count = 0;
+      const generate = openAI('dummy', book, async () => {
+        count++;
+        return Response.json({ status: text === full ? 'completed' : 'incomplete',
+          incomplete_details: { reason: 'max_output_tokens' },
+          output: [{ type: 'message', content: [{ type: 'output_text', text }] }] });
+      });
+      const { run } = fixture({ generate });
+      const { result, usage } = (await run(feature, body)).body;
+      assert.equal(count, 1);
+      assert.equal(usage.remaining[feature], usage.limits[feature] - 1);
+      assert.equal(result.save_as_note, false);
+      assert.equal(result.note_title, '');
+      assert.equal(result.follow_ups, undefined);
+      if (text.includes('T9.1')) {
+        assert.equal(result.answer, overview);
+        assert.deepEqual(result.references, []);
+      } else {
+        assert.equal(result.answer, overview + '\n\nExample [T1]');
+        assert.equal(result.grounding, 'tafsir');
+        assert.equal(result.references[0].ref, body.ref);
+      }
+    }
+  }
+});
+
+test('only a complete independent opening survives truncated claims, never a refusal or fabricated attribution', async () => {
   const req = ground(prepare(book, 'daily', daily), daily, index);
   const overview = 'A complete explanation with a "quoted" term.';
   const partial = JSON.stringify({ overview, claims }).slice(0, -10);

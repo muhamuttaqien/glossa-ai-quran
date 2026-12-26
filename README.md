@@ -10,6 +10,8 @@ A fresh launch opens with a 6.5-second ta’awudh by Mishary Al-Afasy, bundled f
 
 The five-step tour covers the reader, Ayah of the Day, AI Search, Ayah Chat and Notes. Replay it from **Settings → About Glossa AI → Glossa AI tour**.
 
+Tap **Start reading** to open Al-Fatihah 1:1. Once you open the Mushaf, **Continue reading** takes you back to your saved ayah.
+
 ## Three ways to use Glossa AI
 
 *Select a preview to enlarge it. These interface mockups include an illustrative conversation.*
@@ -26,7 +28,7 @@ Tap **G.** in Search and describe an ayah in your own words. Try **patience duri
 
 Long-press an ayah in the Mushaf, tap the panel icon, then choose **Glossa AI**. Ask “What is the main message of this ayah?” or choose **Explain the Arabic wording** to explore its grammar.
 
-In Ayah Chat and Ayah of the Day, answers appear word by word when Android animations are enabled. Once the answer is complete, Glossa AI can show two follow-up questions together, one about the main message and one about the Arabic wording.
+In Ayah Chat and Ayah of the Day, answers appear word by word when Android animations are enabled. Once the answer is complete, Glossa AI can show two follow-up questions together, one about the main message and one about the Arabic wording. If the provider reaches its output limit while writing the suggestions, Glossa can still show the completed explanation without saving a note or making a second request.
 
 <p align="center">
   <a href="preview/glossa-quran-v1.5.2-ayah.png"><img src="preview/glossa-quran-v1.5.2-ayah.png" width="620" alt="Al-Baqara 2:8 highlighted in the Mushaf with two starter questions"></a>
@@ -47,11 +49,13 @@ Turn on **Daily reminder** in **Settings → Reading** and choose a local time (
 - **Read offline.** A circle beside the juz number marks the current section (¼, ½, ¾, or full). Enable **Volume Key Navigation** in Reading settings to slide between pages with the volume buttons. Browse by surah or juz, jump to `2:255`, or search Arabic text. In **Arabic** search, terms such as `human` and `manusia` find the same verses using a built-in index of word meanings and synonyms.
 - **Library → Bookmarks.** Tapping the bookmark icon closes the menu. Saved ayahs stay highlighted in the Mushaf and appear with a solid ribbon. Sort both Bookmarks and Notes by **Date added** (newest first) or **Location in Qur'an** (the default).
 - **Library → Notes.** Revisit AI answers grouped by ayah. Use ⋮ to edit a note directly on its card, delete it or read the ayah. The model suggests a title and decides relevance in the same response. The app saves the answer locally without your question. Turn off **Automatically save notes** in Glossa AI settings at any time. The hosted option needs a [compatible server](server/README.md).
-- **Translation** offers English, Indonesian, or both. Each offline pack includes English and Indonesian. The reader and translation search share the same files. The reader saves translations as you open each surah. Search can show matches from saved surahs while the full editions download.
+- **Translation** offers English, Indonesian, or both. Each offline pack includes English and Indonesian. The reader and translation search share the same files. The reader saves translations as you open each surah. Translation search and offline AI Search can use saved surahs before the full editions finish downloading.
 - **Morphology** covers 77,429 word entries across all 30 juz. Tap a word or open **Full glossary** to explore 169 grammar terms. Tap the [Basic Arabic Language banner](preview/glossa-quran-v1.8.5-preview.png) above the cards for seven short offline lessons. Swipe or tap **Next** to continue and **Done** to return to the cards. Reopening the guide starts at lesson 1 of 7.
 - Pull the ayah panel’s handle up for more space in any tab. In **Translation**, tap **Show Arabic**, then the speaker at the end of the ayah to listen and reveal the audio controls. **Play** continues through the surah. Select one of six reciters, repeat an ayah range, adjust listening speed, or download recitations over Wi-Fi for offline use. If Wi-Fi drops, reconnect and resume to skip saved ayahs. Streaming can still use mobile data.
 
-Choose English, Indonesian, or Arabic for the interface. Light, Sepia and Dark apply across the app. Headers, playback controls and system bars stay dark. Under **Settings → Library**, you can back up, restore or clear bookmarks and notes separately. Clearing a list requires confirmation and keeps your backup files intact.
+**Settings → Appearance** follows the phone’s language by default (English, Indonesian or Arabic, with English as the fallback). You can override it without changing your Qur’an translation. Glossa starts in Dark on dark-mode phones and Light otherwise, then remembers your choice of Light, Sepia or Dark. Headers, playback controls and system bars stay dark.
+
+Under **Settings → Library**, you can back up, restore or clear bookmarks and notes separately. Clearing a list requires confirmation and keeps your backup files intact. To enable **Automatic backup**, choose a private local folder. Android schedules the first backup and checks for changes daily, weekly (default) or monthly. Glossa keeps the two most recent distinct, non-empty versions of each list as plain text. Use **Restore bookmarks** or **Restore notes** to import the corresponding file. No account or internet connection is required.
 
 ## Choose an AI provider
 

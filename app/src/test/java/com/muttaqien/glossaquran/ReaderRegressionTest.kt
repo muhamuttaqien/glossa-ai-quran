@@ -23,6 +23,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ReaderRegressionTest {
+    @Test fun startReadingOpensTheFirstAyahUntilAPositionIsSaved() {
+        val first = Surah(1, "Al-Faatiha", "الفاتحة", 7, "Meccan")
+        val second = Surah(2, "Al-Baqara", "البقرة", 286, "Medinan")
+        val chapters = listOf(first, second)
+        val start = ReadingTarget(first, 1, R.string.start_reading)
+        assertEquals(start, readingTarget(chapters, VerseReference(0, 1)))
+        assertEquals(start, readingTarget(chapters, VerseReference(115, 23)))
+        assertEquals(ReadingTarget(first, 1, R.string.continue_reading), readingTarget(chapters, VerseReference(1, 1)))
+        assertEquals(ReadingTarget(second, 255, R.string.continue_reading), readingTarget(chapters, VerseReference(2, 255)))
+        assertEquals(ReadingTarget(second, 286, R.string.continue_reading), readingTarget(chapters, VerseReference(2, 287)))
+    }
+
     @Test fun onlyAnIntentionalPullChangesTheAyahPanelHeight() {
         val drag = AyahHandleDrag(AyahAnchor.Compact, 400, 300, 72f)
         assertEquals(-0.1f, drag.move(-30f), 0.001f)
@@ -219,6 +231,20 @@ class ReaderRegressionTest {
         val book = SearchIndex(listOf(Surah(1, "", "", 1, "")), english = edition)
         assertEquals(VerseReference(1, 1), finder.find("cached translation", { book }, null).destination)
         assertEquals(VerseReference(1, 1), finder.find("cached", { book }, null).destination)
+    }
+
+    @Test fun offlineAiSearchListsSavedChaptersWithoutAssumingTheOnlyLocalMatchIsUnique() = runBlocking {
+        val finder = SearchAssets().finder { false }
+        val chapters = listOf(Surah(1, "", "", 2, ""))
+        val book = SearchIndex(chapters,
+            english = TranslationBook("EN", listOf(null, SearchText("a cached translation")), false),
+            indonesian = TranslationBook("ID", listOf(null, SearchText("terjemahan tersimpan")), false))
+        for (text in listOf("cached translation", "terjemahan tersimpan")) {
+            val result = finder.find(text, { book }) { error("Unexpected API request") }
+            assertEquals(VerseReference(1, 2), result.hits.single().reference)
+            assertEquals(R.string.ai_search_offline, result.localReason?.id)
+            assertNull(result.destination)
+        }
     }
 
     @Test fun submittedDescriptionsUseAiBeforeLocalMatchesExceptForReferencesAndCache() = runBlocking {

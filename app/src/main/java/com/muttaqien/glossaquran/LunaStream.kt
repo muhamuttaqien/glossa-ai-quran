@@ -114,15 +114,33 @@ internal fun completedReply(raw: String, asked: List<String>): LunaReply {
 
 // A fixed-language preview must contain the whole answer field. JSONTokener
 // handles escaped quotes and split Unicode escapes. Never preview metadata.
-private fun closedAnswer(raw: StringBuilder): String? {
+internal fun closedAnswer(raw: CharSequence): String? {
     val start = answerStart.find(raw)?.range?.last ?: return null
     return try {
         val input = JSONTokener(raw.substring(start))
         val text = input.nextValue() as? String ?: return null
-        if (input.nextClean() == ',') text.trim() else null
+        if (input.nextClean() == ',') text.trim().takeIf { it.isNotEmpty() } else null
     } catch (_: JSONException) {
         null
     }
+}
+
+// A terminal event may carry the complete response even if deltas were missing.
+// Never piece together separate messages, reasoning, or a refusal.
+private fun terminalText(response: JSONObject?, raw: StringBuilder): String {
+    if (response == null || !response.has("output")) return raw.toString()
+    val output = response.optJSONArray("output") ?: return ""
+    var text: String? = null
+    for (i in 0 until output.length()) {
+        val item = output.optJSONObject(i) ?: return ""
+        if (item.optString("type") != "message") continue
+        val parts = item.optJSONArray("content") ?: return ""
+        if (text != null || parts.length() != 1) return ""
+        val part = parts.optJSONObject(0) ?: return ""
+        if (part.optString("type") != "output_text") return ""
+        text = part.opt("text") as? String ?: return ""
+    }
+    return text.orEmpty()
 }
 
 internal suspend fun readLunaStream(
@@ -163,11 +181,21 @@ internal suspend fun readLunaStream(
             }
             "response.completed" -> {
                 if (refusal.isNotBlank()) return
-                if (raw.isBlank()) throw LunaFailure(UiMessage(R.string.api_empty))
-                emit(completedReply(raw.toString(), asked))
+                val text = terminalText(event.optJSONObject("response"), raw)
+                if (text.isBlank()) throw LunaFailure(UiMessage(R.string.api_empty))
+                emit(completedReply(text, asked))
                 return
             }
-            "response.incomplete" -> throw LunaFailure(UiMessage(R.string.api_incomplete))
+            "response.incomplete" -> {
+                val response = event.optJSONObject("response")
+                val reason = response?.optJSONObject("incomplete_details")?.optString("reason")
+                val answer = if (reason == "max_output_tokens" && refusal.isEmpty()) {
+                    closedAnswer(terminalText(response, raw))
+                } else null
+                // Only the answer field is complete. Discard all optional metadata.
+                emit(LunaReply(answer ?: throw LunaFailure(UiMessage(R.string.api_incomplete))))
+                return
+            }
             "error", "response.failed" -> throw LunaFailure(UiMessage(R.string.api_failed))
         }
     }
