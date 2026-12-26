@@ -85,8 +85,8 @@ internal fun AiProvider.payload(
     }
 }
 
-// Only completed text blocks may become answers or navigation candidates.
-// Do not treat provider refusals, reasoning or partial JSON as an answer.
+// A token limit can interrupt optional metadata after the answer has closed.
+// Never recover search results, a partial answer, a refusal or a filtered response.
 internal fun AiProvider.completedText(result: JSONObject, search: Boolean): String {
     fun fail(limit: Boolean = false): Nothing {
         val message = when {
@@ -97,25 +97,30 @@ internal fun AiProvider.completedText(result: JSONObject, search: Boolean): Stri
         }
         throw LunaFailure(UiMessage(message))
     }
+    val limited: Boolean
     val parts = when (this) {
         AiProvider.Claude -> {
             val reason = result.optString("stop_reason")
-            if (reason != "end_turn") fail(reason == "max_tokens")
-            result.optJSONArray("content") ?: fail()
+            limited = reason == "max_tokens"
+            if (reason != "end_turn" && (!limited || search)) fail(limited)
+            result.optJSONArray("content") ?: fail(limited)
         }
         AiProvider.Gemini -> {
             val candidate = result.optJSONArray("candidates")?.optJSONObject(0) ?: fail()
             val reason = candidate.optString("finishReason")
-            if (reason != "STOP") fail(reason == "MAX_TOKENS")
-            candidate.optJSONObject("content")?.optJSONArray("parts") ?: fail()
+            limited = reason == "MAX_TOKENS"
+            if (reason != "STOP" && (!limited || search)) fail(limited)
+            candidate.optJSONObject("content")?.optJSONArray("parts") ?: fail(limited)
         }
         AiProvider.OpenAI -> error("Use the Responses parser")
     }
-    return buildString {
+    val text = buildString {
         for (i in 0 until parts.length()) {
             val part = parts.optJSONObject(i) ?: continue
             if (this@completedText == AiProvider.Claude && part.optString("type") != "text") continue
             if (!part.optBoolean("thought")) append(part.opt("text") as? String ?: continue)
         }
-    }.ifBlank { fail() }
+    }.ifBlank { fail(limited) }
+    if (!limited) return text
+    return JSONObject().put("answer", closedAnswer(text) ?: fail(true)).toString()
 }

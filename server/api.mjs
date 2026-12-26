@@ -126,6 +126,36 @@ function openingOnly(overview, request) {
   } catch { return null; }
 }
 
+// The provider writes overview and claims before any optional reflection,
+// questions and note metadata. Validate the complete core as one unit.
+function withOpening(verified, opening) {
+  if (!opening || opening.answer === verified.answer) return verified;
+  const answer = opening.answer + '\n\n' + verified.answer;
+  return answer.length <= 4000 ? { ...verified, answer, supplemented: true } : opening;
+}
+
+function coreOnly(value, request, opening) {
+  try {
+    const verified = resolveClaims({ claims: value.claims }, request);
+    return { ...withOpening(verified, opening), save_as_note: false, note_title: '' };
+  } catch { return opening; }
+}
+
+function tokenLimitedAnswer(text, request) {
+  const match = /^\s*\{\s*"overview"\s*:\s*("(?:[^"\\]|\\.)*")\s*,/u.exec(text);
+  if (!match) return null;
+  let opening;
+  try { opening = openingOnly(JSON.parse(match[1]), request); }
+  catch { return null; }
+  const end = text.search(/,\s*"reflection"\s*:/u);
+  if (end < 0) return opening;
+  try {
+    const value = JSON.parse(text.slice(0, end) + '}');
+    if (Object.keys(value).join(',') === 'overview,claims') return coreOnly(value, request, opening);
+  } catch { /* The claims array did not finish. */ }
+  return opening;
+}
+
 export function openAI(key, book, transport = fetch) {
   return async (feature, request) => {
     const { instructions, input, schema } = request;
@@ -155,17 +185,11 @@ export function openAI(key, book, transport = fetch) {
     const parts = Array.isArray(data?.output)
       ? data.output.filter(item => item?.type === 'message').flatMap(item => item.content) : [];
     if (data?.status !== 'completed') {
-      // Only a closed first JSON string is usable on a token limit. Never
-      // recover a partial paragraph, a refusal, or content-filtered output.
+      // Never recover a partial paragraph, a refusal, or content-filtered output.
       if (!search && data?.status === 'incomplete' && data.incomplete_details?.reason === 'max_output_tokens' &&
           parts.length === 1 && parts[0]?.type === 'output_text' && typeof parts[0].text === 'string') {
-        const match = /^\s*\{\s*"overview"\s*:\s*("(?:[^"\\]|\\.)*")\s*,/u.exec(parts[0].text);
-        if (match) {
-          try {
-            const opening = openingOnly(JSON.parse(match[1]), request);
-            if (opening) return opening;
-          } catch { /* Not a complete JSON string. */ }
-        }
+        const recovered = tokenLimitedAnswer(parts[0].text, request);
+        if (recovered) return recovered;
       }
       throw new GenerationFailure('incomplete', 'Incomplete response');
     }
@@ -188,16 +212,13 @@ export function openAI(key, book, transport = fetch) {
     }
     const opening = openingOnly(value.overview, request);
     let verified;
-    try { verified = resolveClaims(value, request); }
+    try { verified = withOpening(resolveClaims(value, request), opening); }
     catch {
-      if (opening) return opening;
+      const recovered = value.reflection ? coreOnly(value, request, opening) : opening;
+      if (recovered) return recovered;
       throw new GenerationFailure('validation', 'Invalid tafsir attribution');
     }
-    if (opening && opening.answer !== verified.answer) {
-      const answer = opening.answer + '\n\n' + verified.answer;
-      if (answer.length > 4000) return opening;
-      verified = { ...verified, answer, supplemented: true };
-    }
+    if (verified === opening) return opening;
     if (!nonempty(verified.answer)) throw new Error('Missing answer');
     const save = value.save_as_note === true && nonempty(value.note_title) &&
       value.note_title.length <= 100 && !/[\r\n]/.test(value.note_title);
