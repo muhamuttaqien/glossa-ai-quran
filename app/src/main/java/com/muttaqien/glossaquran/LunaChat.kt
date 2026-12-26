@@ -184,7 +184,7 @@ internal fun LunaChat(
                 val title = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
                 val style = if (labelsFit(listOf(label), title, maxWidth - 18.dp)) title
                     else MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
-                ApiStatusLabel(label, access.providerActive, style)
+                ApiStatusLabel(label, access.providerStatus, style)
             }
             if (turns.isNotEmpty() || error != null) {
                 TextButton(enabled = !busy, onClick = {

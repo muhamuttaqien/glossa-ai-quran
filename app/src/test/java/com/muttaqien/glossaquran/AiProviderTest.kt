@@ -437,6 +437,11 @@ class AiProviderTest {
             }
             val failure = runCatching { client.findAyahs("patience") }.exceptionOrNull() as LunaFailure
             assertEquals(expected, failure.notice.id)
+            assertEquals(when (status) {
+                401, 403 -> ApiStatus.Rejected
+                409 -> ApiStatus.Unverified
+                else -> ApiStatus.Problem
+            }, client.health.status)
             assertEquals(1, count)
         }
     }
@@ -460,6 +465,11 @@ class AiProviderTest {
                     LunaLanguage.English, emptyList(), "Explain.", true).toList()
             }.exceptionOrNull() as LunaFailure
             assertEquals(expected, failure.notice.id)
+            assertEquals(when (status) {
+                401, 403 -> ApiStatus.Rejected
+                409 -> ApiStatus.Unverified
+                else -> ApiStatus.Problem
+            }, client.health.status)
             assertEquals(1, count)
         }
     }
@@ -626,6 +636,7 @@ class AiProviderTest {
             }, studyWords = { error("Unexpected morphology lookup") }) { "" }
             val failure = assertThrows(LunaFailure::class.java) { runBlocking { client.findAyahs("query") } }
             assertEquals(R.string.api_key_rejected, failure.notice.id)
+            assertEquals(ApiStatus.Rejected, client.health.status)
             assertEquals(1, calls)
         }
         val partial = JSONObject("""{"stop_reason":"max_tokens","candidates":[{"finishReason":"MAX_TOKENS"}]}""")
@@ -635,5 +646,39 @@ class AiProviderTest {
             }.notice.id)
             assertThrows(LunaFailure::class.java) { provider.completedText(JSONObject(), false) }
         }
+    }
+
+    @Test fun healthRecoversWithoutPollingAndIgnoresCancellation() = runBlocking {
+        val statuses = listOf(401, 429, 503, 200).iterator()
+        val client = GlossaClient("https://example.invalid", { "token" }, { true }) { url ->
+            FakeConnection(url, """{"result":{"answer":"OK"}}""", statuses.next())
+        }
+        assertEquals(ApiStatus.Unverified, client.health.status)
+        for (expected in listOf(ApiStatus.Rejected, ApiStatus.Problem, ApiStatus.Problem, ApiStatus.Ready)) {
+            runCatching {
+                client.answer(Surah(2, "", "", 286, ""), Ayah(1, 8, 2, 1, "", "", ""),
+                    LunaLanguage.Auto, emptyList(), "Explain", false).toList()
+            }
+            assertEquals(expected, client.health.status)
+        }
+        assertFalse(statuses.hasNext())
+        client.health.complete(kotlinx.coroutines.CancellationException())
+        assertEquals(ApiStatus.Ready, client.health.status)
+    }
+
+    @Test fun invalidGeminiKeyIsRedAndQuotaIsYellow() = runBlocking {
+        val client = LunaClient(AiProvider.Gemini, { keys.getValue(AiProvider.Gemini) }, { url ->
+            FakeConnection(url, """{"error":{"details":[{"reason":"API_KEY_INVALID"}]}}""", 400)
+        }, studyWords = { emptyList() }) { "" }
+        runCatching { client.findAyahs("patience") }
+        assertEquals(ApiStatus.Rejected, client.health.status)
+        val other = ApiHealth()
+        other.track { GlossaUsage(mapOf(GlossaFeature.Chat to 0), emptyMap(), false, "UTC") }
+        assertEquals(ApiStatus.Problem, other.status)
+        runCatching { other.track<Unit> { throw java.net.SocketTimeoutException() } }
+        assertEquals(ApiStatus.Problem, other.status)
+        other.track { Unit }
+        assertEquals(ApiStatus.Ready, other.status)
+        assertEquals(ApiStatus.Rejected, client.health.status)
     }
 }
