@@ -5,6 +5,7 @@ import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.PlaybackParams
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
@@ -27,7 +28,7 @@ class VersePlayer(
     internal var listenOptions by mutableStateOf<ListenOptions?>(null)
         private set
 
-    internal var listenProgress by mutableStateOf(0f)
+    internal var listenProgress by mutableFloatStateOf(0f)
         private set
     private var keepListenControls: (() -> Boolean)? = null
     private var completed = false

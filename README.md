@@ -1,10 +1,10 @@
 # Glossa AI Qur'an — Discover, Understand, and Reflect on the Qur'an through Prompting.
 
-**v1.8.5 · Android 8.0+ · Kotlin and Jetpack Compose**
+**v1.8.6 · Android 8.0+ · Kotlin and Jetpack Compose**
 
 Read the 604-page Madinah Mushaf in Uthmani script, following the Hafs reading from Asim. Search for an ayah from memory, explore its Arabic grammar, or reflect on a daily verse. Pages 1–3 and Al-Fatihah audio for all six reciters are included. After the opening, the app queues the remaining pages and both translations over Wi-Fi. Choose individual five-juz packs in **Settings → Reading → Offline Mushaf**. You can also connect your preferred AI provider.
 
-[Reader guide](docs/reader.md) · [AI setup](#choose-an-ai-provider) · [v1.8.5 preview](preview/glossa-quran-v1.8.5-preview.png) · [Credits](#credits) · [Build and test](#build-and-test)
+[Reader guide](docs/reader.md) · [AI setup](#choose-an-ai-provider) · [v1.8.6 preview](preview/glossa-quran-v1.8.6-preview.png) · [Credits](#credits) · [Build and test](#build-and-test)
 
 A fresh launch opens with a 6.5-second ta’awudh by Mishary Al-Afasy, bundled for offline playback. Returning to the app or opening a daily notification skips the introduction.
 
@@ -18,10 +18,10 @@ Tap **Start reading** to open Al-Fatihah 1:1. Once you open the Mushaf, **Contin
 
 ### Discover · AI Search
 
-Tap **G.** in Search, describe an ayah in your own words and press **Search**. Try **patience during hardship** or **dunia tempat senda gurau belaka**. Glossa checks AI suggestions against the Arabic text on your device. If none can be verified, it looks for related verses locally. Review the results and tap a verse to open the Mushaf, even when there is only one match.
+Tap **G.** in Search, describe an ayah in your own words and press **Search**. Try **patience during hardship** or **dunia tempat senda gurau belaka**. Glossa checks AI suggestions against the Arabic text on your device. If suggestions can’t be verified, the connection drops, or you reach your quota, Glossa looks for matches on your device. Review the results and tap a verse to open the Mushaf, even when there is only one match.
 
 <p align="center">
-  <a href="preview/glossa-quran-v1.5.2-search.png"><img src="preview/glossa-quran-v1.5.2-search.png" width="620" alt="AI Search with patience during hardship in the search field"></a>
+  <a href="preview/glossa-quran-v1.8.6-preview.png"><img src="preview/glossa-quran-v1.8.6-preview.png" width="620" alt="AI Search showing four related verses for dunia tempat senda gurau belaka"></a>
 </p>
 
 ### Understand · Ayah Chat

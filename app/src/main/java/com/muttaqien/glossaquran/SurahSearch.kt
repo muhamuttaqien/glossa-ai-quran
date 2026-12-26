@@ -67,9 +67,9 @@ internal fun ColumnScope.SurahSearch(
     var literal by rememberSaveable { mutableStateOf(false) }
     var ai by rememberSaveable { mutableStateOf(false) }
     // Only an explicit submission starts work. Restoring results cannot bill or navigate again.
-    var pending by remember(luna.keyVersion) { mutableStateOf<String?>(null) }
+    var pending by remember(saved) { mutableStateOf<String?>(null) }
     var answer by remember(saved) { mutableStateOf(saved.ayahMatches) }
-    var notice by remember(input, ai, luna.keyVersion) { mutableStateOf<UiMessage?>(null) }
+    var notice by remember(saved, ai) { mutableStateOf<UiMessage?>(null) }
     val kind = when {
         ai -> SearchKind.Names // No live scans or translation downloads in AI mode.
         query.kind == SearchKind.Translation && !literal -> SearchKind.Concept
@@ -105,7 +105,7 @@ internal fun ColumnScope.SurahSearch(
             fetching = false
         }
     }
-    LaunchedEffect(query, kind, book, language) {
+    LaunchedEffect(saved, query, kind, book, language) {
         if (retained != null) return@LaunchedEffect
         val current = book ?: return@LaunchedEffect
         val matches = withContext(Dispatchers.Default) { current.find(query, language, coroutineContext.job) }
@@ -116,7 +116,7 @@ internal fun ColumnScope.SurahSearch(
             restore = null
         }
     }
-    LaunchedEffect(pending) {
+    LaunchedEffect(pending, saved) {
         val text = pending ?: return@LaunchedEffect
         try {
             val matches = repository.findAyahs(text, luna.client)
@@ -133,7 +133,7 @@ internal fun ColumnScope.SurahSearch(
     }
     fun edit(value: TextFieldValue) {
         // Keep accidental credential pastes out of the saved search field.
-        if (looksLikeApiKey(value.text.trim()) && value.text.length >= 19) {
+        if (value.text.length >= 19 && looksLikeApiKey(cleanSearchInput(value.text))) {
             pending = null
             notice = UiMessage(R.string.enter_key_settings)
             return
@@ -149,8 +149,9 @@ internal fun ColumnScope.SurahSearch(
     fun submit() {
         focus.clearFocus()
         if (!ai || pending != null || input.isBlank()) return
-        val text = input.trim()
+        val text = cleanSearchInput(input)
         notice = when {
+            text.isBlank() -> UiMessage(R.string.no_search_results)
             looksLikeApiKey(text) -> UiMessage(R.string.enter_key_settings)
             text.length > MAX_AYAH_QUERY -> UiMessage(R.string.ayah_query_limit, MAX_AYAH_QUERY)
             else -> null
@@ -237,7 +238,12 @@ internal fun ColumnScope.SurahSearch(
             else -> LazyColumn(Modifier.weight(1f), state = list) {
                 item {
                     if (localReason != null) {
-                        val reason = if (localReason.id == R.string.setup_prompt) ui(localOnly) else ui(localReason)
+                        val reason = when (localReason.id) {
+                            R.string.setup_prompt -> ui(localOnly)
+                            R.string.ai_search_failed, R.string.ai_search_incomplete,
+                            R.string.ai_search_limit -> ui(R.string.ai_search_local_fallback)
+                            else -> ui(localReason)
+                        }
                         Text(reason, padding, style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -248,7 +254,7 @@ internal fun ColumnScope.SurahSearch(
                     val ref = result.reference
                     SearchResult(surahs[ref.surah - 1], ref, result) {
                         focus.clearFocus()
-                        openVerse(ref, null)
+                        openVerse(ref, result.language)
                     }
                 }
             }

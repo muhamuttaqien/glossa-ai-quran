@@ -7,8 +7,8 @@ import kotlinx.coroutines.ensureActive
 internal enum class SearchKind { Names, Reference, Arabic, Concept, Translation }
 
 internal data class SearchQuery(val raw: String) {
-    val key = raw.searchKey().replace(WHITESPACE, " ")
-    private val address = ADDRESS.matchEntire(key.replace(BIDI_MARKS, "").trim())
+    val key = cleanSearchInput(raw).searchKey()
+    private val address = ADDRESS.matchEntire(key)
     val kind = when {
         address != null -> SearchKind.Reference
         key.any { it in 'ء'..'ي' } -> SearchKind.Arabic
@@ -41,12 +41,28 @@ internal class SurahSearchName(val surah: Surah) {
     val latin = surah.name.latinNameKey()
 }
 
-// Accept common spellings such as Al-Fatihah, Al Fatiha and Baqarah without
-// applying transliteration rules to the words in translations.
 private val BIDI_MARKS = Regex("[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]")
 private val ADDRESS = Regex("""(\d{1,3})\s*[:：]\s*(\d{1,3})""")
 private val LONG_VOWEL = Regex("([aiu])\\1+")
-private val WHITESPACE = Regex("\\s+")
+private val WHITESPACE = Regex("[\\s\\p{Z}]+")
+
+// Pasted references and excerpts often include directional controls or quotation marks.
+internal fun cleanSearchInput(input: String): String {
+    val text = input.replace(BIDI_MARKS, "").replace(WHITESPACE, " ").trim()
+    if (text.length < 2) return text
+    val closing = when (text.first()) {
+        '"', '\'' -> text.first()
+        '“' -> '”'
+        '‘' -> '’'
+        '«' -> '»'
+        '﴿' -> '﴾'
+        else -> return text
+    }
+    return if (text.last() == closing) text.substring(1, text.lastIndex).trim() else text
+}
+
+// Accept common spellings such as Al-Fatihah, Al Fatiha and Baqarah without
+// applying transliteration rules to the words in translations.
 private fun String.latinNameKey(): String =
     Normalizer.normalize(lowercase(), Normalizer.Form.NFD)
         .filter { it in 'a'..'z' }.replace(LONG_VOWEL, "$1")
@@ -86,19 +102,24 @@ internal class SearchText(val text: String) {
     // Hafs uses a superscript alif on waw in words such as الصلاة and الزكاة.
     // Keep the normalized length identical so highlights use original offsets.
     private val alternate = if ("وٰة" in text) text.replace("وٰة", "اة").normalizedKey() else null
+    // Expand dagger alif in the search form only. Replacing waw + dagger with
+    // alif + fatha keeps every UTF-16 offset aligned with the original verse.
+    private val expanded by lazy {
+        if ('ٰ' in text) SearchText(text.replace("وٰة", "اَة").replace('ٰ', 'ا')) else null
+    }
 
     fun match(key: String): IntRange? {
         val normalized = this.normalized
         val literal = normalized.indexOf(key)
-        val at = if (literal >= 0) literal else alternate?.indexOf(key) ?: return null
-        if (at < 0) return null
+        val at = if (literal >= 0) literal else alternate?.indexOf(key) ?: -1
+        if (at < 0) return if ('ا' in key) expanded?.match(key) else null
         if (text.length == normalized.length) return at until (at + key.length)
         // Map normalized Arabic text back to the original glyphs, including their marks.
         var offset = 0
         var first = 0
         for (i in text.indices) {
             val c = text[i]
-            if (c == 'ـ' || c.category == CharCategory.NON_SPACING_MARK) continue
+            if (c.isSearchMark()) continue
             if (c.isWhitespace() && (offset == 0 || normalized.getOrNull(offset - 1) == ' ')) continue
             if (offset == at) first = i
             if (offset == at + key.length) return first until i
