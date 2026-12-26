@@ -10,7 +10,7 @@ Glossa brings the 604-page Madinah Mushaf to Android in Uthmani script, followin
 
 Tap **Start reading** to open Al-Fatihah 1:1, or browse by **Surah** or **Juz**. The next time you open Glossa, **Continue reading** takes you back to your saved ayah.
 
-Tap the page to show or hide the reading controls. Press and hold an ayah to highlight it. From the menu, bookmark it, share it, or open the panel for **Translation**, **Morphology**, and **Glossa AI**. Drag the handle up for more room or down to close the panel.
+In **Verses**, tap **⋮** beside an ayah to bookmark or share it. In **Mushaf**, tap the page to show or hide the reading controls. Press and hold an ayah to highlight it. From the menu, bookmark it, share it, or open the panel for **Translation**, **Morphology**, and **Glossa AI**. Drag the handle up for more room or down to close the panel.
 
 **Theme** and **App language** follow your phone by default. In **Settings → Appearance**, choose Light, Sepia, or Dark and switch between English, Arabic, and Indonesian. You can set the translation language separately.
 
@@ -71,7 +71,7 @@ Pages 1–3 and the full recitation of Al-Fatihah by all six reciters are includ
 
 ## Choose an AI provider
 
-Reading, local search, and grammar study work without an AI account. To connect a provider, open **Settings → Smart Assistant → Glossa AI**.
+Reading, local search, and grammar study work without an AI account. To connect a provider, open **Settings → Smart Assistant → Glossa AI**. A green dot marks the active API. A red dot means the provider is off or still needs setup.
 
 - **Personal API key** — Choose OpenAI, Anthropic, or Google. Enter your key, tap **Test key**, enable Glossa AI, and tap **Save**. You can also choose a reply language and turn off automatic note saving.
 - **Glossa AI API** — The [invitation-only pilot](server/README.md#android-connection) requires a connected build. Sign in with an invited Google account. In standalone builds, this option shows **Coming soon** and search stays local.

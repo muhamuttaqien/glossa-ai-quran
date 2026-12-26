@@ -141,7 +141,8 @@
     <string name="english">الإنجليزية</string>
     <string name="indonesian">الإندونيسية</string>
     <string name="both_languages">الإنجليزية والإندونيسية</string>
-    <string name="read_arabic">المصحف</string>
+    <string name="reader_mushaf">المصحف</string>
+    <string name="reader_verses">الآيات</string>
     <string name="translation">الترجمة</string>
     <string name="show_arabic">إظهار نص الآية</string>
     <string name="hide_arabic">إخفاء نص الآية</string>

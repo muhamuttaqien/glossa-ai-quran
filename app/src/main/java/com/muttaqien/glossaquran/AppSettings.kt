@@ -262,13 +262,12 @@ internal fun AppSettingsPage(
                         GlossaMark()
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                             Text(ui(R.string.ai_name), style = type.titleSmall)
-                            val status = when {
-                                luna.selection == AiSelection.Glossa && !luna.hasEndpoint -> R.string.glossa_soon
-                                !luna.configured -> R.string.ai_setup
-                                luna.enabled -> R.string.ai_on
-                                else -> R.string.ai_off
+                            ApiStatusLabel(luna.selection.name, luna.providerActive, type.bodySmall, color = colors.onSurfaceVariant)
+                            if (!luna.configured) {
+                                val pending = luna.selection == AiSelection.Glossa && !luna.hasEndpoint
+                                Text(ui(if (pending) R.string.glossa_soon else R.string.ai_setup),
+                                    style = type.bodySmall, color = colors.onSurfaceVariant)
                             }
-                            Text("${luna.selection.label} · ${ui(status)}", style = type.bodySmall, color = colors.onSurfaceVariant)
                         }
                         NextChevron()
                     }
