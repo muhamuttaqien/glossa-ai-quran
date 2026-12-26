@@ -30,7 +30,6 @@ class GrammarActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         setContent {
             AppTheme(settings.theme, settings.language) {
-                BackupCompletionNotice()
                 val terms by produceState(word?.terms) {
                     if (glossary) value = withContext(Dispatchers.IO) {
                         Morphology { assets.open(it) }.allTerms()

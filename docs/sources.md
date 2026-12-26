@@ -1,5 +1,22 @@
 # Content and rights
 
+## Credits
+
+Thank you to the publishers, translators, reciters, researchers, and developers whose work makes Glossa AI possible.
+
+| Feature | Sources and contributors |
+| --- | --- |
+| Arabic text and font | King Fahd Glorious Quran Printing Complex, [QPC Hafs v22](https://github.com/nuqayah/qpc-fonts/tree/8a4f39d563ea69c994416a1692827e38156c548d/text-mushafs/UthmanicHafs_V22) via Nuqayah. |
+| Madinah Mushaf | [Quran.com’s image generator](https://github.com/quran/quran.com-images) produced all 604 pages and their ayah coordinates. Earlier versions used [Miftah Fentaw’s Quran Images](https://github.com/Miftah-Fentaw/Quran-Images). |
+| Navigation | Glossa uses [Quran Touch](https://qurantouch.com/juz/) for juz boundaries and checks page references against a map adapted from [GitCreativeCode’s quran-ayah-coords](https://github.com/GitCreativeCode/quran-ayah-coords). |
+| Translations and surah details | [AlQuran Cloud](https://alquran.cloud/api) provides the surah index, Saheeh International’s English translation (`en.sahih`), and the Indonesian edition (`id.indonesian`). |
+| Opening | Mishary Al-Afasy, ta’awudh (6.5-second, noise-reduced MP3 supplied for Glossa). |
+| Recitation | [EveryAyah](https://everyayah.com/data/) hosts recordings by Abdurrahman As-Sudais, Abu Bakr Ash-Shatri, Hani Ar-Rifai, Maher Al Muaiqly, Mishary Al-Afasy, and Saad Al-Ghamdi. |
+| Morphology | Glossa’s study notes draw on [Tanzil’s Uthmani text](https://tanzil.net/), the [Quranic Arabic Corpus](https://corpus.quran.com/download/) by Kais Dukes and contributors, and [MASAQ v6](https://doi.org/10.17632/9yvrzxktmr.6) by Majdi Sawalha and colleagues. |
+| Word meanings and search | Glossa adapted the Indonesian word glosses from [Sadman Samee’s SadaqaWorks project](https://github.com/SadaqaWorks/Word-By-Word-Quran-Android/tree/b56b5fa05ea061ecea3f9058e86763b3f8601dcc). |
+
+## Study materials
+
 Morphology uses the Glossa Juz 1–30 study notes (6,236 ayahs, 77,429 word entries). For display in the bundled QPC Hafs font, Morphology maps Tanzil’s sukun and small rounded zero to the corresponding QPC marks. The original words remain intact. Each of the 30 study files includes its source notices. The app selects these files by surah and ayah and caches up to four recently used juz. The companion `gloss1.tsv` through `gloss30.tsv` use surah, ayah and word position. Indonesian glosses adapt the [SadaqaWorks word database](https://github.com/SadaqaWorks/Word-By-Word-Quran-Android/tree/b56b5fa05ea061ecea3f9058e86763b3f8601dcc) with alignment and wording corrections, including split entries at 2:181, 8:6 and 13:37. At 37:130 the study notes group إِلْ يَاسِينَ as one entry. Both parts stay together and share a single gloss. Arabic notes give short lexical or grammatical explanations based on the [Quranic Arabic Corpus lemma and tag data](https://github.com/kaisdukes/quranic-corpus-api/tree/17a9062416eccc332111ef3e84f74072d709e187). These study aids may describe the base sense of a word without translating every affix or resolving every ambiguity. They have not undergone independent scholarly review. See `app/src/main/assets/morphology/STUDY-NOTICES.txt`. No Google account or additional network request is needed for analysis once the verse details are available.
 
 To update the Arabic, English and grammar rows, export the source documents as UTF-8 plain text in consecutive juz order. In Bash, run `python3 tools/import_morphology.py juz{1..30}.txt` for all 30 or `python3 tools/import_morphology.py --start-juz 11 juz{11..30}.txt` for the last 20. Keep private exports outside the repository. Maintain the companion Indonesian and Arabic glosses separately by word position. The importer verifies verse references, word numbering and the complete Arabic word sequence. It also checks each grammar term against the bundled glossary before writing the assets. The notes give only a transliteration for the opening letters in Al-Baqarah 2:1 and Āl ‘Imrān 3:1. Al-A‘rāf 7:1 includes the Harf label from the study notes.
