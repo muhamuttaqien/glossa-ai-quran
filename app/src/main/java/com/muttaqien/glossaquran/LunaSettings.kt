@@ -47,7 +47,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.toMutableStateMap
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -67,7 +66,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.core.content.edit
-import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -92,22 +90,11 @@ internal class LunaAccess(
             ""
         }
     }
-    private fun ApiHealth.restoreFrom(key: String) {
-        attach(prefs.getString(key, null)) { value -> prefs.edit { putString(key, value) } }
-    }
-
     // The repository keys its in-memory search cache by the client instance.
     // A replaced or deleted key must end that session, even for the same provider.
     private fun personalClient(provider: AiProvider) =
         LunaClient(provider, keys.getValue(provider)::read, studyWords = studyWords) { terms }
-            .also { it.health.restoreFrom("api_status.personal.${provider.id}") }
-
-    private val clients = AiProvider.entries.map { it to personalClient(it) }.toMutableStateMap()
-
-    private fun replaceClient(provider: AiProvider, tested: ApiStatus) {
-        clients.getValue(provider).health.detach()
-        clients[provider] = personalClient(provider).also { it.health.record(tested) }
-    }
+    private val clients = AiProvider.entries.associateWith(::personalClient).toMutableMap()
     val account = googleAccount(context)
     val hasEndpoint get() = account?.endpoint != null
     var user by mutableStateOf(account?.user)
@@ -118,19 +105,14 @@ internal class LunaAccess(
     private fun clientFor(identity: GlossaUser?): GlossaClient? {
         val auth = account ?: return null
         val uid = identity?.uid ?: return null
-        val endpoint = auth.endpoint ?: return null
-        val scope = MessageDigest.getInstance("SHA-256").digest("$endpoint\n$uid".toByteArray())
-            .joinToString("") { "%02x".format(it) }
-        return GlossaClient(endpoint,
+        return GlossaClient(auth.endpoint ?: return null,
             token = { auth.idToken(uid) }, current = { auth.user?.uid == uid })
-            .also { it.health.restoreFrom("api_status.hosted.$scope") }
     }
 
     fun observeAccount() = account?.observe(::updateAccount)
 
     private fun updateAccount(next: GlossaUser?) {
         if (user?.uid != next?.uid) {
-            hosted?.health?.detach()
             hosted = clientFor(next)
             if (selection == AiSelection.Glossa) {
                 enabled = false
@@ -205,7 +187,7 @@ internal class LunaAccess(
         if (token.isNotEmpty()) {
             val provider = requireNotNull(source.personal)
             withContext(Dispatchers.IO) { keys.getValue(provider).save(token) }
-            replaceClient(provider, tested)
+            clients[provider] = personalClient(provider).also { it.health.restoreTest(tested) }
             saved = saved + provider
         }
         if (source != selection || token.isNotEmpty()) keyVersion++
@@ -225,7 +207,7 @@ internal class LunaAccess(
 
     suspend fun forget(source: AiProvider) {
         withContext(Dispatchers.IO) { keys.getValue(source).remove() }
-        replaceClient(source, ApiStatus.Unverified)
+        clients[source] = personalClient(source)
         saved = saved - source
         if (source == selection.personal) {
             enabled = false
@@ -263,7 +245,7 @@ internal fun ApiStatusLabel(
         val intensity by pulse.animateFloat(
             initialValue = 0f, targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 500, easing = FastOutSlowInEasing),
+                animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
                 repeatMode = RepeatMode.Reverse
             ),
             label = "Glow intensity"

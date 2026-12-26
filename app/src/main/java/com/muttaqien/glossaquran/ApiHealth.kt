@@ -14,36 +14,19 @@ internal class ApiHealth {
     var status by mutableStateOf(ApiStatus.Unverified)
         private set
 
-    private var persist: ((String?) -> Unit)? = null
-
-    @Synchronized
-    fun attach(saved: String?, write: (String?) -> Unit) {
-        status = ApiStatus.entries.firstOrNull { it.name == saved && it != ApiStatus.Off }
-            ?: ApiStatus.Unverified
-        persist = write
-    }
-
-    // A late reply from a replaced key or a signed-out user must not update storage.
-    @Synchronized
-    fun detach() { persist = null }
-
-    @Synchronized
-    fun record(result: ApiStatus) {
-        status = result
-        persist?.invoke(result.takeUnless { it == ApiStatus.Unverified || it == ApiStatus.Off }?.name)
-    }
+    fun restoreTest(result: ApiStatus) { status = result }
 
     fun complete(error: Throwable?) {
         val notice = (error as? LunaFailure)?.notice?.id
         if (error is CancellationException || error is IllegalArgumentException ||
             notice == R.string.glossa_duplicate) return
-        record(when {
+        status = when {
             error == null -> ApiStatus.Ready
             notice == R.string.api_key_rejected || notice == R.string.api_key_unreadable ||
                 notice == R.string.api_denied || notice == R.string.glossa_login ||
                 notice == R.string.glossa_invited -> ApiStatus.Rejected
             else -> ApiStatus.Problem
-        })
+        }
     }
 
     suspend fun <T> track(block: suspend () -> T): T {
@@ -55,8 +38,8 @@ internal class ApiHealth {
             throw error
         }
         currentCoroutineContext().ensureActive()
-        record(if (result is GlossaUsage && (result.capped || result.remaining.values.any { it == 0 }))
-            ApiStatus.Problem else ApiStatus.Ready)
+        status = if (result is GlossaUsage && (result.capped || result.remaining.values.any { it == 0 }))
+            ApiStatus.Problem else ApiStatus.Ready
         return result
     }
 }

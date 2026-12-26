@@ -923,7 +923,7 @@ private fun QuranApp(
                         )
                         // Align both indicators even when only one localized title wraps.
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup()) {
-                            listOf(R.string.reader_mushaf, R.string.reader_verses).forEachIndexed { index, label ->
+                            listOf(R.string.reader_mushaf, R.string.translation).forEachIndexed { index, label ->
                                 val active = mode == index
                                 Column(Modifier.weight(1f).fillMaxHeight()) {
                                     Tab(
@@ -1022,7 +1022,7 @@ private fun QuranApp(
                 }
             }
 
-            // Retain the current small preview when switching to Verses.
+            // Retain the current small preview when switching to Translation.
             // The full bitmap and adjacent previews still leave with Mushaf.
             val previews = rememberPagePreviews(downloads.mushaf, currentPage, visible = mode == 0)
             Box(Modifier.fillMaxSize().padding(padding)) {
@@ -1128,8 +1128,7 @@ private fun QuranApp(
                             }
                             item {
                                 Text(
-                                    "${ui(R.string.arabic)}: King Fahd Qur'an Printing Complex (Hafs v22) • " +
-                                        ui(R.string.translation_credit, translationCredits(shown.cards.first().chapter, language)),
+                                    ui(R.string.translation_credit, translationCredits(shown.cards.first().chapter, language)),
                                     Modifier.fillMaxWidth().padding(20.dp),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, textAlign = TextAlign.Center
                                 )
@@ -2139,7 +2138,6 @@ private fun AyahCard(
                 }
             }
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                ArabicPassage(ayah.arabic, night)
                 TranslationContent(ayah, language)
                 Text(translationCredits(chapter, language), Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             }
