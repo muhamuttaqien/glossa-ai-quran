@@ -45,6 +45,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -121,7 +123,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -381,7 +382,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun QuranApp(
     repository: QuranRepository, player: VersePlayer,
@@ -480,21 +481,25 @@ private fun QuranApp(
         }
     }
 
-    fun openSurah(surah: Surah, ayah: Int = 1) {
+    fun stopPlayback() {
+        pendingPlay = null
+        pendingListen = null
         player.stop()
         currentVerse = -1
         listening = false
         activeRange = null
+        audioError = null
+    }
+
+    fun openSurah(surah: Surah, ayah: Int = 1) {
+        stopPlayback()
         rangeSurah = null
         focusedAyah = null
         searchLanguage = null
         bookmarkedTarget = null
         pendingFocusedAyah = null
-        pendingListen = null
-        pendingPlay = null
         chapter = null
         chapterError = null
-        audioError = null
         hitMap.pageFor(VerseReference(surah.number, ayah))?.let { currentPage = it }
         selected = surah
         chromeVisible = false
@@ -795,30 +800,19 @@ private fun QuranApp(
 
     fun chooseReciter(next: Reciter) {
         if (reciter == next) return
-        pendingPlay = null
-        pendingListen = null
-        audioError = null
-        player.stop()
-        currentVerse = -1
-        listening = false
-        activeRange = null
+        stopPlayback()
         reciter = next
         preferences.edit { putString("reciter", next.key) }
     }
 
     fun backToIndex() {
-        player.stop()
-        currentVerse = -1
-        listening = false
-        activeRange = null
+        stopPlayback()
         rangeSurah = null
         selected = null
         focusedAyah = null
         searchLanguage = null
         bookmarkedTarget = null
         pendingFocusedAyah = null
-        pendingListen = null
-        pendingPlay = null
     }
     fun closeSearch() {
         searchInput = null
@@ -913,12 +907,7 @@ private fun QuranApp(
                                 rangePlays = if (range == null) 1 else range.totalPlays
                                 pageChoices.firstOrNull()?.let(::selectRangeSurah)
                             },
-                            onEndRange = {
-                                player.stop()
-                                currentVerse = -1
-                                listening = false
-                                activeRange = null
-                            }
+                            onEndRange = ::stopPlayback
                         )
                         // Align both indicators even when only one localized title wraps.
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup()) {
@@ -1256,18 +1245,35 @@ private fun QuranApp(
                 Spacer(Modifier.height(8.dp))
                 RangeRepeatSelector(rangePlays, onSelect = { rangePlays = it })
                 Spacer(Modifier.height(8.dp))
-                Button(
-                    onClick = {
-                        if (!validRange) return@Button
-                        val range = PlaybackRange(from - 1, to - 1, rangePlays)
-                        rangeSurah = null
-                        playReference(VerseReference(targetSurah.number, range.first + 1), range)
-                    },
-                    enabled = validRange && canStart,
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.actionFill),
-                    modifier = Modifier.align(AbsoluteAlignment.Right).heightIn(min = 48.dp)
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
                 ) {
-                    Text(ui(R.string.play_range))
+                    if (activeRange != null) {
+                        TextButton(
+                            onClick = {
+                                stopPlayback()
+                                rangeSurah = null
+                            },
+                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text(ui(R.string.stop)) }
+                    }
+                    Button(
+                        onClick = {
+                            if (!validRange) return@Button
+                            val range = PlaybackRange(from - 1, to - 1, rangePlays)
+                            rangeSurah = null
+                            playReference(VerseReference(targetSurah.number, range.first + 1), range)
+                            // Switching surahs on a shared page hides the reader controls.
+                            chromeVisible = true
+                        },
+                        enabled = validRange && canStart,
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.actionFill),
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text(ui(R.string.play_range))
+                    }
                 }
                 Spacer(Modifier.height(24.dp))
             }
