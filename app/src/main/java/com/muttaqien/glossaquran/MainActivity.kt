@@ -46,9 +46,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -389,7 +388,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun QuranApp(
     repository: QuranRepository, player: VersePlayer,
@@ -1268,35 +1267,20 @@ private fun QuranApp(
                 Spacer(Modifier.height(8.dp))
                 RangeRepeatSelector(rangePlays, onSelect = { rangePlays = it })
                 Spacer(Modifier.height(8.dp))
-                FlowRow(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+                Button(
+                    onClick = {
+                        if (!validRange) return@Button
+                        val range = PlaybackRange(from - 1, to - 1, rangePlays)
+                        rangeSurah = null
+                        playReference(VerseReference(targetSurah.number, range.first + 1), range)
+                        // Switching surahs on a shared page hides the reader controls.
+                        chromeVisible = true
+                    },
+                    enabled = validRange && canStart,
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.actionFill),
+                    modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp)
                 ) {
-                    if (activeRange != null) {
-                        TextButton(
-                            onClick = {
-                                stopPlayback()
-                                rangeSurah = null
-                            },
-                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) { Text(ui(R.string.stop)) }
-                    }
-                    Button(
-                        onClick = {
-                            if (!validRange) return@Button
-                            val range = PlaybackRange(from - 1, to - 1, rangePlays)
-                            rangeSurah = null
-                            playReference(VerseReference(targetSurah.number, range.first + 1), range)
-                            // Switching surahs on a shared page hides the reader controls.
-                            chromeVisible = true
-                        },
-                        enabled = validRange && canStart,
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.actionFill),
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Text(ui(R.string.play_range))
-                    }
+                    Text(ui(R.string.play_range))
                 }
                 Spacer(Modifier.height(24.dp))
             }
@@ -1756,47 +1740,52 @@ private fun ReaderHeader(
             Box {
                 MenuButton(ui(R.string.reader_menu)) { menuPage = 0; expanded = true }
                 DropdownMenu(expanded = expanded, onDismissRequest = { closeMenu() }) {
+                    val itemPadding = PaddingValues(horizontal = 20.dp)
+                    if (menuPage != 0) {
+                        DropdownMenuItem(contentPadding = itemPadding, text = { Text(ui(R.string.back_to_menu)) },
+                            onClick = { menuPage = 0 })
+                    }
                     when (menuPage) {
                         1 -> {
-                            DropdownMenuItem(text = { Text(ui(R.string.back_to_menu)) }, onClick = { menuPage = 0 })
                             Reciter.entries.forEach { item ->
-                                ChoiceMenuItem(item == reciter,
+                                ChoiceMenuItem(item == reciter, contentPadding = itemPadding,
                                     text = { Text(item.label) },
                                     onClick = { closeMenu(); onReciterSelect(item) }
                                 )
                             }
                         }
                         2 -> {
-                            DropdownMenuItem(text = { Text(ui(R.string.back_to_menu)) }, onClick = { menuPage = 0 })
                             TranslationLanguage.entries.forEach { value ->
                                 val label = ui(value.label)
-                                ChoiceMenuItem(value == language, text = { Text(label) },
+                                ChoiceMenuItem(value == language, contentPadding = itemPadding,
+                                    text = { Text(label) },
                                     onClick = { closeMenu(); onLanguageSelect(value) })
                             }
                         }
                         else -> {
-                            DropdownMenuItem(text = { Text(ui(R.string.go_to_page)) },
+                            DropdownMenuItem(contentPadding = itemPadding, text = { Text(ui(R.string.go_to_page)) },
                                 onClick = { closeMenu(); goToPage() })
-                            DropdownMenuItem(text = { Text(ui(R.string.range_action)) }, enabled = rangeAvailable,
-                                onClick = { closeMenu(); onSetRange() })
+                            DropdownMenuItem(contentPadding = itemPadding, text = { Text(ui(R.string.range_action)) },
+                                enabled = rangeAvailable, onClick = { closeMenu(); onSetRange() })
                             if (rangeActive) {
-                                DropdownMenuItem(text = { Text(ui(R.string.end_range)) }, onClick = { closeMenu(); onEndRange() })
+                                DropdownMenuItem(contentPadding = itemPadding, text = { Text(ui(R.string.end_range)) },
+                                    onClick = { closeMenu(); onEndRange() })
                             }
-                            DropdownMenuItem(text = {
+                            DropdownMenuItem(contentPadding = itemPadding, text = {
                                 Column {
                                     Text(ui(R.string.reciter))
                                     Text(reciter.label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                                 }
                             }, onClick = { menuPage = 1 })
                             val languageName = ui(language.label)
-                            DropdownMenuItem(text = {
+                            DropdownMenuItem(contentPadding = itemPadding, text = {
                                 Column {
                                     Text(ui(R.string.translation_language))
                                     Text(languageName, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                                 }
                             }, onClick = { menuPage = 2 })
                             HorizontalDivider()
-                            DropdownMenuItem(text = { Text(ui(R.string.settings)) },
+                            DropdownMenuItem(contentPadding = itemPadding, text = { Text(ui(R.string.settings)) },
                                 onClick = { closeMenu(); openSettings() })
                         }
                     }
