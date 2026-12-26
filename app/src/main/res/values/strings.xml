@@ -8,7 +8,7 @@
     <string name="sepia_theme">Sepia</string>
     <string name="dark_theme">Dark</string>
     <string name="app_language">App language</string>
-    <string name="language_hint">Changing the app language also sets the translation. Arabic selects both English and Indonesian. You can change the translation in the reader menu.</string>
+    <string name="language_hint">Auto follows your phone’s language and uses English if it’s unsupported. Choose the translation separately in the reader.</string>
     <string name="reading">Reading</string>
     <string name="volume_nav">Volume Key Navigation</string>
     <string name="volume_nav_hint">Press volume down to go forward or up to go back. During playback, the keys adjust sound.</string>
@@ -256,6 +256,17 @@
     <string name="resume_all">Resume all 114 surahs</string>
     <string name="all_audio_saved">All 114 surahs available offline</string>
     <string name="download_all_hint">Download all 114 surahs by %1$s over Wi-Fi? Saved ayahs will be skipped. Make sure you have enough storage.</string>
+    <string name="auto_backup">Automatic backup</string>
+    <string name="auto_backup_hint">Save bookmarks and notes as plain text in a private folder on your phone. The two latest versions of each are kept.</string>
+    <string name="backup_frequency">Backup frequency</string>
+    <string name="backup_daily">Daily</string>
+    <string name="backup_weekly">Weekly</string>
+    <string name="backup_monthly">Monthly</string>
+    <string name="backup_folder">Backup folder</string>
+    <string name="backup_pending">First backup scheduled</string>
+    <string name="backup_empty">No bookmarks or notes to back up yet.</string>
+    <string name="backup_verified">Last verified on %1$s</string>
+    <string name="backup_problem">Backup failed. Check free space and select the folder again.</string>
     <string name="bookmark_settings">Bookmarks</string>
     <string name="bookmark_hint">Saved: %1$d. Restoring adds only new bookmarks.</string>
     <string name="bookmark_backup">Back up bookmarks</string>
