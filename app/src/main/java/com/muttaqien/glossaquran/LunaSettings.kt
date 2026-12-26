@@ -321,7 +321,7 @@ internal fun LunaSettings(
                                 ChoiceMenuItem(choice == selection,
                                     text = {
                                         Column {
-                                            ApiStatusLabel(choice.name, choice == selection && active, type.titleSmall)
+                                            Text(choice.name, style = type.titleSmall)
                                             Text(choice.personal?.label ?: ui(if (access.hasEndpoint) R.string.glossa_service else R.string.glossa_soon),
                                                 style = type.bodySmall, color = colors.onSurfaceVariant)
                                         }
