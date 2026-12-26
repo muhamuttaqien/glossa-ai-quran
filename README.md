@@ -10,7 +10,7 @@ Glossa brings the 604-page Madinah Mushaf to Android in Uthmani script, followin
 
 Tap **Start reading** to open Al-Fatihah 1:1, or browse by **Surah** or **Juz**. The next time you open Glossa, **Continue reading** takes you back to your saved ayah.
 
-In **Verses**, tap **⋮** beside an ayah to bookmark or share it. In **Mushaf**, tap the page to show or hide the reading controls. Press and hold an ayah to highlight it. From the menu, bookmark it, share it, or open the panel for **Translation**, **Morphology**, and **Glossa AI**. Drag the handle up for more room or down to close the panel.
+In **Translation**, read the English or Indonesian translation, or both, without the Arabic text. Tap **⋮** beside an ayah to bookmark or share it. In **Mushaf**, tap the page to show or hide the reading controls. Press and hold an ayah to highlight it. From the menu, bookmark it, share it, or open the panel for **Translation**, **Morphology**, and **Glossa AI**. Drag the handle up for more room or down to close the panel.
 
 **Theme** and **App language** follow your phone by default. In **Settings → Appearance**, choose Light, Sepia, or Dark and switch between English, Arabic, and Indonesian. You can set the translation language separately.
 
