@@ -18,7 +18,7 @@ Tap **Start reading** to open Al-Fatihah 1:1. Once you open the Mushaf, **Contin
 
 ### Discover · AI Search
 
-Tap **G.** in Search and describe an ayah in your own words. Try **patience during hardship**. Tap the underlined example to edit it, then press **Search**. Glossa AI interprets your description and the app checks suggested passages against the Arabic text on your device. A clear match opens in the Mushaf. If several ayahs match, choose one from the list.
+Tap **G.** in Search, describe an ayah in your own words and press **Search**. Try **patience during hardship** or **dunia tempat senda gurau belaka**. Glossa checks AI suggestions against the Arabic text on your device. If none can be verified, it looks for related verses locally. Review the results and tap a verse to open the Mushaf, even when there is only one match.
 
 <p align="center">
   <a href="preview/glossa-quran-v1.5.2-search.png"><img src="preview/glossa-quran-v1.5.2-search.png" width="620" alt="AI Search with patience during hardship in the search field"></a>

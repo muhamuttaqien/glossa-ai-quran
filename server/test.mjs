@@ -246,6 +246,25 @@ test('fixed provider request, no automatic retry or incomplete output', async ()
   assert.equal(count, 2);
 });
 
+test('paraphrase search keeps usable references from a mixed response in ranked order', async () => {
+  const query = 'dunia tempat senda gurau belaka';
+  const request = prepare(book, 'search', { query });
+  const first = { ref: '29:64', cue: 'إلا لهو ولعب' };
+  const second = { ref: '6:32', cue: 'إلا لعب ولهو' };
+  const invalid = [{ ref: '115:1', cue: 'لعب ولهو' }, { ref: '2:1', cue: '' }];
+  const respond = matches => openAI('dummy', book, async (_, options) => {
+    const sent = JSON.parse(options.body);
+    assert.equal(sent.input, query);
+    assert.match(sent.instructions, /paraphrases.*closest first/);
+    const text = JSON.stringify({ matches });
+    return Response.json({ status: 'completed',
+      output: [{ type: 'message', content: [{ type: 'output_text', text }] }] });
+  })('search', request);
+  assert.deepEqual(await respond([first, ...invalid, second]), { matches: [first, second] });
+  await assert.rejects(respond(invalid), /Invalid matches/);
+  await assert.rejects(respond(Array(6).fill(first)), /Invalid matches/);
+});
+
 test('a failed quota transaction cannot forward a paid request', async () => {
   const { run, calls } = fixture({ db: {
     doc: path => path, runTransaction: async () => { throw new Error('unavailable'); }

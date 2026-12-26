@@ -123,7 +123,6 @@ internal fun ColumnScope.SurahSearch(
             if (pending != text) return@LaunchedEffect
             saved.ayahMatches = matches
             answer = matches
-            matches.destination?.let { openVerse(it, null) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -203,8 +202,9 @@ internal fun ColumnScope.SurahSearch(
             if (luna.hasEndpoint) R.string.glossa_login else R.string.glossa_local
         } else R.string.ai_search_off
         val error = notice
-        val results = answer?.hits
-        val localReason = answer?.localReason
+        val matches = answer
+        val results = matches?.hits
+        val localReason = matches?.localReason
         val padding = Modifier.padding(horizontal = 22.dp, vertical = 8.dp)
         val message = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).then(padding)
         when {
@@ -241,8 +241,7 @@ internal fun ColumnScope.SurahSearch(
                         Text(reason, padding, style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    val label = if (localReason == null) R.string.verse_matches else R.string.local_verse_matches
-                    Text(ui(label, results.size), padding,
+                    Text(ui(matches.label, results.size), padding,
                         style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 items(results, key = { it.reference.toString() }) { result ->
