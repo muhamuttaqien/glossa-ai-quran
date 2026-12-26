@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.semantics.Role
@@ -124,25 +125,36 @@ private fun ListenControls(player: VersePlayer, singleRow: Boolean, rateStyle: T
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RowScope.RepeatButton(player: VersePlayer, count: Int?, description: String) {
-    val system = LocalViewConfiguration.current
-    val timing = remember(system) {
-        object : ViewConfiguration by system {
-            override val longPressTimeoutMillis = 1000L
-        }
-    }
-    CompositionLocalProvider(LocalViewConfiguration provides timing) {
+    val context = LocalContext.current
+    OneSecondHold {
         Box(
             Modifier.weight(1f).heightIn(min = 48.dp)
                 .combinedClickable(
                     role = Role.Button,
                     onLongClickLabel = LocalUi.current(R.string.repeat_forever),
-                    onLongClick = player::repeatListenForever,
+                    onLongClick = {
+                        if (player.listenOptions != null) {
+                            player.repeatListenForever()
+                            showHoldNotice(context)
+                        }
+                    },
                     onClick = player::cycleListenRepeat
                 )
                 .semantics { contentDescription = description },
             contentAlignment = Alignment.Center
         ) { RepeatIcon(count) }
     }
+}
+
+@Composable
+internal fun OneSecondHold(content: @Composable () -> Unit) {
+    val system = LocalViewConfiguration.current
+    val timing = remember(system) {
+        object : ViewConfiguration by system {
+            override val longPressTimeoutMillis = 1000L
+        }
+    }
+    CompositionLocalProvider(LocalViewConfiguration provides timing, content = content)
 }
 
 @Composable

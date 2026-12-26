@@ -47,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -79,6 +80,7 @@ internal fun LunaChat(
     val ui = LocalUi.current
     // State is scoped to this ayah sheet, never to the activity's saved state or disk.
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val focus = LocalFocusManager.current
     val list = rememberLazyListState()
     val colors = MaterialTheme.colorScheme
@@ -106,7 +108,7 @@ internal fun LunaChat(
         if (pending != null && ValueAnimator.areAnimatorsEnabled()) list.followReply(index)
     }
 
-    fun send(question: String = draft.text.trim()) {
+    fun send(question: String = draft.text.trim(), fromHold: Boolean = false) {
         val client = access.client ?: return
         if (!active || job != null || question.isBlank()) return
         if (looksLikeApiKey(question)) {
@@ -116,7 +118,9 @@ internal fun LunaChat(
         }
         focus.clearFocus()
         error = null
-        draft = TextFieldValue()
+        val savedDraft = draft.takeIf { fromHold && it.text.isNotEmpty() }
+        if (fromHold) showHoldNotice(context)
+        draft = savedDraft ?: TextFieldValue()
         followUps = emptyList()
         pending = question
         preview = ""
@@ -145,11 +149,11 @@ internal fun LunaChat(
                     }
                 }
             } catch (cancelled: CancellationException) {
-                if (accepted == null) draft = TextFieldValue(question, selection = TextRange(question.length))
+                if (accepted == null) draft = savedDraft ?: TextFieldValue(question, selection = TextRange(question.length))
                 throw cancelled
             } catch (failure: Exception) {
                 error = lunaNotice(failure)
-                draft = TextFieldValue(question, selection = TextRange(question.length))
+                draft = savedDraft ?: TextFieldValue(question, selection = TextRange(question.length))
             } finally {
                 // Stop cancels an open request or skips the remaining animation of a completed one.
                 accepted?.let { reply ->
@@ -163,10 +167,13 @@ internal fun LunaChat(
         }
     }
 
-    // Only a deliberate daily-verse action supplies a question. Consume it outside
-    // this chat so a key change, cancellation or failed response cannot resend it.
+    // Consume the gesture even when busy so it cannot queue a second request.
     LaunchedEffect(initialQuestion, active, access.enabled) {
-        if (initialQuestion != null && active && access.enabled && job == null) {
+        if (initialQuestion == null || !active) return@LaunchedEffect
+        if (dailyTopic == null) {
+            onQuestionStarted()
+            if (access.enabled && job == null) send(initialQuestion, fromHold = true)
+        } else if (access.enabled && job == null) {
             send(initialQuestion)
             onQuestionStarted()
         }
@@ -219,11 +226,7 @@ internal fun LunaChat(
             if (access.enabled && access.suggestQuestions && !busy && error == null && draft.text.isBlank()) {
                 val prompts = when {
                     !initial -> followUps
-                    else -> when (access.language.promptLanguage(ui.language)) {
-                        AppLanguage.Arabic -> arabicPrompts
-                        AppLanguage.Indonesian -> LunaLanguage.Indonesian.prompts
-                        AppLanguage.English -> LunaLanguage.English.prompts
-                    }
+                    else -> access.language.studyPrompts(ui.language)
                 }
                 items(prompts) { prompt ->
                     Row(
