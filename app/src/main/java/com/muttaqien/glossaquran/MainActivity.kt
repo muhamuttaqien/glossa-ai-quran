@@ -1047,6 +1047,7 @@ private fun QuranApp(
                             if (quickAction == target) {
                                 quickAction = null
                                 openPageAyah(target.ref)
+                                showHoldNotice(context)
                             }
                         },
                         modifier = Modifier.fillMaxSize()
@@ -1313,6 +1314,7 @@ private fun QuranApp(
                 )
                 var words by remember { mutableStateOf<List<MorphologyWord>?>(null) }
                 LaunchedEffect(reference) { words = repository.studyWords(reference) }
+                var askMain by remember(luna.keyVersion) { mutableStateOf(false) }
                 AyahStudyPanel(
                     words,
                     Modifier.weight(1f, fill = false),
@@ -1323,8 +1325,13 @@ private fun QuranApp(
                             context.startActivity(GrammarActivity.intent(context, title, word))
                         }
                     },
+                    onAiHold = { askMain = luna.enabled && luna.client != null },
                     lunaPage = { active, viewport ->
-                        key(luna.keyVersion) { LunaChat(luna, surah, ayah, active, viewport) }
+                        key(luna.keyVersion) {
+                            LunaChat(luna, surah, ayah, active, viewport,
+                                initialQuestion = if (askMain) luna.language.studyPrompts(ui.language).first() else null,
+                                onQuestionStarted = { askMain = false })
+                        }
                     },
                     arabic = { maxHeight ->
                         ArabicDisclosure(
@@ -1491,7 +1498,10 @@ private fun IndexScreen(
     }
 }
 
-// Let Android place both notices at the same default position.
+internal fun showHoldNotice(context: Context) {
+    showShortNotice(context, context.getString(R.string.hold_notice))
+}
+
 private fun showShortNotice(context: Context, message: String): Toast =
     Toast.makeText(context, message, Toast.LENGTH_SHORT).apply { show() }
 

@@ -1,6 +1,10 @@
 package com.muttaqien.glossaquran
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -138,9 +142,11 @@ internal fun labelsFit(labels: List<String>, style: TextStyle, slot: Dp): Boolea
     return labels.all { measurer.measure(it, style, softWrap = false).size.width <= pixels }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ReaderTabs(
-    labels: List<Int>, selected: Int, home: Boolean = false, onSelect: (Int) -> Unit
+    labels: List<Int>, selected: Int, home: Boolean = false,
+    onAiHold: (() -> Unit)? = null, onSelect: (Int) -> Unit
 ) {
     val ui = LocalUi.current
     val colors = MaterialTheme.colorScheme
@@ -152,15 +158,33 @@ internal fun ReaderTabs(
         val scroll = !labelsFit(titles, style, slot - 8.dp)
         val tabs: @Composable () -> Unit = {
             titles.forEachIndexed { index, title ->
-                Tab(
-                    selected = selected == index,
-                    onClick = { onSelect(index) },
-                    selectedContentColor = colors.onSurface,
-                    unselectedContentColor = colors.onSurfaceVariant,
-                    modifier = Modifier.heightIn(min = 48.dp).widthIn(min = slot)
-                ) {
+                val bounds = Modifier.heightIn(min = 48.dp).widthIn(min = slot)
+                val label: @Composable () -> Unit = {
                     Text(title, Modifier.padding(horizontal = if (scroll) 12.dp else 4.dp, vertical = 6.dp),
                         style = style, textAlign = TextAlign.Center, maxLines = 1)
+                }
+                if (onAiHold != null && labels[index] == R.string.ai_name) {
+                    OneSecondHold {
+                        Box(
+                            bounds.combinedClickable(
+                                role = Role.Tab, onClick = { onSelect(index) }, onLongClick = onAiHold
+                            ).semantics { this.selected = selected == index },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            androidx.compose.runtime.CompositionLocalProvider(
+                                androidx.compose.material3.LocalContentColor provides
+                                    if (selected == index) colors.onSurface else colors.onSurfaceVariant
+                            ) { label() }
+                        }
+                    }
+                } else {
+                    Tab(
+                        selected = selected == index,
+                        onClick = { onSelect(index) },
+                        selectedContentColor = colors.onSurface,
+                        unselectedContentColor = colors.onSurfaceVariant,
+                        modifier = bounds
+                    ) { label() }
                 }
             }
         }

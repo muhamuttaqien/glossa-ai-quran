@@ -67,6 +67,7 @@ internal fun AyahStudyPanel(
     modifier: Modifier,
     panelSize: AyahPanelSize,
     onOpenWord: (Int) -> Unit,
+    onAiHold: () -> Unit,
     lunaPage: @Composable (Boolean, Modifier) -> Unit,
     translationActions: @Composable () -> Unit,
     arabic: @Composable (maxHeight: Dp) -> Unit,
@@ -127,7 +128,12 @@ internal fun AyahStudyPanel(
     val scope = rememberCoroutineScope()
     val selected = StudyTab.visibleIndex(pager.currentPage, tabs)
     Column(modifier.fillMaxWidth()) {
-        ReaderTabs(tabs.map { it.label }, selected) { index ->
+        ReaderTabs(tabs.map { it.label }, selected, onAiHold = {
+            scope.launch {
+                pager.scrollToPage(tabs.indexOf(StudyTab.GlossaAI))
+                onAiHold()
+            }
+        }) { index ->
             scope.launch { pager.animateScrollToPage(index) }
         }
         // Keep Translation measured even on the last tab so the sheet never resizes on swipe.

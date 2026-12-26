@@ -16,6 +16,12 @@ internal enum class LunaLanguage(val replyRule: String) {
         else listOf("What is the main message of this ayah?", wordingEn)
 }
 
+internal fun LunaLanguage.studyPrompts(app: AppLanguage): List<String> = when (promptLanguage(app)) {
+    AppLanguage.Arabic -> arabicPrompts
+    AppLanguage.Indonesian -> LunaLanguage.Indonesian.prompts
+    AppLanguage.English -> LunaLanguage.English.prompts
+}
+
 // Estimate language from the prose rather than the script of the quoted study words.
 private val englishMarkers = """
     the a an is are was were to of this that it its he they his their who what how why where when which
