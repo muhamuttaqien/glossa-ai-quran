@@ -182,9 +182,9 @@ internal fun LunaChat(
             BoxWithConstraints(Modifier.weight(1f).padding(start = 10.dp)) {
                 val label = access.selection.label
                 val title = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
-                val style = if (labelsFit(listOf(label), title, maxWidth)) title
+                val style = if (labelsFit(listOf(label), title, maxWidth - 18.dp)) title
                     else MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
-                Text(label, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                ApiStatusLabel(label, access.providerActive, style)
             }
             if (turns.isNotEmpty() || error != null) {
                 TextButton(enabled = !busy, onClick = {

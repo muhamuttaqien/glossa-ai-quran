@@ -141,7 +141,8 @@
     <string name="english">English</string>
     <string name="indonesian">Indonesian</string>
     <string name="both_languages">English + Indonesian</string>
-    <string name="read_arabic">Read Arabic</string>
+    <string name="reader_mushaf">Mushaf</string>
+    <string name="reader_verses">Verses</string>
     <string name="translation">Translation</string>
     <string name="show_arabic">Show Arabic</string>
     <string name="hide_arabic">Hide Arabic</string>
