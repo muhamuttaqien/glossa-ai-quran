@@ -11,6 +11,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.isOutOfBounds
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
@@ -23,6 +27,31 @@ import androidx.compose.ui.window.PopupProperties
 import kotlin.math.roundToInt
 
 internal data class AyahActionTarget(val ref: VerseReference, val point: Offset)
+
+internal enum class HoldResult { Held, Released, Cancelled }
+
+// Both deadlines use the original touch time, including time spent opening the popup.
+internal suspend fun AwaitPointerEventScope.awaitAyahHold(
+    down: PointerInputChange, deadlineMs: Long
+): HoldResult {
+    val remaining = deadlineMs - (android.os.SystemClock.uptimeMillis() - down.uptimeMillis)
+    return withTimeoutOrNull(remaining.coerceAtLeast(1L)) { awaitAyahRelease(down) } ?: HoldResult.Held
+}
+
+private suspend fun AwaitPointerEventScope.awaitAyahRelease(down: PointerInputChange): HoldResult {
+    while (true) {
+        val change = awaitPointerEvent().changes.singleOrNull() ?: return HoldResult.Cancelled
+        if (change.id != down.id || change.isConsumed || change.isOutOfBounds(size, extendedTouchPadding) ||
+            (change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+            return HoldResult.Cancelled
+        }
+        if (!change.pressed) {
+            change.consume()
+            return HoldResult.Released
+        }
+        if (awaitPointerEvent(PointerEventPass.Final).changes.any { it.isConsumed }) return HoldResult.Cancelled
+    }
+}
 
 // The press is relative to the visible page, including in RTL. Prefer the space
 // above the finger, then flip below it when the first lines are pressed.

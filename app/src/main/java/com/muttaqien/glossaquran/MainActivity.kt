@@ -37,6 +37,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
@@ -1041,6 +1043,12 @@ private fun QuranApp(
                         onPrevious = { turnPage(currentPage - 1) },
                         onNext = { turnPage(currentPage + 1) },
                         onLongPressAt = { quickAction = it },
+                        onHoldPanel = { target ->
+                            if (quickAction == target) {
+                                quickAction = null
+                                openPageAyah(target.ref)
+                            }
+                        },
                         modifier = Modifier.fillMaxSize()
                     )
                     quickAction?.let { target ->
@@ -1839,7 +1847,8 @@ private fun MushafPage(
     bookmarks: Set<String>, selectedAyah: VerseReference?,
     chromeVisible: Boolean, onToggleControls: () -> Unit,
     onPrevious: () -> Unit, onNext: () -> Unit,
-    onLongPressAt: (AyahActionTarget) -> Unit,
+    onLongPressAt: (AyahActionTarget?) -> Unit,
+    onHoldPanel: (AyahActionTarget) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val ui = LocalUi.current
@@ -1885,6 +1894,7 @@ private fun MushafPage(
         settle((destination - page) * pageWidth.toFloat(), fromKey = true)
     }
     val latestLongPressAt by rememberUpdatedState(onLongPressAt)
+    val latestHoldPanel by rememberUpdatedState(onHoldPanel)
     val latestToggleControls by rememberUpdatedState(onToggleControls)
     val highlights = rememberPageHighlights(hitMap, page, bookmarks, selectedAyah, fullPage)
     val artworkPadding = 4.dp
@@ -1956,19 +1966,28 @@ private fun MushafPage(
                             )
                         }
                         .pointerInput(page, image != null) {
-                            detectTapGestures(
-                                onTap = { latestToggleControls() },
-                                onLongPress = { tap ->
-                                    if (image == null) return@detectTapGestures
-                                    val fit = MushafPageFit(size.width, size.height, layout)
-                                    val y = fit.sourceY(tap.y) ?: return@detectTapGestures
-                                    val x = fit.sourceX(tap.x)
-                                    val ref = hitMap.verseAt(page, x, y, MushafWidth, MushafHeight)
-                                        ?: return@detectTapGestures
-                                    // The popup is anchored to the reader, outside the artwork padding.
-                                    latestLongPressAt(AyahActionTarget(ref, tap.copy(y = tap.y + artworkPadding.roundToPx())))
+                            awaitEachGesture {
+                                val down = awaitFirstDown()
+                                down.consume()
+                                when (awaitAyahHold(down, 500L)) {
+                                    HoldResult.Released -> { latestToggleControls(); return@awaitEachGesture }
+                                    HoldResult.Cancelled -> return@awaitEachGesture
+                                    HoldResult.Held -> Unit
                                 }
-                            )
+                                if (image == null) return@awaitEachGesture
+                                val tap = down.position
+                                val fit = MushafPageFit(size.width, size.height, layout)
+                                val y = fit.sourceY(tap.y) ?: return@awaitEachGesture
+                                val ref = hitMap.verseAt(page, fit.sourceX(tap.x), y, MushafWidth, MushafHeight)
+                                    ?: return@awaitEachGesture
+                                val target = AyahActionTarget(ref, tap.copy(y = tap.y + artworkPadding.roundToPx()))
+                                latestLongPressAt(target)
+                                when (awaitAyahHold(down, 1000L)) {
+                                    HoldResult.Held -> latestHoldPanel(target)
+                                    HoldResult.Cancelled -> latestLongPressAt(null)
+                                    HoldResult.Released -> Unit
+                                }
+                            }
                         }
                 ) {
                     when {
