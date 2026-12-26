@@ -45,6 +45,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -121,7 +123,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -381,7 +382,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun QuranApp(
     repository: QuranRepository, player: VersePlayer,
@@ -987,7 +988,6 @@ private fun QuranApp(
                         PlayerBar(
                             player, currentVerse, readerSurah.ayahCount, activeRange, listening,
                             audioUrls.isEmpty(),
-                            onEndRange = ::stopPlayback,
                             onPrevious = { playVerses((currentVerse - 1).coerceAtLeast(activeRange?.first ?: 0), activeRange) },
                             onNext = { playVerses((currentVerse + 1).coerceAtMost(activeRange?.last ?: readerSurah.ayahCount - 1), activeRange) },
                             onToggle = {
@@ -1245,20 +1245,35 @@ private fun QuranApp(
                 Spacer(Modifier.height(8.dp))
                 RangeRepeatSelector(rangePlays, onSelect = { rangePlays = it })
                 Spacer(Modifier.height(8.dp))
-                Button(
-                    onClick = {
-                        if (!validRange) return@Button
-                        val range = PlaybackRange(from - 1, to - 1, rangePlays)
-                        rangeSurah = null
-                        playReference(VerseReference(targetSurah.number, range.first + 1), range)
-                        // Switching surahs on a shared page hides the reader controls.
-                        chromeVisible = true
-                    },
-                    enabled = validRange && canStart,
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.actionFill),
-                    modifier = Modifier.align(AbsoluteAlignment.Right).heightIn(min = 48.dp)
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
                 ) {
-                    Text(ui(R.string.play_range))
+                    if (activeRange != null) {
+                        TextButton(
+                            onClick = {
+                                stopPlayback()
+                                rangeSurah = null
+                            },
+                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text(ui(R.string.stop)) }
+                    }
+                    Button(
+                        onClick = {
+                            if (!validRange) return@Button
+                            val range = PlaybackRange(from - 1, to - 1, rangePlays)
+                            rangeSurah = null
+                            playReference(VerseReference(targetSurah.number, range.first + 1), range)
+                            // Switching surahs on a shared page hides the reader controls.
+                            chromeVisible = true
+                        },
+                        enabled = validRange && canStart,
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.actionFill),
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text(ui(R.string.play_range))
+                    }
                 }
                 Spacer(Modifier.height(24.dp))
             }
@@ -2096,7 +2111,7 @@ private fun AyahCard(
 @Composable
 private fun PlayerBar(
     player: VersePlayer, verse: Int, count: Int, range: PlaybackRange?, listening: Boolean, audioLoading: Boolean,
-    onEndRange: () -> Unit, onPrevious: () -> Unit, onNext: () -> Unit, onToggle: () -> Unit
+    onPrevious: () -> Unit, onNext: () -> Unit, onToggle: () -> Unit
 ) {
     val ui = LocalUi.current
     Surface(color = SurfaceBlack, shadowElevation = 2.dp) {
@@ -2129,12 +2144,10 @@ private fun PlayerBar(
                 }
                 Button(
                     onClick = onToggle, enabled = !audioLoading && (!player.loading || listening),
-                    modifier = Modifier.weight(1f, fill = false),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.actionFill)
                 ) {
                     Text(if (player.playing && !listening) ui(R.string.pause) else ui(R.string.play))
                 }
-                if (range != null) PlaybackStopButton(onEndRange)
                 IconButton(onClick = onNext, enabled = canGoNext) {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, ui(R.string.next_verse))
                 }
