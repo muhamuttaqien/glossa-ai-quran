@@ -11,7 +11,9 @@ import android.net.Uri
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -38,6 +40,10 @@ internal class AutomaticBackup private constructor(private val app: Application)
         failed = prefs.getBoolean("failed", false)
     ))
     val plan = state.asStateFlow()
+
+    // No replay: a background backup must stay silent when the app is reopened.
+    private val completions = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val completed = completions.asSharedFlow()
 
     private fun store(value: BackupPlan) {
         check(prefs.edit().putString("folder", value.folder).putString("name", value.folderName)
@@ -117,9 +123,11 @@ internal class AutomaticBackup private constructor(private val app: Application)
             val today = LocalDate.now()
             if (!current.due(today)) return@withLock
             try {
-                val saved = exportLibrary(app, folder)
+                val result = exportLibrary(app, folder)
                 ensureActive()
-                store(current.copy(lastCheck = today, hadData = saved, failed = false))
+                store(current.copy(lastCheck = today, hadData = result.hadData, failed = false))
+                ensureActive()
+                if (result.savedNewCopy) completions.tryEmit(Unit)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

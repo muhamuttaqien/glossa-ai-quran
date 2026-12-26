@@ -165,7 +165,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -367,6 +370,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings = remember { AppPreferences(applicationContext) }
             AppTheme(settings.theme, settings.language) {
+                BackupCompletionNotice()
                 val intro = opening
                 val frame = remember(intro) { intro?.let { mutableStateOf(openingFrame(0)) } }
                 Box(Modifier.fillMaxSize()) {
@@ -1500,6 +1504,31 @@ private fun IndexScreen(
     }
 }
 
+// Let Android place both notices at the same default position.
+private fun showShortNotice(context: Context, message: String): Toast =
+    Toast.makeText(context, message, Toast.LENGTH_SHORT).apply { show() }
+
+@Composable
+internal fun BackupCompletionNotice() {
+    if (!LocalWindowInfo.current.isWindowFocused) return
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val ui by rememberUpdatedState(LocalUi.current)
+    LaunchedEffect(context, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var toast: Toast? = null
+            try {
+                AutomaticBackup.get(context).completed.collect {
+                    toast?.cancel()
+                    toast = showShortNotice(context, ui(R.string.backup_complete))
+                }
+            } finally {
+                toast?.cancel()
+            }
+        }
+    }
+}
+
 @Composable
 private fun JuzSectionNotice(section: JuzSection) {
     // Never replay boundaries crossed by recitation while the reader was in the background.
@@ -1510,9 +1539,8 @@ private fun JuzSectionNotice(section: JuzSection) {
     DisposableEffect(section) {
         val toast = tracker.enter(section)?.let { destination ->
             val message = ui(R.string.juz_section_notice, destination.juz, destination.quarter)
-            Toast.makeText(context, message, Toast.LENGTH_SHORT)
+            showShortNotice(context, message)
         }
-        toast?.show()
         // Cancel the previous notice instead of queueing stale ones during rapid page turns.
         onDispose { toast?.cancel() }
     }

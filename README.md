@@ -1,4 +1,4 @@
-# Glossa AI Qur'an — Discover, Understand, and Reflect on the Qur'an through Prompting.
+# Glossa AI Qur'an — Discover, Understand, and Reflect on the Qur'an.
 
 **v1.8.6 · Android 8.0+ · Kotlin and Jetpack Compose**
 
@@ -56,7 +56,7 @@ Turn on **Daily reminder** in **Settings → Reading** and choose a local time (
 
 In **Settings → Appearance**, **Theme** and **App language** both default to **Auto**. Glossa follows the phone’s light or dark mode and uses its primary language when supported, falling back to English. You can set either option independently. Choose Light, Sepia or Dark for the theme and English, Arabic or Indonesian for the interface. The Qur’an translation stays separate. Headers, playback controls and system bars stay dark.
 
-Under **Settings → Library**, you can back up, restore or clear bookmarks and notes separately. Clearing a list requires confirmation and keeps your backup files intact. To enable **Automatic backup**, choose a private local folder. Glossa checks your bookmarks and notes daily and saves changes to the selected folder. Glossa keeps the two most recent distinct, non-empty versions of each list as plain text. Use **Restore bookmarks** or **Restore notes** to import the corresponding file. No account or internet connection is required.
+Under **Settings → Library**, you can back up, restore or clear bookmarks and notes separately. Clearing a list requires confirmation and keeps your backup files intact. To enable **Automatic backup**, choose a private local folder. Glossa checks your bookmarks and notes daily and saves changes to the selected folder. If you’re using Glossa when it saves a new copy, “Backup complete” appears briefly. Glossa keeps the two most recent distinct, non-empty versions of each list as plain text. Use **Restore bookmarks** or **Restore notes** to import the corresponding file. No account or internet connection is required.
 
 ## Choose an AI provider
 
