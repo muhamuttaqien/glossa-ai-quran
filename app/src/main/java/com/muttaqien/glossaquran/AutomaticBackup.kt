@@ -6,7 +6,6 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
-import androidx.annotation.StringRes
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.io.File
@@ -18,30 +17,14 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-internal enum class BackupFrequency(@StringRes val label: Int) {
-    Daily(R.string.backup_daily), Weekly(R.string.backup_weekly), Monthly(R.string.backup_monthly);
-
-    fun nextDate(last: LocalDate): LocalDate = when (this) {
-        Daily -> last.plusDays(1)
-        Weekly -> last.plusWeeks(1)
-        Monthly -> last.plusMonths(1)
-    }
-}
-
 internal data class BackupPlan(
     val folder: String? = null,
-    val frequency: BackupFrequency = BackupFrequency.Weekly,
     val lastCheck: LocalDate? = null,
     val folderName: String = "",
     val hadData: Boolean = false,
     val failed: Boolean = false
 ) {
-    fun due(today: LocalDate): Boolean {
-        if (folder == null) return false
-        if (lastCheck == null || today < lastCheck) return true
-        // An empty library should not postpone the first real backup for a whole month.
-        return if (!hadData) today > lastCheck else today >= frequency.nextDate(lastCheck)
-    }
+    fun due(today: LocalDate): Boolean = folder != null && lastCheck != today
 }
 
 private fun InputStream.digest(): String {

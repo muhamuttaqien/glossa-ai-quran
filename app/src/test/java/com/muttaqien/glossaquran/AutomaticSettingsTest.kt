@@ -53,27 +53,20 @@ class AutomaticSettingsTest {
         }
     }
 
-    @Test fun optInFirstRunAndCalendarFrequency() {
+    @Test fun automaticBackupChecksOncePerLocalDayAfterOptIn() {
         val start = LocalDate.of(2028, 1, 31)
         val off = BackupPlan()
         assertFalse(off.due(start))
-        assertEquals(BackupFrequency.Weekly, off.frequency)
         val enabled = off.copy(folder = "folder")
         assertTrue(enabled.due(start))
         assertFalse(enabled.copy(lastCheck = start).due(start))
         assertTrue(enabled.copy(lastCheck = start).due(start.plusDays(1)))
-        val weekly = enabled.copy(lastCheck = start, hadData = true)
-        assertFalse(weekly.due(start.plusDays(6)))
-        assertTrue(weekly.due(start.plusDays(7)))
-        assertTrue(weekly.due(start.plusDays(8)))
-        assertFalse(weekly.copy(folder = null).due(start.plusDays(9)))
-        val daily = weekly.copy(frequency = BackupFrequency.Daily)
-        assertFalse(daily.due(start))
-        assertTrue(daily.due(start.plusDays(1)))
-        val monthly = weekly.copy(frequency = BackupFrequency.Monthly)
-        assertFalse(monthly.due(LocalDate.of(2028, 2, 28)))
-        assertTrue(monthly.due(LocalDate.of(2028, 2, 29)))
-        assertTrue(monthly.copy(lastCheck = start.minusYears(1)).due(LocalDate.of(2027, 2, 28)))
+        val saved = enabled.copy(lastCheck = start, hadData = true)
+        assertFalse(saved.due(start))
+        assertTrue(saved.due(start.plusDays(1)))
+        assertTrue(saved.due(start.plusDays(8)))
+        assertTrue(saved.due(start.minusDays(1))) // A clock correction must not block future backups.
+        assertFalse(saved.copy(folder = null).due(start.plusDays(1)))
     }
 
     private class Folder(val cache: File) : BackupFolder {

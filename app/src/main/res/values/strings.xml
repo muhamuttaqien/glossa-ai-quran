@@ -261,11 +261,7 @@
     <string name="all_audio_saved">All 114 surahs available offline</string>
     <string name="download_all_hint">Download all 114 surahs by %1$s over Wi-Fi? Saved ayahs will be skipped. Make sure you have enough storage.</string>
     <string name="auto_backup">Automatic backup</string>
-    <string name="auto_backup_hint">Save bookmarks and notes as plain text in a private folder on your phone. The two latest versions of each are kept.</string>
-    <string name="backup_frequency">Backup frequency</string>
-    <string name="backup_daily">Daily</string>
-    <string name="backup_weekly">Weekly</string>
-    <string name="backup_monthly">Monthly</string>
+    <string name="auto_backup_hint">Glossa checks your bookmarks and notes daily and saves any changes to a folder on your phone. It keeps the two latest versions of each file.</string>
     <string name="backup_folder">Backup folder</string>
     <string name="backup_pending">First backup scheduled</string>
     <string name="backup_empty">No bookmarks or notes to back up yet.</string>
