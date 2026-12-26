@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.Window
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -163,7 +164,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -365,6 +369,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings = remember { AppPreferences(applicationContext) }
             AppTheme(settings.theme, settings.language) {
+                BackupCompletionNotice()
                 val intro = opening
                 val frame = remember(intro) { intro?.let { mutableStateOf(openingFrame(0)) } }
                 Box(Modifier.fillMaxSize()) {
@@ -391,7 +396,6 @@ private fun QuranApp(
     opening: State<OpeningFrame>?, openDaily: Boolean, dailyOpened: () -> Unit
 ) {
     val ui = LocalUi.current
-    val notices = LocalNotices.current
     val night = settings.theme == ReadingTheme.Dark
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("reader", Context.MODE_PRIVATE) }
@@ -570,7 +574,7 @@ private fun QuranApp(
         }
         fun unavailable() {
             sharingTarget = null
-            notices.show(ui(R.string.share_failed))
+            Toast.makeText(context, ui(R.string.share_failed), Toast.LENGTH_SHORT).show()
         }
         try {
             shareLauncher.launch(Intent.createChooser(intent, ui(R.string.share)))
@@ -966,12 +970,9 @@ private fun QuranApp(
                     }
                 }
             }
-            DisposableEffect(notices) {
-                onDispose { notices.playerHeight = 0 }
-            }
             val bottomControls: @Composable () -> Unit = {
                 ReaderChrome {
-                    Column(Modifier.onSizeChanged { notices.playerHeight = it.height }) {
+                    Column {
                         Text(
                             "$currentPage / 604 — ${reciter.label}",
                             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
@@ -1058,7 +1059,7 @@ private fun QuranApp(
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (_: Exception) {
-                                notices.show(ui(R.string.chapter_error))
+                                Toast.makeText(context, ui(R.string.chapter_error), Toast.LENGTH_SHORT).show()
                                 quickAction = null
                                 return@LaunchedEffect
                             }
@@ -1487,20 +1488,45 @@ private fun IndexScreen(
     }
 }
 
+// Let Android place both notices at the same default position.
+private fun showShortNotice(context: Context, message: String): Toast =
+    Toast.makeText(context, message, Toast.LENGTH_SHORT).apply { show() }
+
+@Composable
+internal fun BackupCompletionNotice() {
+    if (!LocalWindowInfo.current.isWindowFocused) return
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val ui by rememberUpdatedState(LocalUi.current)
+    LaunchedEffect(context, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var toast: Toast? = null
+            try {
+                AutomaticBackup.get(context).completed.collect {
+                    toast?.cancel()
+                    toast = showShortNotice(context, ui(R.string.backup_complete))
+                }
+            } finally {
+                toast?.cancel()
+            }
+        }
+    }
+}
+
 @Composable
 private fun JuzSectionNotice(section: JuzSection) {
     // Never replay boundaries crossed by recitation while the reader was in the background.
     if (!LocalWindowInfo.current.isWindowFocused) return
-    val notices = LocalNotices.current
+    val context = LocalContext.current
     val ui = LocalUi.current
     val tracker = remember { JuzSectionTracker() }
     DisposableEffect(section) {
-        val notice = tracker.enter(section)?.let { destination ->
+        val toast = tracker.enter(section)?.let { destination ->
             val message = ui(R.string.juz_section_notice, destination.juz, destination.quarter)
-            notices.show(message)
+            showShortNotice(context, message)
         }
         // Cancel the previous notice instead of queueing stale ones during rapid page turns.
-        onDispose { notices.dismiss(notice) }
+        onDispose { toast?.cancel() }
     }
 }
 

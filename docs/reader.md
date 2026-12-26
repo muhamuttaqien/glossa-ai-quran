@@ -8,7 +8,7 @@
 - **Theme → Auto** follows the phone’s light or dark mode. Select Light, Sepia or Dark to keep a fixed theme. The launch screen, headers, reader playback bar and system bars stay dark. Home lists, Library, search results, the tour, the reader, ayah panels and Settings follow your selected theme.
 - The first time you launch the app with the tour installed, swipe or tap **Next** to explore Glossa AI in five steps. A brief overview of translations, recitations and bookmarks leads into Ayah of the Day, AI Search, Ayah Chat and Notes. **Skip** or **Done** stops the tour from opening automatically. You can replay it from **Settings → About Glossa AI → Glossa AI tour**. The tour runs offline and uses no AI quota. Opening a daily notification goes straight to the ayah.
 - Tap **Surah**, **Juz** or **Library** to switch lists immediately with a brief ripple. Each tab keeps its scroll position. The three lists share the same daily banner, so switching tabs or scrolling back to the top keeps the daily selection and artwork in place. Tap the search icon next to Settings on any tab to open **Search in the Qur'an**. Back from a verse restores the search. Close search with the back arrow to return to the original tab.
-- Brief messages such as “Juz 2 • Hizb 1” and “Backup complete” appear just above the reader controls or the open ayah panel. You can keep tapping and swiping while they’re visible.
+- Glossa uses standard Android toasts for brief messages such as “Juz 2 • Hizb 1” and “Backup complete”. Android controls their appearance and position. A long press on an ayah opens the action menu.
 
 ## Daily reading
 

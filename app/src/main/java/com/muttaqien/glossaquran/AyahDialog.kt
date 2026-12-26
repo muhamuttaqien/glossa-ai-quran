@@ -73,10 +73,6 @@ internal fun AyahDialog(onClosed: () -> Unit, content: @Composable ColumnScope.(
         val scope = rememberCoroutineScope()
         var height by remember { mutableIntStateOf(0) }
         val panel = remember { AyahPanelSize() }
-        val notices = LocalNotices.current
-        DisposableEffect(notices) {
-            onDispose { notices.sheetHeight = 0 }
-        }
         val closePanel by rememberUpdatedState(onClosed)
         var anchor by remember { mutableStateOf(AyahAnchor.Compact) }
         var settling by remember { mutableStateOf(true) }
@@ -96,11 +92,7 @@ internal fun AyahDialog(onClosed: () -> Unit, content: @Composable ColumnScope.(
             contentAlignment = Alignment.BottomCenter
         ) {
             Surface(
-                modifier = Modifier.fillMaxWidth()
-                    .onSizeChanged {
-                        height = it.height
-                        notices.sheetHeight = it.height
-                    }
+                modifier = Modifier.fillMaxWidth().onSizeChanged { height = it.height }
                     .graphicsLayer { translationY = size.height * panel.offset.coerceAtLeast(0f) },
                 shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,

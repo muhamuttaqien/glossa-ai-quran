@@ -14,6 +14,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
@@ -98,7 +99,17 @@ internal fun GoToPageDialog(
                 }
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(ui(R.string.cancel)) } },
+        dismissButton = {
+            val palette = MaterialTheme.colorScheme
+            TextButton(
+                onClick = onDismiss,
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = Color.White,
+                    // White needs a contrasting surface in Light and Sepia.
+                    containerColor = if (palette.background == Color.Black) Color.Transparent else palette.onSurfaceVariant
+                )
+            ) { Text(ui(R.string.cancel)) }
+        },
         confirmButton = {
             Button(onClick = ::confirm, enabled = target != null,
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.actionFill)) {
