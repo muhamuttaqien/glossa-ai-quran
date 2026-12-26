@@ -4,7 +4,7 @@
 
 Read the 604-page Madinah Mushaf in Uthmani script, following the Hafs reading from Asim. Search for an ayah from memory, explore its Arabic grammar, or reflect on a daily verse. Pages 1–3 and Al-Fatihah audio for all six reciters are included. After the opening, the app queues the remaining pages and both translations over Wi-Fi. Choose individual five-juz packs in **Settings → Reading → Offline Mushaf**. You can also connect your preferred AI provider.
 
-[Reader guide](docs/reader.md) · [AI setup](#choose-an-ai-provider) · [v1.8.6 preview](preview/glossa-quran-v1.8.6-preview.png) · [Credits](#credits) · [Build and test](#build-and-test)
+[Reader guide](docs/reader.md) · [AI setup](#choose-an-ai-provider) · [v1.8.6 previews](#three-ways-to-use-glossa-ai) · [Credits](#credits) · [Build and test](#build-and-test)
 
 A fresh launch opens with a 6.5-second ta’awudh by Mishary Al-Afasy, bundled for offline playback. Returning to the app or opening a daily notification skips the introduction.
 
@@ -14,34 +14,34 @@ Tap **Start reading** to open Al-Fatihah 1:1. Once you open the Mushaf, **Contin
 
 ## Three ways to use Glossa AI
 
-*Select a preview to enlarge it. These interface mockups include an illustrative conversation.*
+*These v1.8.6 previews show the same screen in light and dark mode. Select an image to enlarge it. The search results and conversation are examples.*
 
 ### Discover · AI Search
 
-Tap **G.** in Search, describe an ayah in your own words and press **Search**. Try **patience during hardship** or **dunia tempat senda gurau belaka**. Glossa checks AI suggestions against the Arabic text on your device. If suggestions can’t be verified, the connection drops, or you reach your quota, Glossa looks for matches on your device. Review the results and tap a verse to open the Mushaf, even when there is only one match.
+Open **Search**, tap **G.**, and enter **patience during hardship**. Tap **Search** to find ayahs by meaning. In this example, five results appear, with the matching Arabic phrases highlighted. Tap **Al-Baqara 2:153** to read the ayah in the Mushaf.
+
+Glossa checks suggested verses against the Arabic text on your phone. If it can’t verify the suggestions, the connection drops, or you reach your quota, it searches your device instead.
 
 <p align="center">
-  <a href="preview/glossa-quran-v1.8.6-preview.png"><img src="preview/glossa-quran-v1.8.6-preview.png" width="620" alt="AI Search showing four related verses for dunia tempat senda gurau belaka"></a>
+  <a href="preview/glossa-quran-v1.8.6-preview.png"><img src="preview/glossa-quran-v1.8.6-preview.png" width="680" alt="Glossa AI v1.8.6 in light and dark mode. AI Search highlights five matching verses for patience during hardship."></a>
 </p>
 
 ### Understand · Ayah Chat
 
-Long-press an ayah in the Mushaf, tap the panel icon, then choose **Glossa AI**. Ask “What is the main message of this ayah?” or choose **Explain the Arabic wording** to explore its grammar.
-
-In Ayah Chat and Ayah of the Day, answers appear word by word when Android animations are enabled. Once the answer is complete, Glossa AI can show two follow-up questions together, one about the main message and one about the Arabic wording. If the provider reaches its output limit while writing the suggestions, Glossa can still show the completed explanation without saving a note or making a second request.
+Press and hold an ayah, tap the panel icon, and select **Glossa AI**. In the preview, **Al-Baqara 2:8** is highlighted. Choose **What is the main message of this ayah?** or **Explain the Arabic wording.** You can edit the question before sending it.
 
 <p align="center">
-  <a href="preview/glossa-quran-v1.5.2-ayah.png"><img src="preview/glossa-quran-v1.5.2-ayah.png" width="620" alt="Al-Baqara 2:8 highlighted in the Mushaf with two starter questions"></a>
+  <a href="preview/glossa-quran-v1.8.6-ayah.png"><img src="preview/glossa-quran-v1.8.6-ayah.png" width="680" alt="Glossa AI v1.8.6 in light and dark mode. Ayah Chat offers two starter questions for Al-Baqara 2:8."></a>
 </p>
 
 ### Reflect · Ayah of the Day
 
-Choose one of nine topics or keep **All topics**. Open the daily ayah to listen, then tap **Glossa AI** to ask how the ayah relates to its topic. For example, Ar-Rahmaan 55:5 invites a question about the sun, the moon, and the patterns we observe in nature. Tap **×** to close the chat or use Android’s Back action to return to the ayah. Your place in **Continue reading** stays unchanged.
+Tap the **Ayah of the Day** banner to listen and read the translation. Tap **Glossa AI** to explore the day’s topic. In this **Science** example, the conversation connects **Ar-Rahmaan 55:5** with the regular motion of the sun and moon. Select a follow-up question or write your own.
 
-Turn on **Daily reminder** in **Settings → Reading** and choose a local time (default 05:00). Tap the notification to open the daily preview. Android may delay delivery to save battery.
+Choose one of nine topics or keep **All topics** in **Settings → Reading**. You can also turn on **Daily reminder** there. Opening the daily ayah leaves your reading position unchanged.
 
 <p align="center">
-  <a href="preview/glossa-quran-v1.5.2-daily.png"><img src="preview/glossa-quran-v1.5.2-daily.png" width="620" alt="Example Science conversation about Ar-Rahmaan 55:5"></a>
+  <a href="preview/glossa-quran-v1.8.6-daily.png"><img src="preview/glossa-quran-v1.8.6-daily.png" width="680" alt="Glossa AI v1.8.6 in light and dark mode. Ayah of the Day shows a Science conversation about Ar-Rahmaan 55:5."></a>
 </p>
 
 ## Read, study, and listen
