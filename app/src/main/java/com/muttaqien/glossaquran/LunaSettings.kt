@@ -211,7 +211,7 @@ internal fun ApiStatusLabel(
     Row(
         modifier.semantics(mergeDescendants = true) { stateDescription = status },
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Text(label, Modifier.weight(1f, fill = false),
             style = style, color = color, maxLines = 2, overflow = TextOverflow.Ellipsis)
