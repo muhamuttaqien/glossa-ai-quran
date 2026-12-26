@@ -17,7 +17,8 @@ import org.junit.rules.TemporaryFolder
 class AutomaticSettingsTest {
     @get:Rule val temp = TemporaryFolder()
 
-    @Test fun supportedPhoneLanguagesAndEnglishFallback() {
+    @Test fun languageDefaultsToAutoAndFollowsSupportedPhoneLanguages() {
+        assertNull(savedLanguage(null))
         for (tag in listOf("id-ID", "in-ID")) {
             assertEquals(AppLanguage.Indonesian, deviceLanguage(Locale.forLanguageTag(tag)))
         }
@@ -28,17 +29,27 @@ class AutomaticSettingsTest {
         assertEquals(AppLanguage.English, deviceLanguage(null))
     }
 
-    @Test fun savedReadingThemeWinsOverPhoneAndLegacyPreferences() {
+    @Test fun explicitLanguageAndLegacySelectionArePreserved() {
+        for (choice in AppLanguage.entries) {
+            assertEquals(choice, savedLanguage(choice.tag))
+        }
+        assertEquals(AppLanguage.Arabic, savedLanguage("ja"))
+    }
+
+    @Test fun themeDefaultsToAutoAndFollowsPhoneNightMode() {
         val dark = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL
-        val light = Configuration.UI_MODE_NIGHT_NO
-        assertEquals(ReadingTheme.Dark, initialTheme(null, null, dark))
-        assertEquals(ReadingTheme.Light, initialTheme(null, null, light))
-        assertEquals(ReadingTheme.Light, initialTheme(null, null, Configuration.UI_MODE_NIGHT_UNDEFINED))
-        assertEquals(ReadingTheme.Light, initialTheme(null, false, dark))
-        assertEquals(ReadingTheme.Dark, initialTheme(null, true, light))
+        assertNull(savedTheme(null, null))
+        assertEquals(ReadingTheme.Dark, deviceTheme(dark))
+        assertEquals(ReadingTheme.Light, deviceTheme(Configuration.UI_MODE_NIGHT_NO))
+        assertEquals(ReadingTheme.Light, deviceTheme(Configuration.UI_MODE_NIGHT_UNDEFINED))
+    }
+
+    @Test fun savedReadingThemeWinsOverLegacyPreferences() {
+        assertEquals(ReadingTheme.Light, savedTheme(null, false))
+        assertEquals(ReadingTheme.Dark, savedTheme(null, true))
         for (theme in ReadingTheme.entries) {
-            assertEquals(theme, initialTheme(theme.key, false, dark))
-            assertEquals(theme, initialTheme(theme.key, true, light))
+            assertEquals(theme, savedTheme(theme.key, false))
+            assertEquals(theme, savedTheme(theme.key, true))
         }
     }
 

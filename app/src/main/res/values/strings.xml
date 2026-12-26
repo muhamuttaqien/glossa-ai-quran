@@ -8,7 +8,7 @@
     <string name="sepia_theme">Sepia</string>
     <string name="dark_theme">Dark</string>
     <string name="app_language">App language</string>
-    <string name="language_hint">Auto follows your phone’s language and uses English if it’s unsupported. Choose the translation separately in the reader.</string>
+    <string name="language_hint">Auto follows your phone’s settings. If your language is unsupported, Glossa uses English. Choose the translation separately in the reader.</string>
     <string name="reading">Reading</string>
     <string name="volume_nav">Volume Key Navigation</string>
     <string name="volume_nav_hint">Press volume down to go forward or up to go back. During playback, the keys adjust sound.</string>
