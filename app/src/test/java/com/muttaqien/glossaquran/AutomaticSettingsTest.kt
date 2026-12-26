@@ -17,15 +17,24 @@ import org.junit.rules.TemporaryFolder
 class AutomaticSettingsTest {
     @get:Rule val temp = TemporaryFolder()
 
-    @Test fun supportedPhoneLanguagesAndEnglishFallback() {
+    @Test fun initialLanguageUsesPhoneWhenNoChoiceWasSaved() {
         for (tag in listOf("id-ID", "in-ID")) {
-            assertEquals(AppLanguage.Indonesian, deviceLanguage(Locale.forLanguageTag(tag)))
+            assertEquals(AppLanguage.Indonesian, initialLanguage(null, Locale.forLanguageTag(tag)))
         }
-        assertEquals(AppLanguage.Arabic, deviceLanguage(Locale.forLanguageTag("ar-EG")))
+        assertEquals(AppLanguage.Arabic, initialLanguage(null, Locale.forLanguageTag("ar-EG")))
         for (tag in listOf("en-AU", "ja-JP", "fr", "und")) {
-            assertEquals(AppLanguage.English, deviceLanguage(Locale.forLanguageTag(tag)))
+            assertEquals(AppLanguage.English, initialLanguage(null, Locale.forLanguageTag(tag)))
         }
-        assertEquals(AppLanguage.English, deviceLanguage(null))
+        assertEquals(AppLanguage.English, initialLanguage(null, null))
+    }
+
+    @Test fun savedAppLanguageSurvivesPhoneLanguageChanges() {
+        for (choice in AppLanguage.entries) {
+            for (phone in AppLanguage.entries) {
+                assertEquals(choice, initialLanguage(choice.tag, Locale.forLanguageTag(phone.tag)))
+            }
+        }
+        assertEquals(AppLanguage.Arabic, initialLanguage("ja", Locale.ENGLISH))
     }
 
     @Test fun savedReadingThemeWinsOverPhoneAndLegacyPreferences() {

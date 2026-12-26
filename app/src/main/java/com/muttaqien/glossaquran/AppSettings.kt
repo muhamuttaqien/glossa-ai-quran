@@ -67,10 +67,14 @@ internal enum class AppLanguage(val tag: String, val label: String, val defaultT
     Indonesian("id", "Indonesia", TranslationLanguage.Indonesian)
 }
 
-internal fun deviceLanguage(locale: Locale?): AppLanguage = when (locale?.language) {
-    "id", "in" -> AppLanguage.Indonesian
-    "ar" -> AppLanguage.Arabic
-    else -> AppLanguage.English
+internal fun initialLanguage(saved: String?, locale: Locale?): AppLanguage {
+    // Only a saved "ja" refers to the old Japanese option that Arabic replaced.
+    if (saved == "ja") return AppLanguage.Arabic
+    return AppLanguage.entries.find { it.tag == saved } ?: when (locale?.language) {
+        "id", "in" -> AppLanguage.Indonesian
+        "ar" -> AppLanguage.Arabic
+        else -> AppLanguage.English
+    }
 }
 
 internal fun initialTheme(saved: String?, legacyNight: Boolean?, uiMode: Int): ReadingTheme {
@@ -109,12 +113,9 @@ internal class AppPreferences(context: Context) {
     var theme by mutableStateOf(initialTheme(prefs.getString("theme", null),
         if (prefs.contains("night")) prefs.getBoolean("night", false) else null, context.resources.configuration.uiMode))
         private set
-    // The old Arabic preference used "ja". A Japanese phone still falls back to English.
-    private val storedLanguage = prefs.getString("app_language", null)?.let { if (it == "ja") "ar" else it }
-    var languageOverride by mutableStateOf(AppLanguage.entries.find { it.tag == storedLanguage })
+    private val storedLanguage = prefs.getString("app_language", null)
+    var language by mutableStateOf(initialLanguage(storedLanguage, LocaleList.getDefault()[0]))
         private set
-    // Android can move another supported locale to the front of the app's resources.
-    val language get() = languageOverride ?: deviceLanguage(LocaleList.getDefault()[0])
     private val storedTranslation = prefs.getInt("translation_language", language.defaultTranslation.id)
     var translation by mutableStateOf(TranslationLanguage.entries.find { it.id == storedTranslation }
         ?: language.defaultTranslation)
@@ -122,8 +123,9 @@ internal class AppPreferences(context: Context) {
 
     init {
         // Seed these once. A later system change must never replace a reading preference.
-        if (!prefs.contains("theme") || !prefs.contains("translation_language")) {
+        if (storedLanguage != language.tag || !prefs.contains("theme") || !prefs.contains("translation_language")) {
             prefs.edit {
+                if (storedLanguage != language.tag) putString("app_language", language.tag)
                 if (!prefs.contains("theme")) putString("theme", theme.key)
                 if (!prefs.contains("translation_language")) putInt("translation_language", translation.id)
             }
@@ -152,9 +154,9 @@ internal class AppPreferences(context: Context) {
         prefs.edit { putString("theme", value.key) }
     }
 
-    fun chooseLanguage(value: AppLanguage?) {
-        languageOverride = value
-        prefs.edit { putString("app_language", value?.tag) }
+    fun chooseLanguage(value: AppLanguage) {
+        language = value
+        prefs.edit { putString("app_language", value.tag) }
     }
 
     fun chooseTranslation(value: TranslationLanguage) {
@@ -244,8 +246,8 @@ internal fun AppSettingsPage(
                     ChoiceRow(ui(R.string.theme), ReadingTheme.entries, settings.theme,
                         { ui(it.label) }, settings::chooseTheme)
                     HorizontalDivider(Modifier.padding(vertical = 16.dp), color = colors.outlineVariant)
-                    ChoiceRow(ui(R.string.app_language), listOf(null) + AppLanguage.entries, settings.languageOverride,
-                        { it?.label ?: ui(R.string.automatic) }, settings::chooseLanguage)
+                    ChoiceRow(ui(R.string.app_language), AppLanguage.entries, settings.language,
+                        { it.label }, settings::chooseLanguage)
                     Text(ui(R.string.language_hint), Modifier.padding(top = 8.dp),
                         style = type.bodySmall, color = colors.onSurfaceVariant)
                 }
