@@ -5,6 +5,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.progressSemantics
@@ -23,6 +25,9 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -88,14 +93,7 @@ private fun ListenControls(player: VersePlayer, singleRow: Boolean, rateStyle: T
             1 -> ui(R.string.play_once)
             else -> ui(R.string.play_count, count)
         }
-        IconButton(
-            onClick = player::cycleListenRepeat,
-            modifier = Modifier.weight(1f).semantics {
-                contentDescription = "${ui(R.string.listen_repeat)}, $repeatLabel"
-            }
-        ) {
-            RepeatIcon(options.totalPlays)
-        }
+        RepeatButton(player, options.totalPlays, "${ui(R.string.listen_repeat)}, $repeatLabel")
         val rate = options.speed.rateLabel()
         IconButton(
             onClick = player::cycleListenSpeed,
@@ -120,6 +118,30 @@ private fun ListenControls(player: VersePlayer, singleRow: Boolean, rateStyle: T
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, content = settings)
             }
         }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun RowScope.RepeatButton(player: VersePlayer, count: Int?, description: String) {
+    val system = LocalViewConfiguration.current
+    val timing = remember(system) {
+        object : ViewConfiguration by system {
+            override val longPressTimeoutMillis = 1000L
+        }
+    }
+    CompositionLocalProvider(LocalViewConfiguration provides timing) {
+        Box(
+            Modifier.weight(1f).heightIn(min = 48.dp)
+                .combinedClickable(
+                    role = Role.Button,
+                    onLongClickLabel = LocalUi.current(R.string.repeat_forever),
+                    onLongClick = player::repeatListenForever,
+                    onClick = player::cycleListenRepeat
+                )
+                .semantics { contentDescription = description },
+            contentAlignment = Alignment.Center
+        ) { RepeatIcon(count) }
     }
 }
 

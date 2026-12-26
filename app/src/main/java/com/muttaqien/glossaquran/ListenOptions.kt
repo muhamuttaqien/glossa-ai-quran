@@ -8,6 +8,8 @@ internal data class ListenOptions(
 ) {
     fun cycleRepeat() = copy(totalPlays = counts[(counts.indexOf(totalPlays) + 1) % counts.size], pass = 1)
 
+    fun repeatForever() = copy(totalPlays = null, pass = 1)
+
     fun cycleSpeed() = copy(speed = speeds[(speeds.indexOf(speed) + 1) % speeds.size])
 
     fun nextPass(): ListenOptions? = when {
