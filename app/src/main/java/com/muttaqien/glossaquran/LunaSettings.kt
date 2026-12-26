@@ -4,8 +4,13 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.semantics.stateDescription
@@ -236,12 +241,22 @@ internal fun ApiStatusLabel(
             ApiStatus.Problem, ApiStatus.Unverified -> Color(0xFFF4C95D)
             ApiStatus.Off, ApiStatus.Rejected -> Color(0xFFEF4D4D)
         }
-        Box(
-            Modifier.size(14.dp)
-                .background(light.copy(alpha = 0.1f), CircleShape)
-                .padding(4.dp)
-                .background(light, CircleShape)
+        val pulse = rememberInfiniteTransition(label = "API status glow")
+        val intensity by pulse.animateFloat(
+            initialValue = 0f, targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1250, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "Glow intensity"
         )
+        Box(Modifier.size(14.dp).drawBehind {
+            val core = 3.dp.toPx()
+            val progress = intensity
+            drawCircle(light.copy(alpha = 0.1f * progress),
+                radius = core + (size.minDimension / 2f - core) * progress)
+            drawCircle(light, radius = core)
+        })
     }
 }
 
