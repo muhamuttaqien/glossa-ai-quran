@@ -4,6 +4,11 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -140,6 +145,7 @@ internal class LunaAccess(
     }
     fun hasKey(source: AiSelection) = source.configured(saved)
     val configured get() = if (selection == AiSelection.Glossa) hosted != null else hasKey(selection)
+    val providerActive get() = enabled && configured
     val glossaStatus get() = when {
         !hasEndpoint -> R.string.glossa_pending
         hosted == null -> R.string.glossa_login
@@ -196,6 +202,23 @@ internal class LunaAccess(
     }
 }
 
+@Composable
+internal fun ApiStatusLabel(
+    label: String, active: Boolean, style: TextStyle, modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified
+) {
+    val status = LocalUi.current(if (active) R.string.ai_on else R.string.ai_off)
+    Row(
+        modifier.semantics(mergeDescendants = true) { stateDescription = status },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(label, Modifier.weight(1f, fill = false),
+            style = style, color = color, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.size(8.dp).background(if (active) Color(0xFF269653) else Color(0xFFD64545), CircleShape))
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LunaSettings(
@@ -222,6 +245,7 @@ internal fun LunaSettings(
     var removing by remember(selection) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val token = if (manageKey && provider != null) draft.trim() else ""
+    val active = enable && (if (provider == null) access.hosted != null else configured)
     val showToggle = provider != null || access.hosted != null
     val canToggle = showToggle && !busy && (manageKey || access.configured)
     val valid = selection.canSave(token, configured)
@@ -264,10 +288,17 @@ internal fun LunaSettings(
             ) {
                 GlossaMark()
                 Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                    Text(if (provider == null && !manageKey) selection.label else ui(R.string.ai_name),
-                        style = type.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(provider?.label ?: ui(if (access.hasEndpoint) R.string.glossa_service else R.string.glossa_soon),
-                        style = type.bodySmall, color = colors.onSurfaceVariant)
+                    if (provider == null && !manageKey) {
+                        ApiStatusLabel(selection.label, active, type.titleMedium.copy(fontWeight = FontWeight.SemiBold))
+                    } else {
+                        Text(ui(R.string.ai_name), style = type.titleMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                    if (provider != null && !manageKey) {
+                        ApiStatusLabel(provider.label, active, type.bodySmall, color = colors.onSurfaceVariant)
+                    } else {
+                        Text(provider?.label ?: ui(if (access.hasEndpoint) R.string.glossa_service else R.string.glossa_soon),
+                            style = type.bodySmall, color = colors.onSurfaceVariant)
+                    }
                 }
                 if (showToggle) {
                     SettingSwitch(enable, enabled = canToggle)
@@ -282,7 +313,7 @@ internal fun LunaSettings(
                     Box(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 14.dp)) {
                         OutlinedButton(onClick = { choosing = true }, enabled = !busy,
                             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
-                            Text(selection.name, Modifier.weight(1f), color = colors.onSurface)
+                            ApiStatusLabel(selection.name, active, type.labelLarge, Modifier.weight(1f), colors.onSurface)
                             DisclosureArrow()
                         }
                         DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
@@ -290,7 +321,7 @@ internal fun LunaSettings(
                                 ChoiceMenuItem(choice == selection,
                                     text = {
                                         Column {
-                                            Text(choice.name, style = type.titleSmall)
+                                            ApiStatusLabel(choice.name, choice == selection && active, type.titleSmall)
                                             Text(choice.personal?.label ?: ui(if (access.hasEndpoint) R.string.glossa_service else R.string.glossa_soon),
                                                 style = type.bodySmall, color = colors.onSurfaceVariant)
                                         }
