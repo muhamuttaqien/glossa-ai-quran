@@ -215,7 +215,13 @@ internal fun ApiStatusLabel(
     ) {
         Text(label, Modifier.weight(1f, fill = false),
             style = style, color = color, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Box(Modifier.size(8.dp).background(if (active) Color(0xFF269653) else Color(0xFFD64545), CircleShape))
+        val light = if (active) Color(0xFF35A36C) else Color(0xFFEF4D4D)
+        Box(
+            Modifier.size(14.dp)
+                .background(light.copy(alpha = 0.1f), CircleShape)
+                .padding(4.dp)
+                .background(light, CircleShape)
+        )
     }
 }
 
