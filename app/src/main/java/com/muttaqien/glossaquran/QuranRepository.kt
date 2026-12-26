@@ -135,7 +135,8 @@ class QuranRepository(private val context: Context) {
         val finder = synchronized(finders) {
             finders.getOrPut(client) { AyahFinder(chapters, { arabicIndex }, { concepts }, ::hasConnection) }
         }
-        finder.find(query, ::savedTranslations, client?.let { it::findAyahs })
+        // A five-juz pack stores individual chapters, not the full search editions.
+        finder.find(query, { savedTranslations() ?: savedChapters(chapters) }, client?.let { it::findAyahs })
     }
 
     private val translations = TranslationCache(context.filesDir.resolve("quran-cache"), ::hasConnection)

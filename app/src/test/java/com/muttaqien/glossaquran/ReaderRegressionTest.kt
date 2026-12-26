@@ -233,6 +233,20 @@ class ReaderRegressionTest {
         assertEquals(VerseReference(1, 1), finder.find("cached", { book }, null).destination)
     }
 
+    @Test fun offlineAiSearchListsSavedChaptersWithoutAssumingTheOnlyLocalMatchIsUnique() = runBlocking {
+        val finder = SearchAssets().finder { false }
+        val chapters = listOf(Surah(1, "", "", 2, ""))
+        val book = SearchIndex(chapters,
+            english = TranslationBook("EN", listOf(null, SearchText("a cached translation")), false),
+            indonesian = TranslationBook("ID", listOf(null, SearchText("terjemahan tersimpan")), false))
+        for (text in listOf("cached translation", "terjemahan tersimpan")) {
+            val result = finder.find(text, { book }) { error("Unexpected API request") }
+            assertEquals(VerseReference(1, 2), result.hits.single().reference)
+            assertEquals(R.string.ai_search_offline, result.localReason?.id)
+            assertNull(result.destination)
+        }
+    }
+
     @Test fun submittedDescriptionsUseAiBeforeLocalMatchesExceptForReferencesAndCache() = runBlocking {
         var online = true
         val finder = SearchAssets().finder { online }

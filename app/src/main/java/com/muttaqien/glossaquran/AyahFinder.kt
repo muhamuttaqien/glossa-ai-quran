@@ -80,14 +80,18 @@ internal class AyahFinder(
     private suspend fun local(
         query: SearchQuery, translations: suspend () -> SearchIndex?, reason: UiMessage
     ): AyahMatches {
+        var canOpenSingle = true
         val exact = if (query.kind == SearchKind.Arabic) {
             index.find(query, TranslationLanguage.Both)
         } else {
             val terms = concepts().find(query.key)
             if (terms.isNotEmpty()) return AyahMatches(terms.map { it.copy(source = "") }, localReason = reason)
-            if (query.key.length >= 2) translations()?.find(query, TranslationLanguage.Both).orEmpty() else emptyList()
+            val saved = if (query.key.length >= 2) translations() else null
+            // A single hit in a partial download does not establish uniqueness.
+            canOpenSingle = saved?.english?.complete != false && saved?.indonesian?.complete != false
+            saved?.find(query, TranslationLanguage.Both).orEmpty()
         }
-        if (exact.isNotEmpty()) return AyahMatches(exact, openSingle = true, localReason = reason)
+        if (exact.isNotEmpty()) return AyahMatches(exact, openSingle = canOpenSingle, localReason = reason)
         val nearby = nearbyWords(query.key)
         if (nearby.isEmpty()) throw LunaFailure(reason)
         return AyahMatches(nearby, localReason = reason)

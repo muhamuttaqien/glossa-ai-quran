@@ -159,7 +159,9 @@ internal class LunaClient(
             input.put(JSONObject().put("role", role).put("content", text))
         }
         message("user", context.toString())
-        if (!wording) history.filter { language.acceptsProse(it.answer) }.takeLast(4).forEach {
+        if (!wording) history.asReversed().asSequence().filter {
+            !looksLikeApiKey(it.question) && !looksLikeApiKey(it.answer) && language.acceptsProse(it.answer)
+        }.take(4).toList().asReversed().forEach {
             message("user", it.question)
             message("assistant", it.answer)
         }
@@ -172,6 +174,7 @@ internal class LunaClient(
         surah: Surah, ayah: Ayah, language: LunaLanguage, history: List<LunaTurn>, question: String,
         suggestQuestions: Boolean, dailyTopic: DailyTopic?
     ) = channelFlow {
+        require(question.isNotBlank() && question.length <= 3000 && !looksLikeApiKey(question.trim()))
         val words = studyWords(VerseReference(surah.number, ayah.number))
         val body = request(surah, ayah, language, history, question, suggestQuestions, words)
         val connection = connect()

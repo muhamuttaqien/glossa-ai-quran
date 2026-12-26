@@ -139,6 +139,61 @@ class AiProviderTest {
         }
     }
 
+    @Test fun studyTermsAndQuranSpellingDoNotTriggerFalseLanguageErrors() {
+        assertTrue(LunaLanguage.English.acceptsProse("Faith, or iman, shapes the heart."))
+        assertTrue(LunaLanguage.English.acceptsProse("The Arabic term, hikmah, refers to wisdom."))
+        assertTrue(LunaLanguage.Indonesian.acceptsProse("Al-Qur’an, melalui ayat ini, mengajak kita berpikir."))
+        assertTrue(LunaLanguage.English.acceptsProse("Allah knows best."))
+        assertFalse(LunaLanguage.English.acceptsProse("This is the main message. Ayat ini mengajarkan kita sabar."))
+        assertFalse(LunaLanguage.Indonesian.acceptsProse("Al-Qur'an teaches us patience."))
+    }
+
+    @Test fun onlyClosedAnswersSurviveMetadataTokenLimitsAcrossProviders() = runBlocking {
+        val answer = "The parable teaches a lesson about \"truth\", even in a small detail."
+        val partial = """{"answer":${JSONObject.quote(answer)},"save_as_note":true,"note_title":"A lesson","follow_ups":{"main_message":"Wh"""
+        for ((provider, key) in keys) {
+            var calls = 0
+            suspend fun read(raw: String, filtered: Boolean = false): LunaReply {
+                val data = when (provider) {
+                    AiProvider.OpenAI -> {
+                        val reason = if (filtered) "content_filter" else "max_output_tokens"
+                        response(provider, raw, true).substringBefore("data: {\"type\":\"response.completed") +
+                            """data: {"type":"response.incomplete","response":{"incomplete_details":{"reason":"$reason"}}}"""
+                    }
+                    AiProvider.Claude -> response(provider, raw, true)
+                        .replace("end_turn", if (filtered) "refusal" else "max_tokens")
+                    AiProvider.Gemini -> response(provider, raw, true)
+                        .replace("STOP", if (filtered) "SAFETY" else "MAX_TOKENS")
+                }
+                val client = LunaClient(provider, { key }, { url ->
+                    calls++
+                    FakeConnection(url, data)
+                }, studyWords = { emptyList() }) { "" }
+                return client.answer(Surah(2, "", "", 286, ""), Ayah(26, 33, 5, 1, "", "", ""),
+                    LunaLanguage.English, emptyList(), "What is the main message of this ayah?", true).toList().last()
+            }
+            assertEquals(LunaReply(answer), read(partial))
+            assertTrue(runCatching { read(partial, filtered = true) }.exceptionOrNull() is LunaFailure)
+            assertTrue(runCatching { read("""{"answer":"Incomplete""") }.exceptionOrNull() is LunaFailure)
+            assertEquals(3, calls)
+        }
+    }
+
+    @Test fun finalStreamOutputTakesPrecedenceOverMissingDeltasAndExcludesReasoning() = runBlocking {
+        val answer = """{"answer":"The message is clear."}"""
+        val response = JSONObject(response(AiProvider.OpenAI, answer, false))
+        response.getJSONArray("output").put(JSONObject().put("type", "reasoning"))
+        val done = JSONObject().put("type", "response.completed").put("response", response)
+        val replies = mutableListOf<LunaReply>()
+        readLunaStream("data: $done".reader().buffered(), emptyList()) { replies.add(it) }
+        assertEquals(listOf(LunaReply("The message is clear.")), replies)
+        response.getJSONArray("output").getJSONObject(0).getJSONArray("content")
+            .put(JSONObject().put("type", "refusal"))
+        assertTrue(runCatching {
+            readLunaStream("data: $done".reader().buffered(), emptyList()) { fail("Unexpected reply") }
+        }.exceptionOrNull() is LunaFailure)
+    }
+
     @Test fun wrongLanguageDoesNotFlashBeforeTheFinalCheck() = runBlocking {
         val result = """{"answer":"Ini adalah pesan utama dalam ayat ini.","save_as_note":false,"note_title":""}"""
         val client = LunaClient(AiProvider.OpenAI, { keys.getValue(AiProvider.OpenAI) }, { url ->

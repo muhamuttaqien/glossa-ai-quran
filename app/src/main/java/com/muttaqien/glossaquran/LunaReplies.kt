@@ -27,6 +27,7 @@ private val englishMarkers = """
     us always never will through after before according its may must here other both only one two
     patience brings peace trust prayer learn teaches reminds gratitude guides guidance wisdom kindness
     compassion righteousness forgiveness comes gives strengthens hearts believers sincere hope steadfast
+    knows best parable truth warns asks reveals concerns understand remember
 """.trim().split(Regex("\\s+")).toSet()
 private val indonesianMarkers = """
     yang dan atau tetapi melainkan tidak bukan dengan dalam pada dari di ke untuk sebagai karena
@@ -38,7 +39,11 @@ private val indonesianMarkers = """
     setiap selalu sungguh maka setelah sebelum bagi kami kamu engkau mu pun serta telah sudah akan harus
     kesabaran membawa ketenangan sabar doa mengingatkan rasa syukur petunjuk ilmu kasih sayang
     hikmah hidayah ampunan hati ikhlas memberi orang beriman menguatkan baik tetap
+    mengetahui perumpamaan kebenaran pelajaran menjawab mengajak memahami
 """.trim().split(Regex("\\s+")).toSet()
+// These transliterations occur as study terms in otherwise English explanations.
+private val sharedTerms = setOf("iman", "sabar", "hikmah", "rahmat", "ayat", "doa", "hidayah", "ilmu", "ikhlas")
+private val quranName = Regex("""\bqur['’‘]an\b""")
 private val latinWords = Regex("[a-z]+")
 private val arabicRun = Regex("""[\u0600-\u06ff]+(?:[ \t]+[\u0600-\u06ff]+)*""")
 
@@ -62,11 +67,13 @@ internal fun LunaLanguage.acceptsProse(text: String): Boolean {
     if (this == LunaLanguage.Auto) return true
     val direction = if (this == LunaLanguage.English) 1 else -1
     var evidence = 0
-    for (clause in text.lowercase().split(clauseBreak)) {
+    // Don't mistake the last syllable of Qur'an for the English article "an".
+    for (clause in text.lowercase().replace(quranName, "quran").split(clauseBreak)) {
         if (arabicRun.findAll(clause).any { it.value.count(Char::isLetter) > 55 }) return false
         var balance = 0
         var opposing = 0
         for (match in latinWords.findAll(clause)) {
+            if (this == LunaLanguage.English && match.value in sharedTerms) continue
             val score = languageSignal(match.value) * direction
             balance += score
             // A single borrowed term is common. A run of opposing cues indicates a switch.
