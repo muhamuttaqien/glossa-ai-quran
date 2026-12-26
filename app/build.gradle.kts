@@ -145,8 +145,8 @@ android {
         if (withFirebase) resValue("string", "glossa_api_url", apiUrl.ifEmpty { "disabled" })
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "1.8.5"
+        versionCode = 11
+        versionName = "1.8.6"
     }
 
     sourceSets.getByName("main").assets.setSrcDirs(emptyList<String>())

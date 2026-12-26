@@ -98,6 +98,8 @@
     <string name="ai_search_failed">تعذّر تحميل نتائج البحث. حاول مرة أخرى.</string>
     <string name="ai_search_offline">أنت غير متصل بالإنترنت. اتصل بالإنترنت للبحث باستخدام Glossa AI.</string>
     <string name="local_verse_matches">النتائج المحلية · %1$d</string>
+    <string name="related_verse_matches">آيات ذات صلة على هذا الجهاز · %1$d</string>
+    <string name="ai_search_local_fallback">تعذّر على Glossa AI إكمال البحث. إليك نتائج البحث على هذا الجهاز.</string>
     <string name="unverified_ayah">تعذّر التحقق من الآيات المقترحة. جرّب صياغة أخرى.</string>
     <string name="search_quran">البحث في القرآن</string>
     <string name="clear_search">مسح البحث</string>
@@ -115,7 +117,8 @@
     <string name="juz_label">الجزء %1$s</string>
     <string name="hizb_label">حزب</string>
     <string name="juz_sections">أقسام القراءة للجزء %1$d</string>
-    <string name="juz_section_label">الجزء %1$d، القسم %2$d من 4</string>
+    <string name="juz_section_label">الجزء %1$d، القسم %2$d من ٤</string>
+    <string name="entering_juz">بداية الجزء %1$d</string>
     <string name="pages">الصفحات %1$d–%2$d</string>
     <string name="expanded">موسّع</string>
     <string name="collapsed">مطويّ</string>

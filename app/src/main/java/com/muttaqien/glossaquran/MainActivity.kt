@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.Window
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -45,6 +46,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -121,7 +124,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -133,8 +135,10 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -381,7 +385,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun QuranApp(
     repository: QuranRepository, player: VersePlayer,
@@ -390,7 +394,7 @@ private fun QuranApp(
 ) {
     val ui = LocalUi.current
     val night = settings.theme == ReadingTheme.Dark
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("reader", Context.MODE_PRIVATE) }
     val luna = remember(repository) { LunaAccess(context.applicationContext, repository::studyWords) }
     DisposableEffect(luna) {
@@ -480,21 +484,25 @@ private fun QuranApp(
         }
     }
 
-    fun openSurah(surah: Surah, ayah: Int = 1) {
+    fun stopPlayback() {
+        pendingPlay = null
+        pendingListen = null
         player.stop()
         currentVerse = -1
         listening = false
         activeRange = null
+        audioError = null
+    }
+
+    fun openSurah(surah: Surah, ayah: Int = 1) {
+        stopPlayback()
         rangeSurah = null
         focusedAyah = null
         searchLanguage = null
         bookmarkedTarget = null
         pendingFocusedAyah = null
-        pendingListen = null
-        pendingPlay = null
         chapter = null
         chapterError = null
-        audioError = null
         hitMap.pageFor(VerseReference(surah.number, ayah))?.let { currentPage = it }
         selected = surah
         chromeVisible = false
@@ -562,7 +570,7 @@ private fun QuranApp(
         }
         fun unavailable() {
             sharingTarget = null
-            android.widget.Toast.makeText(context, ui(R.string.share_failed), android.widget.Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, ui(R.string.share_failed), Toast.LENGTH_SHORT).show()
         }
         try {
             shareLauncher.launch(Intent.createChooser(intent, ui(R.string.share)))
@@ -795,30 +803,19 @@ private fun QuranApp(
 
     fun chooseReciter(next: Reciter) {
         if (reciter == next) return
-        pendingPlay = null
-        pendingListen = null
-        audioError = null
-        player.stop()
-        currentVerse = -1
-        listening = false
-        activeRange = null
+        stopPlayback()
         reciter = next
         preferences.edit { putString("reciter", next.key) }
     }
 
     fun backToIndex() {
-        player.stop()
-        currentVerse = -1
-        listening = false
-        activeRange = null
+        stopPlayback()
         rangeSurah = null
         selected = null
         focusedAyah = null
         searchLanguage = null
         bookmarkedTarget = null
         pendingFocusedAyah = null
-        pendingListen = null
-        pendingPlay = null
     }
     fun closeSearch() {
         searchInput = null
@@ -839,10 +836,12 @@ private fun QuranApp(
     // Retain complete results only for the current search, including a visit to the reader.
     val searchResults = remember(searchInput, language, luna.keyVersion, luna.enabled) { SearchResults() }
     val reading = selected != null && !showSettings
+    val readerVisible = reading && opening == null && !showTour && !openDaily &&
+        quickAction == null && focusedAyah == null && rangeSurah == null && pendingFocusedAyah == null
+    val section = remember(currentPage) { juzSectionForPage(currentPage) }
+    if (readerVisible && section != null) JuzSectionNotice(section)
     val volumeKeys = volumeNavigation.takeIf {
-        reading && settings.volumeNavigation && opening == null && !showTour && !openDaily &&
-            quickAction == null && focusedAyah == null && rangeSurah == null &&
-            pendingFocusedAyah == null && pendingListen == null && pendingPlay == null && !player.active
+        readerVisible && settings.volumeNavigation && pendingListen == null && pendingPlay == null && !player.active
     }
     SideEffect { window.decorView.keepScreenOn = reading && settings.keepAwake }
 
@@ -908,17 +907,13 @@ private fun QuranApp(
                             rangeAvailable = pageSurah != null,
                             rangeActive = activeRange != null,
                             onSetRange = {
-                                rangeOptions = pageChoices
                                 val range = activeRange
+                                rangeOptions = pageChoices.rangeOptions(readerSurah.number, range)
                                 rangePlays = if (range == null) 1 else range.totalPlays
-                                pageChoices.firstOrNull()?.let(::selectRangeSurah)
+                                rangeOptions.firstOrNull()?.let(::selectRangeSurah)
+                                if (range != null) rangeEndInput = (range.last + 1).toString()
                             },
-                            onEndRange = {
-                                player.stop()
-                                currentVerse = -1
-                                listening = false
-                                activeRange = null
-                            }
+                            onEndRange = ::stopPlayback
                         )
                         // Align both indicators even when only one localized title wraps.
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup()) {
@@ -963,7 +958,7 @@ private fun QuranApp(
                                     headerSurah.displayName(ui.language), Modifier.weight(1f).padding(end = 12.dp),
                                     fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
                                 )
-                                juzSectionForPage(currentPage)?.let { JuzSectionLabel(it, compact = true) }
+                                section?.let { JuzSectionLabel(it, compact = true) }
                             }
                         }
                     }
@@ -1058,7 +1053,7 @@ private fun QuranApp(
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (_: Exception) {
-                                android.widget.Toast.makeText(context, ui(R.string.chapter_error), android.widget.Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, ui(R.string.chapter_error), Toast.LENGTH_SHORT).show()
                                 quickAction = null
                                 return@LaunchedEffect
                             }
@@ -1256,18 +1251,35 @@ private fun QuranApp(
                 Spacer(Modifier.height(8.dp))
                 RangeRepeatSelector(rangePlays, onSelect = { rangePlays = it })
                 Spacer(Modifier.height(8.dp))
-                Button(
-                    onClick = {
-                        if (!validRange) return@Button
-                        val range = PlaybackRange(from - 1, to - 1, rangePlays)
-                        rangeSurah = null
-                        playReference(VerseReference(targetSurah.number, range.first + 1), range)
-                    },
-                    enabled = validRange && canStart,
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.actionFill),
-                    modifier = Modifier.align(AbsoluteAlignment.Right).heightIn(min = 48.dp)
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
                 ) {
-                    Text(ui(R.string.play_range))
+                    if (activeRange != null) {
+                        TextButton(
+                            onClick = {
+                                stopPlayback()
+                                rangeSurah = null
+                            },
+                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text(ui(R.string.stop)) }
+                    }
+                    Button(
+                        onClick = {
+                            if (!validRange) return@Button
+                            val range = PlaybackRange(from - 1, to - 1, rangePlays)
+                            rangeSurah = null
+                            playReference(VerseReference(targetSurah.number, range.first + 1), range)
+                            // Switching surahs on a shared page hides the reader controls.
+                            chromeVisible = true
+                        },
+                        enabled = validRange && canStart,
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.actionFill),
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text(ui(R.string.play_range))
+                    }
                 }
                 Spacer(Modifier.height(24.dp))
             }
@@ -1472,6 +1484,26 @@ private fun IndexScreen(
                 else -> LibraryPage(luna.notes, bookmarks, surahs, settings, Modifier.weight(1f), readingHeader, openBookmarked)
             }
         }
+    }
+}
+
+@Composable
+private fun JuzSectionNotice(section: JuzSection) {
+    // Never replay boundaries crossed by recitation while the reader was in the background.
+    if (!LocalWindowInfo.current.isWindowFocused) return
+    val context = LocalContext.current
+    val ui = LocalUi.current
+    val tracker = remember { JuzSectionTracker() }
+    DisposableEffect(section) {
+        val message = when (tracker.enter(section)) {
+            JuzNotice.NewJuz -> ui(R.string.entering_juz, section.juz)
+            JuzNotice.Section -> ui(R.string.juz_section_label, section.juz, section.quarter)
+            null -> null
+        }
+        val toast = message?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT) }
+        toast?.show()
+        // Cancel the previous notice instead of queueing stale ones during rapid page turns.
+        onDispose { toast?.cancel() }
     }
 }
 

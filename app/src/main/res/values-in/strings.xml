@@ -98,6 +98,8 @@
     <string name="ai_search_failed">Hasil pencarian gagal dimuat. Silakan coba lagi.</string>
     <string name="ai_search_offline">Anda sedang offline. Hubungkan perangkat ke internet untuk mencari dengan Glossa AI.</string>
     <string name="local_verse_matches">Hasil lokal · %1$d</string>
+    <string name="related_verse_matches">Ayat terkait di perangkat ini · %1$d</string>
+    <string name="ai_search_local_fallback">Glossa AI belum bisa menyelesaikan pencarian. Berikut hasil dari perangkat ini.</string>
     <string name="unverified_ayah">Ayat yang disarankan belum dapat diverifikasi. Coba gunakan kata lain.</string>
     <string name="search_quran">Cari dalam Al-Qur\'an</string>
     <string name="clear_search">Hapus pencarian</string>
@@ -116,6 +118,7 @@
     <string name="hizb_label">Hizb</string>
     <string name="juz_sections">Bagian bacaan Juz %1$d</string>
     <string name="juz_section_label">Juz %1$d, bagian %2$d dari 4</string>
+    <string name="entering_juz">Memasuki Juz %1$d</string>
     <string name="pages">Halaman %1$d–%2$d</string>
     <string name="expanded">Terbuka</string>
     <string name="collapsed">Tertutup</string>
