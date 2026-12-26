@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -38,9 +39,10 @@ internal class GlossaClient(
     private val current: () -> Boolean,
     private val open: (URL) -> HttpsURLConnection = { it.openConnection() as HttpsURLConnection }
 ) : StudyClient {
+    val health = ApiHealth()
     init { require(endpoint.startsWith("https://")) }
 
-    suspend fun usage(): GlossaUsage {
+    suspend fun usage(): GlossaUsage = health.track {
         val data = request("usage")
         fun counts(key: String) = GlossaFeature.entries.associateWith {
             data.getJSONObject(key).getInt(it.route)
@@ -48,12 +50,12 @@ internal class GlossaClient(
         val remaining = counts("remaining")
         val limits = counts("limits")
         require(GlossaFeature.entries.all { remaining.getValue(it) in 0..limits.getValue(it) })
-        return GlossaUsage(remaining, limits, data.getBoolean("serviceLimitReached"), data.getString("zone"))
+        GlossaUsage(remaining, limits, data.getBoolean("serviceLimitReached"), data.getString("zone"))
     }
 
-    override suspend fun findAyahs(query: String): List<AyahCandidate> {
+    override suspend fun findAyahs(query: String): List<AyahCandidate> = health.track {
         require(query.isNotBlank() && query.length <= MAX_AYAH_QUERY && !looksLikeApiKey(query))
-        return parseMatches(request("search", JSONObject().put("query", query)).toString())
+        parseMatches(request("search", JSONObject().put("query", query)).toString())
     }
 
     override fun answer(
@@ -103,7 +105,7 @@ internal class GlossaClient(
                 reply.followUps.filter(language::acceptsProse) else emptyList(),
             legacyServer = !result.has("save_as_note")
         ))
-    }.flowOn(Dispatchers.IO)
+    }.flowOn(Dispatchers.IO).onCompletion { health.complete(it) }
 
     private suspend fun request(route: String, body: JSONObject? = null): JSONObject = withContext(Dispatchers.IO) {
         if (!current()) throw CancellationException()

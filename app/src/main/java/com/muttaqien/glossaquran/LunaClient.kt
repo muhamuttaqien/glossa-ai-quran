@@ -9,6 +9,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.single
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -49,6 +50,7 @@ internal class LunaClient(
     private val studyWords: suspend (VerseReference) -> List<MorphologyWord>,
     glossary: () -> String
 ) : StudyClient {
+    val health = ApiHealth()
     private val terms by lazy(glossary)
 
     private fun connect(test: Boolean = false, token: String? = null): HttpsURLConnection {
@@ -68,10 +70,29 @@ internal class LunaClient(
     private fun checkStatus(connection: HttpsURLConnection) {
         val code = connection.responseCode
         if (code in 200..299) return
-        connection.errorStream?.close()
+        // Gemini can report an invalid key as HTTP 400. Inspect only the error reason.
+        val invalidKey = connection.errorStream?.use { stream ->
+            if (provider != AiProvider.Gemini || code != 400) return@use false
+            runCatching {
+                val text = stream.bufferedReader().use { reader ->
+                    val buffer = CharArray(4096)
+                    var size = 0
+                    while (size < buffer.size) {
+                        val count = reader.read(buffer, size, buffer.size - size)
+                        if (count < 0) break
+                        size += count
+                    }
+                    String(buffer, 0, size)
+                }
+                val details = JSONObject(text).getJSONObject("error").getJSONArray("details")
+                (0 until details.length()).any { details.optJSONObject(it)?.optString("reason") == "API_KEY_INVALID" }
+            }.getOrDefault(false)
+        } == true
+        if (invalidKey) throw LunaFailure(UiMessage(R.string.api_key_rejected))
         throw LunaFailure(when (code) {
             401 -> UiMessage(R.string.api_key_rejected)
-            403, 404 -> UiMessage(R.string.api_denied)
+            403 -> UiMessage(R.string.api_denied)
+            404 -> UiMessage(R.string.api_unavailable)
             429 -> UiMessage(R.string.api_limit)
             in 500..599 -> UiMessage(R.string.api_unavailable)
             else -> UiMessage(R.string.api_http, code)
@@ -205,7 +226,7 @@ internal class LunaClient(
                 }
             }.join()
         } finally { connection.disconnect() }
-    }.flowOn(Dispatchers.IO)
+    }.flowOn(Dispatchers.IO).onCompletion { health.complete(it) }
 
     // A separate, non-streaming request keeps chat history, suggestions and
     // study context out of search. No automatic retries on failure.
@@ -236,7 +257,7 @@ internal class LunaClient(
                 }
             }.join()
         } finally { connection.disconnect() }
-    }.flowOn(Dispatchers.IO).single()
+    }.flowOn(Dispatchers.IO).onCompletion { health.complete(it) }.single()
 
     private suspend fun post(connection: HttpsURLConnection, body: ByteArray, accept: String) {
         connection.requestMethod = "POST"

@@ -245,6 +245,10 @@ class VersePlayer(
         listenOptions = listenOptions?.cycleRepeat()
     }
 
+    internal fun repeatListenForever() {
+        listenOptions = listenOptions?.repeatForever()
+    }
+
     internal fun cycleListenSpeed() {
         val track = current ?: return
         val next = listenOptions?.cycleSpeed() ?: return

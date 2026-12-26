@@ -15,6 +15,8 @@
     <string name="keep_awake">Biarkan layar menyala saat membaca</string>
     <string name="ai_on">Aktif</string>
     <string name="ai_off">Nonaktif</string>
+    <string name="api_unverified">Belum diverifikasi</string>
+    <string name="api_problem">Layanan bermasalah atau kuota habis</string>
     <string name="ai_setup">Belum diatur</string>
     <string name="glossa_soon">Segera hadir</string>
     <string name="glossa_limits">Pratinjau kuota mingguan per akun</string>
@@ -142,7 +144,6 @@
     <string name="indonesian">Indonesia</string>
     <string name="both_languages">Inggris + Indonesia</string>
     <string name="reader_mushaf">Mushaf</string>
-    <string name="reader_verses">Ayat</string>
     <string name="translation">Terjemahan</string>
     <string name="show_arabic">Tampilkan teks Arab</string>
     <string name="hide_arabic">Sembunyikan teks Arab</string>

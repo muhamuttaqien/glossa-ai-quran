@@ -15,6 +15,8 @@
     <string name="keep_awake">Keep screen on while reading</string>
     <string name="ai_on">On</string>
     <string name="ai_off">Off</string>
+    <string name="api_unverified">Not verified yet</string>
+    <string name="api_problem">Service issue or quota reached</string>
     <string name="ai_setup">Not configured</string>
     <string name="glossa_soon">Coming soon</string>
     <string name="glossa_limits">Weekly limits per account · Preview</string>
@@ -142,7 +144,6 @@
     <string name="indonesian">Indonesian</string>
     <string name="both_languages">English + Indonesian</string>
     <string name="reader_mushaf">Mushaf</string>
-    <string name="reader_verses">Verses</string>
     <string name="translation">Translation</string>
     <string name="show_arabic">Show Arabic</string>
     <string name="hide_arabic">Hide Arabic</string>

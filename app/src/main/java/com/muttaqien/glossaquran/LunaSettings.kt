@@ -4,8 +4,13 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.semantics.stateDescription
@@ -42,6 +47,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.toMutableStateMap
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -61,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.core.content.edit
+import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -85,11 +92,22 @@ internal class LunaAccess(
             ""
         }
     }
+    private fun ApiHealth.restoreFrom(key: String) {
+        attach(prefs.getString(key, null)) { value -> prefs.edit { putString(key, value) } }
+    }
+
     // The repository keys its in-memory search cache by the client instance.
     // A replaced or deleted key must end that session, even for the same provider.
     private fun personalClient(provider: AiProvider) =
         LunaClient(provider, keys.getValue(provider)::read, studyWords = studyWords) { terms }
-    private val clients = AiProvider.entries.associateWith(::personalClient).toMutableMap()
+            .also { it.health.restoreFrom("api_status.personal.${provider.id}") }
+
+    private val clients = AiProvider.entries.map { it to personalClient(it) }.toMutableStateMap()
+
+    private fun replaceClient(provider: AiProvider, tested: ApiStatus) {
+        clients.getValue(provider).health.detach()
+        clients[provider] = personalClient(provider).also { it.health.record(tested) }
+    }
     val account = googleAccount(context)
     val hasEndpoint get() = account?.endpoint != null
     var user by mutableStateOf(account?.user)
@@ -100,14 +118,19 @@ internal class LunaAccess(
     private fun clientFor(identity: GlossaUser?): GlossaClient? {
         val auth = account ?: return null
         val uid = identity?.uid ?: return null
-        return GlossaClient(auth.endpoint ?: return null,
+        val endpoint = auth.endpoint ?: return null
+        val scope = MessageDigest.getInstance("SHA-256").digest("$endpoint\n$uid".toByteArray())
+            .joinToString("") { "%02x".format(it) }
+        return GlossaClient(endpoint,
             token = { auth.idToken(uid) }, current = { auth.user?.uid == uid })
+            .also { it.health.restoreFrom("api_status.hosted.$scope") }
     }
 
     fun observeAccount() = account?.observe(::updateAccount)
 
     private fun updateAccount(next: GlossaUser?) {
         if (user?.uid != next?.uid) {
+            hosted?.health?.detach()
             hosted = clientFor(next)
             if (selection == AiSelection.Glossa) {
                 enabled = false
@@ -145,14 +168,24 @@ internal class LunaAccess(
     }
     fun hasKey(source: AiSelection) = source.configured(saved)
     val configured get() = if (selection == AiSelection.Glossa) hosted != null else hasKey(selection)
-    val providerActive get() = enabled && configured
+    fun status(source: AiSelection, on: Boolean): ApiStatus {
+        if (!on) return ApiStatus.Off
+        val provider = source.personal
+        if (provider == null) return hosted?.health?.status ?: ApiStatus.Off
+        return if (hasKey(source)) clients.getValue(provider).health.status else ApiStatus.Off
+    }
+    val providerStatus get() = status(selection, enabled)
     val glossaStatus get() = when {
         !hasEndpoint -> R.string.glossa_pending
         hosted == null -> R.string.glossa_login
         else -> R.string.disabled_prompt
     }
 
-    suspend fun test(source: AiProvider, token: String?) = clients.getValue(source).test(token)
+    suspend fun test(source: AiProvider, token: String?, draftHealth: ApiHealth) {
+        val client = clients.getValue(source)
+        val health = if (token == null) client.health else draftHealth
+        health.track { client.test(token) }
+    }
 
     var enabled by mutableStateOf(configured && prefs.getBoolean("enabled", selection.personal != null))
         private set
@@ -168,11 +201,11 @@ internal class LunaAccess(
     var keyVersion by mutableIntStateOf(0)
         private set
 
-    suspend fun save(source: AiSelection, token: String, enable: Boolean, choice: LunaLanguage, suggest: Boolean, saveNotes: Boolean) {
+    suspend fun save(source: AiSelection, token: String, enable: Boolean, choice: LunaLanguage, suggest: Boolean, saveNotes: Boolean, tested: ApiStatus = ApiStatus.Unverified) {
         if (token.isNotEmpty()) {
             val provider = requireNotNull(source.personal)
             withContext(Dispatchers.IO) { keys.getValue(provider).save(token) }
-            clients[provider] = personalClient(provider)
+            replaceClient(provider, tested)
             saved = saved + provider
         }
         if (source != selection || token.isNotEmpty()) keyVersion++
@@ -192,7 +225,7 @@ internal class LunaAccess(
 
     suspend fun forget(source: AiProvider) {
         withContext(Dispatchers.IO) { keys.getValue(source).remove() }
-        clients[source] = personalClient(source)
+        replaceClient(source, ApiStatus.Unverified)
         saved = saved - source
         if (source == selection.personal) {
             enabled = false
@@ -204,10 +237,16 @@ internal class LunaAccess(
 
 @Composable
 internal fun ApiStatusLabel(
-    label: String, active: Boolean, style: TextStyle, modifier: Modifier = Modifier,
+    label: String, state: ApiStatus, style: TextStyle, modifier: Modifier = Modifier,
     color: Color = Color.Unspecified
 ) {
-    val status = LocalUi.current(if (active) R.string.ai_on else R.string.ai_off)
+    val status = LocalUi.current(when (state) {
+        ApiStatus.Off -> R.string.ai_off
+        ApiStatus.Unverified -> R.string.api_unverified
+        ApiStatus.Ready -> R.string.ai_on
+        ApiStatus.Problem -> R.string.api_problem
+        ApiStatus.Rejected -> R.string.api_denied
+    })
     Row(
         modifier.semantics(mergeDescendants = true) { stateDescription = status },
         verticalAlignment = Alignment.CenterVertically,
@@ -215,13 +254,27 @@ internal fun ApiStatusLabel(
     ) {
         Text(label, Modifier.weight(1f, fill = false),
             style = style, color = color, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        val light = if (active) Color(0xFF35A36C) else Color(0xFFEF4D4D)
-        Box(
-            Modifier.size(14.dp)
-                .background(light.copy(alpha = 0.1f), CircleShape)
-                .padding(4.dp)
-                .background(light, CircleShape)
+        val light = when (state) {
+            ApiStatus.Ready -> Color(0xFF35A36C)
+            ApiStatus.Problem, ApiStatus.Unverified -> Color(0xFFF4C95D)
+            ApiStatus.Off, ApiStatus.Rejected -> Color(0xFFEF4D4D)
+        }
+        val pulse = rememberInfiniteTransition(label = "API status glow")
+        val intensity by pulse.animateFloat(
+            initialValue = 0f, targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 500, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "Glow intensity"
         )
+        Box(Modifier.size(14.dp).drawBehind {
+            val core = 3.dp.toPx()
+            val progress = intensity
+            drawCircle(light.copy(alpha = 0.1f * progress),
+                radius = core + (size.minDimension / 2f - core) * progress)
+            drawCircle(light, radius = core)
+        })
     }
 }
 
@@ -251,7 +304,8 @@ internal fun LunaSettings(
     var removing by remember(selection) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val token = if (manageKey && provider != null) draft.trim() else ""
-    val active = enable && (if (provider == null) access.hosted != null else configured)
+    val draftHealth = remember(selection, token) { ApiHealth() }
+    val status = access.status(selection, enable)
     val showToggle = provider != null || access.hosted != null
     val canToggle = showToggle && !busy && (manageKey || access.configured)
     val valid = selection.canSave(token, configured)
@@ -295,12 +349,12 @@ internal fun LunaSettings(
                 GlossaMark()
                 Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                     if (provider == null && !manageKey) {
-                        ApiStatusLabel(selection.label, active, type.titleMedium.copy(fontWeight = FontWeight.SemiBold))
+                        ApiStatusLabel(selection.label, status, type.titleMedium.copy(fontWeight = FontWeight.SemiBold))
                     } else {
                         Text(ui(R.string.ai_name), style = type.titleMedium, fontWeight = FontWeight.SemiBold)
                     }
                     if (provider != null && !manageKey) {
-                        ApiStatusLabel(provider.label, active, type.bodySmall, color = colors.onSurfaceVariant)
+                        ApiStatusLabel(provider.label, status, type.bodySmall, color = colors.onSurfaceVariant)
                     } else {
                         Text(provider?.label ?: ui(if (access.hasEndpoint) R.string.glossa_service else R.string.glossa_soon),
                             style = type.bodySmall, color = colors.onSurfaceVariant)
@@ -446,7 +500,7 @@ internal fun LunaSettings(
                         TextButton(enabled = valid && !busy, onClick = {
                             removing = false
                             runAction(failure = null) {
-                                access.test(provider, token.ifEmpty { null })
+                                access.test(provider, token.ifEmpty { null }, draftHealth)
                                 notice = ui(R.string.verify_success)
                             }
                         }) { Text(ui(R.string.test_key), color = colors.onSurface.copy(alpha = if (valid && !busy) 1f else 0.38f)) }
@@ -478,7 +532,7 @@ internal fun LunaSettings(
             Button(
                 enabled = !busy && (!manageKey || valid),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.onSurface, contentColor = colors.surface),
-                onClick = { runAction { access.save(selection, token, enable, language, suggest, autoNotes); dismiss() } }
+                onClick = { runAction { access.save(selection, token, enable, language, suggest, autoNotes, draftHealth.status); dismiss() } }
             ) { Text(if (busy) ui(R.string.working) else ui(R.string.save)) }
         },
         dismissButton = {

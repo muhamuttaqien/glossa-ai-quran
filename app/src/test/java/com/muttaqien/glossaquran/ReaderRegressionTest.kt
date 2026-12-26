@@ -551,6 +551,16 @@ class ReaderRegressionTest {
         }
     }
 
+    @Test fun repeatHoldSelectsInfinityFromAnyCountAndTapReturnsToOne() {
+        for (count in ListenOptions.counts) {
+            val loop = ListenOptions(count, pass = count ?: 1, speed = 1.5f).repeatForever()
+            assertEquals(ListenOptions(null, 1, 1.5f), loop)
+            assertEquals(loop, loop.nextPass())
+            assertEquals(loop, loop.repeatForever())
+            assertEquals(ListenOptions(1, 1, 1.5f), loop.cycleRepeat())
+        }
+    }
+
     @Test fun listenControlsCycleWithoutChangingTheOtherSetting() {
         var options = ListenOptions(totalPlays = 3, pass = 2)
         for (speed in listOf(1.25f, 1.5f, 0.5f, 0.75f, 1f, 1.25f)) {

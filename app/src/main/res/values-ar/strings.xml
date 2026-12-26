@@ -15,6 +15,8 @@
     <string name="keep_awake">إبقاء الشاشة مضاءة أثناء القراءة</string>
     <string name="ai_on">مفعّل</string>
     <string name="ai_off">متوقف</string>
+    <string name="api_unverified">لم يتم التحقق بعد</string>
+    <string name="api_problem">مشكلة في الخدمة أو نفاد الحصة</string>
     <string name="ai_setup">لم يُضبط بعد</string>
     <string name="glossa_soon">قريبًا</string>
     <string name="glossa_limits">معاينة الحصص الأسبوعية لكل حساب</string>
@@ -142,7 +144,6 @@
     <string name="indonesian">الإندونيسية</string>
     <string name="both_languages">الإنجليزية والإندونيسية</string>
     <string name="reader_mushaf">المصحف</string>
-    <string name="reader_verses">الآيات</string>
     <string name="translation">الترجمة</string>
     <string name="show_arabic">إظهار نص الآية</string>
     <string name="hide_arabic">إخفاء نص الآية</string>
