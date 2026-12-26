@@ -20,12 +20,12 @@ In **Translation**, read the English or Indonesian translation, or both, without
 
 ### Discover · AI Search
 
-Remember the meaning of an ayah but not its wording? Open **Search**, tap **G.**, and enter *patience during hardship*. Tap **Search** to see matching ayahs. In this example, Glossa highlights phrases in five results. Select **Al-Baqara 2:153** to read the passage in the Mushaf.
+Open **Search**, tap **G.**, and try *patience during hardship* or *knowledge urgency*. Press **Search** to explore the closest meanings first. Tap a result to read the ayah in the Mushaf.
 
-Glossa checks suggested references and Arabic excerpts against the text on your phone. If you’re offline or no suggestions can be verified, it searches locally.
+The AI interprets your phrase once. Your phone ranks all 6,236 ayahs using the bundled word glosses and prepares matches in batches of ten as you scroll. The count includes all qualifying results. Scrolling uses no extra AI requests. Offline searches use local word and phrase matching.
 
 <p align="center">
-  <a href="preview/glossa-quran-v1.8.6-preview.png"><img src="preview/glossa-quran-v1.8.6-preview.png" width="680" alt="Glossa AI v1.8.6 in light and dark mode. AI Search highlights five matching verses for patience during hardship."></a>
+  <a href="preview/glossa-quran-v1.8.6-preview.png"><img src="preview/glossa-quran-v1.8.6-preview.png" width="680" alt="Glossa AI v1.8.6 in light and dark mode. AI Search highlights matching verses for patience during hardship."></a>
 </p>
 
 ### Understand · Ayah Chat

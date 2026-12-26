@@ -59,12 +59,13 @@ function fixture(options = {}) {
     now: () => new Date('2026-12-25T10:00:00Z'),
     generate: async (...args) => { calls.push(args); return {}; }, ...options
   });
-  async function run(feature, body = {}, token = 'test', id = randomUUID(), zone) {
+  async function run(feature, body = {}, token = 'test', id = randomUUID(), zone, searchMode) {
     const req = Readable.from([Buffer.from(JSON.stringify(body))]);
     req.url = '/v1/' + feature;
     req.method = feature === 'usage' ? 'GET' : 'POST';
     req.headers = { authorization: token && 'Bearer ' + token, 'content-type': 'application/json', 'idempotency-key': id };
     if (zone) req.headers['x-time-zone'] = zone;
+    if (searchMode) req.headers['x-glossa-search'] = searchMode;
     const reply = {};
     await serve(req, {
       writeHead(status, headers) { reply.status = status; assert.equal(headers['cache-control'], 'no-store'); },
@@ -244,6 +245,47 @@ test('fixed provider request, no automatic retry or incomplete output', async ()
   assert.deepEqual(await provider('search', request), { matches: [] });
   await assert.rejects(provider('search', request), /Incomplete/);
   assert.equal(count, 2);
+});
+
+test('concept mode makes one query-only call and returns no verses or chat context', async () => {
+  const query = 'knowledge urgency';
+  const plan = { intent: 'importance of seeking knowledge', primary_concepts: ['increase knowledge'],
+    secondary_concepts: ['teaching'], related_concepts: ['understanding'] };
+  const calls = [];
+  const generate = openAI('dummy', book, async (_, options) => {
+    calls.push(JSON.parse(options.body));
+    return Response.json({ status: 'completed', output: [{ type: 'message',
+      content: [{ type: 'output_text', text: JSON.stringify(plan) }] }] });
+  });
+  const { run } = fixture({ index: undefined, generate });
+  const reply = await run('search', { query }, 'test', randomUUID(), 'UTC', 'concepts-v1');
+  assert.equal(reply.status, 200);
+  assert.deepEqual(reply.body.result, plan);
+  assert.equal(reply.body.usage.remaining.search, 49);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].input, query);
+  const schema = calls[0].text.format.schema;
+  assert.deepEqual(schema.required, Object.keys(plan));
+  assert.equal(schema.properties.primary_concepts.maxItems, 6);
+  assert.equal(schema.additionalProperties, false);
+  assert.match(calls[0].instructions, /Never output verse numbers/);
+  assert.equal(prepare(book, 'search', search).schema.properties.matches.maxItems, 5);
+});
+
+test('rejects malformed or partial search plans, accepts an explicit miss', async () => {
+  const request = prepare(book, 'search', search, true);
+  const miss = { intent: '', primary_concepts: [], secondary_concepts: [], related_concepts: [] };
+  const respond = (result, status = 'completed') => openAI('dummy', book, async () =>
+    Response.json({ status, output: [{ type: 'message',
+      content: [{ type: 'output_text', text: JSON.stringify(result) }] }] }))('search', request);
+  assert.deepEqual(await respond(miss), miss);
+  await assert.rejects(respond(miss, 'incomplete'), /Incomplete/);
+  for (const bad of [{ ...miss, matches: [] }, { ...miss, intent: 'patience' },
+    { ...miss, related_concepts: ['unrelated'] }, { ...miss, primary_concepts: [false] },
+    { ...miss, intent: 'test', primary_concepts: Array(7).fill('test') },
+    { ...miss, intent: 'test', primary_concepts: ['x'.repeat(65)] }]) {
+    await assert.rejects(respond(bad), /Invalid search plan/);
+  }
 });
 
 test('paraphrase search keeps usable references from a mixed response in ranked order', async () => {
