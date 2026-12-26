@@ -30,7 +30,7 @@
     <string name="glossa_service_limit">Kuota bersama pekan ini habis.</string>
     <string name="glossa_remaining">Sisa kuota pekan ini</string>
     <string name="glossa_balance">\u2066%1$d/%2$d\u2069</string>
-    <string name="glossa_privacy">Glossa meneruskan pencarian atau rujukan ayat, pertanyaan, dan percakapan terbaru ke OpenAI.</string>
+    <string name="glossa_privacy">Glossa meneruskan pencarian atau rujukan ayat, pertanyaan, dan percakapan terbaru ke server khusus kami.</string>
     <string name="google_sign_in">Masuk dengan Google</string>
     <string name="google_sign_out">Keluar</string>
     <string name="google_sign_in_failed">Gagal masuk. Periksa koneksi dan akun Google Anda, lalu coba lagi.</string>
