@@ -10,6 +10,8 @@ A fresh launch opens with a 6.5-second ta’awudh by Mishary Al-Afasy, bundled f
 
 The five-step tour covers the reader, Ayah of the Day, AI Search, Ayah Chat and Notes. Replay it from **Settings → About Glossa AI → Glossa AI tour**.
 
+Tap **Start reading** to open Al-Fatihah 1:1. Once you open the Mushaf, **Continue reading** takes you back to your saved ayah.
+
 ## Three ways to use Glossa AI
 
 *Select a preview to enlarge it. These interface mockups include an illustrative conversation.*

@@ -4,6 +4,15 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
+internal data class ReadingTarget(val surah: Surah, val ayah: Int, val titleRes: Int)
+
+// The index has loaded all 114 surahs. A saved 1:1 is already a reading position.
+internal fun readingTarget(surahs: List<Surah>, lastRead: VerseReference): ReadingTarget {
+    val saved = surahs.getOrNull(lastRead.surah - 1)
+        ?: return ReadingTarget(surahs.first(), 1, R.string.start_reading)
+    return ReadingTarget(saved, lastRead.ayah.coerceIn(1, saved.ayahCount), R.string.continue_reading)
+}
+
 internal fun String.searchKey(): String = buildString(length) {
     for (c in this@searchKey.trim()) when {
         c < '\u0080' -> append(c.lowercaseChar())

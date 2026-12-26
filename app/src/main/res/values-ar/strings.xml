@@ -61,6 +61,7 @@
     <string name="surah_tab">السور</string>
     <string name="juz_tab">الأجزاء</string>
     <string name="library_tab">المكتبة</string>
+    <string name="start_reading">ابدأ القراءة</string>
     <string name="continue_reading">متابعة القراءة</string>
     <string name="daily_ayah">آية اليوم</string>
     <string name="daily_question">ما الرسالة الأساسية لهذه الآية، وما علاقتها بموضوع %1$s؟</string>
