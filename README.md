@@ -2,25 +2,17 @@
 
 **v1.8.6 · Android 8.0+ · Kotlin and Jetpack Compose**
 
-Read the 604-page Madinah Mushaf in Uthmani script, following the Hafs reading from Asim. Search for an ayah from memory, explore its Arabic grammar, or reflect on a daily verse. Pages 1–3 and Al-Fatihah audio for all six reciters are included. After the opening, the app queues the remaining pages and both translations over Wi-Fi. Choose individual five-juz packs in **Settings → Reading → Offline Mushaf**. You can also connect your preferred AI provider.
+Read the 604-page Madinah Mushaf in Uthmani script, following the Hafs reading from Asim. Find an ayah by meaning, study its Arabic word by word, or listen to one of six reciters.
 
-[Reader guide](docs/reader.md) · [AI setup](#choose-an-ai-provider) · [v1.8.6 previews](#three-ways-to-use-glossa-ai) · [Credits](#credits) · [Build and test](#build-and-test)
-
-A fresh launch opens with a 6.5-second ta’awudh by Mishary Al-Afasy, bundled for offline playback. Returning to the app or opening a daily notification skips the introduction.
-
-The five-step tour covers the reader, Ayah of the Day, AI Search, Ayah Chat and Notes. Replay it from **Settings → About Glossa AI → Glossa AI tour**.
-
-Tap **Start reading** to open Al-Fatihah 1:1. Once you open the Mushaf, **Continue reading** takes you back to your saved ayah.
+[Reader guide](docs/reader.md) · [Previews](#three-ways-to-use-glossa-ai) · [AI setup](#choose-an-ai-provider) · [Build and test](#build-and-test) · [Credits](#credits)
 
 ## Three ways to use Glossa AI
 
-*These v1.8.6 previews show the same screen in light and dark mode. Select an image to enlarge it. The search results and conversation are examples.*
+*Select a v1.8.6 preview to enlarge it. Each shows the same example in light and dark mode.*
 
 ### Discover · AI Search
 
-Open **Search**, tap **G.**, and enter **patience during hardship**. Tap **Search** to find ayahs by meaning. In this example, five results appear, with the matching Arabic phrases highlighted. Tap **Al-Baqara 2:153** to read the ayah in the Mushaf.
-
-Glossa checks suggested verses against the Arabic text on your phone. If it can’t verify the suggestions, the connection drops, or you reach your quota, it searches your device instead.
+Open **Search**, tap **G.**, and search for *patience during hardship*. In this example, Glossa highlights matching phrases in five ayahs. Tap **Al-Baqara 2:153** to read it in the Mushaf.
 
 <p align="center">
   <a href="preview/glossa-quran-v1.8.6-preview.png"><img src="preview/glossa-quran-v1.8.6-preview.png" width="680" alt="Glossa AI v1.8.6 in light and dark mode. AI Search highlights five matching verses for patience during hardship."></a>
@@ -28,7 +20,7 @@ Glossa checks suggested verses against the Arabic text on your phone. If it can�
 
 ### Understand · Ayah Chat
 
-Press and hold an ayah, tap the panel icon, and select **Glossa AI**. In the preview, **Al-Baqara 2:8** is highlighted. Choose **What is the main message of this ayah?** or **Explain the Arabic wording.** You can edit the question before sending it.
+Press and hold an ayah, tap the panel icon, then choose **Glossa AI**. For **Al-Baqara 2:8**, try asking *What is the main message of this ayah?*
 
 <p align="center">
   <a href="preview/glossa-quran-v1.8.6-ayah.png"><img src="preview/glossa-quran-v1.8.6-ayah.png" width="680" alt="Glossa AI v1.8.6 in light and dark mode. Ayah Chat offers two starter questions for Al-Baqara 2:8."></a>
@@ -36,9 +28,7 @@ Press and hold an ayah, tap the panel icon, and select **Glossa AI**. In the pre
 
 ### Reflect · Ayah of the Day
 
-Tap the **Ayah of the Day** banner to listen and read the translation. Tap **Glossa AI** to explore the day’s topic. In this **Science** example, the conversation connects **Ar-Rahmaan 55:5** with the regular motion of the sun and moon. Select a follow-up question or write your own.
-
-Choose one of nine topics or keep **All topics** in **Settings → Reading**. You can also turn on **Daily reminder** there. Opening the daily ayah leaves your reading position unchanged.
+Tap **Ayah of the Day** to listen and read the translation. Choose **Glossa AI** to explore the daily topic, such as the motion of the sun and moon in **Ar-Rahmaan 55:5**.
 
 <p align="center">
   <a href="preview/glossa-quran-v1.8.6-daily.png"><img src="preview/glossa-quran-v1.8.6-daily.png" width="680" alt="Glossa AI v1.8.6 in light and dark mode. Ayah of the Day shows a Science conversation about Ar-Rahmaan 55:5."></a>
@@ -46,89 +36,34 @@ Choose one of nine topics or keep **All topics** in **Settings → Reading**. Yo
 
 ## Read, study, and listen
 
-- **Go to page.** In either reading tab, open **⋮ → Go to page**. Enter a page from 1 to 604 to see its first surah and ayah, or choose a surah and enter an ayah to find its page.
-- **Read offline.** A circle beside the juz number marks the current section (¼, ½, ¾, or full). A brief notice such as “Juz 2 • Hizb 1” shows the current juz and section number as you read. Enable **Volume Key Navigation** in Reading settings to slide between pages with the volume buttons. Browse by surah or juz, jump to `2:255`, or search Arabic text. In **Arabic** search, terms such as `human` and `manusia` find the same verses using a built-in index of word meanings and synonyms.
-- **Library → Bookmarks.** Tapping the bookmark icon closes the menu. Saved ayahs stay highlighted in the Mushaf and appear with a solid ribbon. Sort both Bookmarks and Notes by **Date added** (newest first) or **Location in Qur'an** (the default).
-- **Library → Notes.** Revisit AI answers grouped by ayah. Use ⋮ to edit a note directly on its card, delete it or read the ayah. The model suggests a title and decides relevance in the same response. The app saves the answer locally without your question. Turn off **Automatically save notes** in Glossa AI settings at any time. The hosted option needs a [compatible server](server/README.md).
-- **Translation** offers English, Indonesian, or both. Each offline pack includes English and Indonesian. The reader and translation search share the same files. The reader saves translations as you open each surah. Translation search and offline AI Search can use saved surahs before the full editions finish downloading.
-- **Morphology** covers 77,429 word entries across all 30 juz. Tap a word or open **Full glossary** to explore 169 grammar terms. Tap the [Basic Arabic Language banner](preview/glossa-quran-v1.8.5-preview.png) above the cards for seven short offline lessons. Swipe or tap **Next** to continue and **Done** to return to the cards. Reopening the guide starts at lesson 1 of 7.
-- Pull the ayah panel’s handle up for more space in any tab. In **Translation**, tap **Show Arabic**, then the speaker at the end of the ayah to listen and reveal the audio controls. **Play** continues through the surah. Select one of six reciters, repeat an ayah range, adjust listening speed, or download recitations over Wi-Fi for offline use. During range playback, **Pause** keeps your place. Choose **⋮ → End range** to stop playback and cancel the remaining repeats. If Wi-Fi drops, reconnect and resume to skip saved ayahs. Streaming can still use mobile data.
+- **Read** from Al-Fatihah with **Start reading**. Next time, **Continue reading** returns to your saved ayah. Use **⋮ → Go to page** to jump by page number or by surah and ayah.
+- **Study** English and Indonesian translations side by side. Tap a word in **Morphology** to explore its grammar or browse the [glossary of 169 terms](docs/reader.md#reading-and-morphology).
+- **Listen** to a surah, repeat a range of ayahs, or [download recitations](docs/reader.md#recitation) for offline listening.
+- **Save** bookmarks and notes in **Library**. Optional [daily backups](docs/reader.md#automatic-backup) keep the two latest versions on your phone.
 
-In **Settings → Appearance**, **Theme** and **App language** both default to **Auto**. Glossa follows the phone’s light or dark mode and uses its primary language when supported, falling back to English. You can set either option independently. Choose Light, Sepia or Dark for the theme and English, Arabic or Indonesian for the interface. The Qur’an translation stays separate. Headers, playback controls and system bars stay dark.
-
-Under **Settings → Library**, you can back up, restore or clear bookmarks and notes separately. Clearing a list requires confirmation and keeps your backup files intact. To enable **Automatic backup**, choose a private local folder. Glossa checks your bookmarks and notes daily and saves changes to the selected folder. If you’re using Glossa when it saves a new copy, “Backup complete” appears briefly. Glossa keeps the two most recent distinct, non-empty versions of each list as plain text. Use **Restore bookmarks** or **Restore notes** to import the corresponding file. No account or internet connection is required.
+Pages 1–3 and Al-Fatihah audio are included. Glossa downloads the remaining pages and both translations over Wi-Fi. Manage downloads in **Settings → Reading → Offline Mushaf**.
 
 ## Choose an AI provider
 
-Open **Settings → Smart Assistant → Glossa AI**. New installations default to **Glossa AI API**. Standalone builds show **Coming soon** and keep search local. The [invitation-only pilot](server/README.md) requires a Firebase build with a verified server URL. Signing in with an invited Google account activates Glossa AI API once access is confirmed.
+Reading and local search work without an AI account. For AI features, open **Settings → Smart Assistant → Glossa AI**.
 
-Each pilot account has weekly limits of 250 Ayah Chat requests, 50 Ayah of the Day requests and 50 AI searches. All accounts share a service limit of 350 requests per week. Personal quotas reset on Monday at 00:00 in the device time zone used for the first request of the week. Check your balance in **Settings → Smart Assistant → Glossa AI** without spending a request. The app distinguishes personal and shared limits. If generation fails after the server reserves a request, it still counts toward the weekly limit.
+- **Personal key** — Choose OpenAI, Anthropic, or Google. Enter your key, tap **Test key**, enable Glossa AI, and tap **Save**.
+- **Glossa AI API** — The [invitation-only pilot](server/README.md#android-connection) requires a connected build. In standalone builds, this option shows **Coming soon**.
 
-To use a personal key, select a provider below, enter your key, and tap **Test key**. Turn on Glossa AI and tap **Save**. The same selection applies to all three features.
-
-| Provider | Model | Context window (tokens) | API key |
-| --- | --- | ---: | --- |
-| OpenAI API | [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) | 1,050,000 | [OpenAI Platform](https://platform.openai.com/api-keys) |
-| Anthropic API | [Claude Haiku 5.5](https://platform.claude.com/docs/en/models/haiku-5-5/overview) | 1,000,000 | [Claude Console](https://platform.claude.com/settings/keys) |
-| Google API | [Gemini 3.5 Flash-Lite](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite) | 1,048,576 (input) | [Google AI Studio](https://aistudio.google.com/apikey) |
-
-These figures show each model’s capacity. Google lists its input limit separately from its output limit. Glossa sends only the context needed for each request. **Cost Estimation** shows sample charges in USD and IDR.
-
-### Tafsir-driven answers
-
-For Ayah Chat and Ayah of the Day, the hosted Glossa AI API uses retrieval-augmented generation (RAG). The server ranks passages from six tafsir works for the selected ayah using keyword matches and vector similarity. These passages guide the answer, and the model draws on its own knowledge to clarify wording and give examples. Retrieval runs locally on the server, with at most one GPT call per question. If a source check fails, Glossa can still show a self-contained explanation of the ayah without attaching unverified references.
-
-**Planned improvements** include matching passages to the question’s intent, expanding multilingual queries, and removing redundant excerpts. We plan to test multilingual embeddings and local reranking against a benchmark of answer accuracy, source relevance, latency, and token use.
-
-### What context does Glossa AI use?
-
-- **Ayah Chat** uses your question, up to four recent exchanges, and the Arabic text and reference of the selected ayah. It includes up to two ayahs on each side within the same surah. For example, a question about **2:22** uses **2:20–24**. Personal providers also receive available translations and word notes.
-- **Tafsir sources** are described under **Tafsir references** in the main Glossa AI settings. In chat settings, expand **Sources for the last answer** to read the passages used. Personal API connections and AI Search do not use this index.
-- **Explain the Arabic wording** uses the Arabic verses without translations, word meanings or chat history. Personal providers also receive grammar notes.
-- **Ayah of the Day** uses the same context as Ayah Chat and starts with a question about the daily topic. Starter questions follow the selected reply language. In **Auto**, they use the app language.
-- **AI Search** sends a description of up to 240 characters without chat history or verse notes. The app resolves verse references locally and reuses up to 32 cached results per provider during the session.
-
-Each API key is encrypted separately on the device. Only the selected provider receives new AI requests.
-
-Review the [privacy and usage notes](docs/reader.md#glossa-ai-for-personal-use) before connecting a provider. Check AI explanations against trusted sources. A matching quote confirms the passage exists. Its interpretation can still be wrong.
+Review [what Glossa shares with your provider](docs/reader.md#glossa-ai-for-personal-use) before connecting. Check AI explanations against trusted sources.
 
 ## Build and test
 
-The Android application ID and namespace are `com.muttaqien.glossaquran`. This build installs alongside earlier test builds that used a different ID. Before removing the old app, export bookmarks under **Settings → Library**, restore them in the new app and verify the list. Configure personal API keys and download offline audio again on the new installation.
-
-Use Android Studio with JDK 17 and Android SDK 35. Run `app` in Android Studio or build from the repository root.
+Use JDK 17 and Android SDK 35. The first build needs internet access. Run the following command from the repository root.
 
 ```sh
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
-Google sign-in is optional. To build with Firebase Authentication, register the signing certificate’s SHA-1, enable Google sign-in and put the refreshed Android configuration for the Glossa project in `app/google-services.json` before Gradle sync. Keep that file local. Without it, the app builds without the Firebase SDK or Google sign-in. Firestore quota access stays on the server. For the invitation-only Jakarta pilot, save the verified service URL on one line in `glossa-api-url.local` at the project root and rebuild. Both local configuration files are ignored by Git.
-
-Find the debug APK in `app/build/outputs/apk/debug/`.
-
-The first build with assets needs internet access to fetch seven Al-Fatihah ayahs for each of six reciters from EveryAyah. Gradle verifies the 42 recordings against `tools/fatihah.sha256` and caches them in the Gradle user home. Review the recording permissions before distributing an APK.
-
-### Mushaf page packs
-
-Gradle bundles the first three pages and a pinned manifest. The reader downloads the remaining 601 pages from [GitHub Releases](https://github.com/muhamuttaqien/glossa-ai-quran/releases/tag/mushaf-2600-v1) in 20 packs (about 218 MB total). The six five-juz choices reuse these ZIPs, including any shared boundary files. Updates from the full APK also need this download. The app checks SHA-256 before saving each pack and verifies each PNG when opening it. Pages are read directly from the ZIPs in private storage.
-
-To reproduce the release locally, run `python3 tools/mushaf_release.py build` with Python 3.10 or newer. Under `build/mushaf-delivery/`, `assets/` contains pages 1–3, the manifest, all reading maps and the other offline data. Only `release/` is intended for [GitHub Releases](https://github.com/muhamuttaqien/glossa-ai-quran/releases/tag/mushaf-2600-v1). It contains the manifest and 20 ZIP files for pages 4–604.
-
-To verify a download against the checksum in this checkout and the original artwork, run `python3 tools/mushaf_release.py verify --directory /path/to/downloads` in the repository. Use a directory containing just those 21 files. Future artwork or map changes require a new data version.
+See the [build guide](docs/build.md) for Firebase setup, the debug APK, and Mushaf page packs.
 
 ## Credits
 
-Thank you to the publishers, translators, reciters, researchers, and developers whose work makes Glossa AI possible.
+Thank you to the King Fahd Glorious Quran Printing Complex, [Quran.com](https://github.com/quran/quran.com-images), [AlQuran Cloud](https://alquran.cloud/api), [EveryAyah](https://everyayah.com/data/), and the translators, reciters, and researchers whose work supports Glossa.
 
-| Feature | Sources and contributors |
-| --- | --- |
-| Arabic text and font | King Fahd Glorious Quran Printing Complex, [QPC Hafs v22](https://github.com/nuqayah/qpc-fonts/tree/8a4f39d563ea69c994416a1692827e38156c548d/text-mushafs/UthmanicHafs_V22) via Nuqayah. |
-| Madinah Mushaf | [Quran.com’s image generator](https://github.com/quran/quran.com-images) produced all 604 pages and their ayah coordinates. Earlier versions used [Miftah Fentaw’s Quran Images](https://github.com/Miftah-Fentaw/Quran-Images). |
-| Navigation | Glossa uses [Quran Touch](https://qurantouch.com/juz/) for juz boundaries and checks page references against a map adapted from [GitCreativeCode’s quran-ayah-coords](https://github.com/GitCreativeCode/quran-ayah-coords). |
-| Translations and surah details | [AlQuran Cloud](https://alquran.cloud/api) provides the surah index, Saheeh International’s English translation (`en.sahih`), and the Indonesian edition (`id.indonesian`). |
-| Opening | Mishary Al-Afasy, ta’awudh (6.5-second, noise-reduced MP3 supplied for Glossa). |
-| Recitation | [EveryAyah](https://everyayah.com/data/) hosts recordings by Abdurrahman As-Sudais, Abu Bakr Ash-Shatri, Hani Ar-Rifai, Maher Al Muaiqly, Mishary Al-Afasy, and Saad Al-Ghamdi. |
-| Morphology | Glossa’s study notes draw on [Tanzil’s Uthmani text](https://tanzil.net/), the [Quranic Arabic Corpus](https://corpus.quran.com/download/) by Kais Dukes and contributors, and [MASAQ v6](https://doi.org/10.17632/9yvrzxktmr.6) by Majdi Sawalha and colleagues. |
-| Word meanings and search | Glossa adapted the Indonesian word glosses from [Sadman Samee’s SadaqaWorks project](https://github.com/SadaqaWorks/Word-By-Word-Quran-Android/tree/b56b5fa05ea061ecea3f9058e86763b3f8601dcc). |
-
-See [Sources and permissions](docs/sources.md) for details on adaptations and licensing. Some study materials carry noncommercial restrictions.
+See [all contributors, sources, and permissions](docs/sources.md). Some study materials carry noncommercial restrictions.
