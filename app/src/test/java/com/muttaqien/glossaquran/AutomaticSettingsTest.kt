@@ -101,11 +101,11 @@ class AutomaticSettingsTest {
 
     @Test fun automatedFilesRoundTripUsingManualRestore() = runBlocking {
         val folder = Folder(temp.root)
-        assertTrue(folder.bookmarks("1:3", "1:1"))
+        assertEquals(BackupResult.Saved, folder.bookmarks("1:3", "1:1"))
         val bookmarks = folder.read(folder.history.first().uri).use { BookmarkBackup.read(it, chapters) }
         assertEquals(listOf("1:3", "1:1"), bookmarks.toList())
         val note = StudyNote(VerseReference(1, 1), "Reflection", "Catatan pribadi\nملاحظة")
-        assertTrue(folder.save { NotesBackup.write(it, sequenceOf(note)) })
+        assertEquals(BackupResult.Saved, folder.save { NotesBackup.write(it, sequenceOf(note)) })
         val restored = mutableListOf<StudyNote>()
         folder.read(folder.history.first().uri).use { NotesBackup.read(it, chapters, restored::add) }
         assertEquals(listOf(note), restored)
@@ -115,17 +115,35 @@ class AutomaticSettingsTest {
     @Test fun emptyAndUnchangedExportsDoNotAgeOutUsefulCopies() = runBlocking {
         val folder = Folder(temp.root)
         folder.files["manual.txt"] = "manual".toByteArray()
-        folder.bookmarks("1:1")
+        assertEquals(BackupResult.Saved, folder.bookmarks("1:1"))
         val first = folder.history.single()
-        folder.bookmarks("1:1")
-        assertFalse(folder.bookmarks())
-        assertFalse(folder.save { NotesBackup.write(it, emptySequence()) })
+        assertEquals(BackupResult.Unchanged, folder.bookmarks("1:1"))
+        assertEquals(BackupResult.Empty, folder.bookmarks())
+        assertEquals(BackupResult.Empty, folder.save { NotesBackup.write(it, emptySequence()) })
         assertEquals(listOf(first), folder.history)
-        folder.bookmarks("1:2")
+        assertEquals(BackupResult.Saved, folder.bookmarks("1:2"))
         folder.bookmarks("1:3")
         assertEquals(2, folder.history.size)
         assertFalse(first.uri in folder.files)
         assertEquals(folder.history.map { it.uri }.toSet() + "manual.txt", folder.files.keys)
+    }
+
+    @Test fun onlyNewCopiesTriggerACompletionForTheWholeBackup() {
+        val empty = BackupResult.Empty
+        val unchanged = BackupResult.Unchanged
+        val saved = BackupResult.Saved
+        assertFalse(LibraryBackupResult(empty, empty).hadData)
+        for (bookmarks in listOf(empty, unchanged)) {
+            for (notes in listOf(empty, unchanged)) {
+                assertFalse(LibraryBackupResult(bookmarks, notes).savedNewCopy)
+            }
+            assertTrue(LibraryBackupResult(bookmarks, unchanged).hadData)
+            assertTrue(LibraryBackupResult(unchanged, bookmarks).hadData)
+        }
+        for (other in BackupResult.entries) {
+            assertTrue(LibraryBackupResult(saved, other).savedNewCopy)
+            assertTrue(LibraryBackupResult(other, saved).savedNewCopy)
+        }
     }
 
     @Test fun truncatedWriteLostPermissionAndFailedExportPreservePreviousFiles() = runBlocking {
@@ -150,11 +168,11 @@ class AutomaticSettingsTest {
         folder.bookmarks("1:2")
         val edited = folder.history.first()
         folder.files[edited.uri] = "edited".toByteArray()
-        folder.bookmarks("1:3")
+        assertEquals(BackupResult.Saved, folder.bookmarks("1:3"))
         assertEquals(good, folder.history.last())
         assertEquals("edited", folder.files[edited.uri]!!.decodeToString())
         folder.files.remove(folder.history.first().uri)
-        folder.bookmarks("1:3")
+        assertEquals(BackupResult.Saved, folder.bookmarks("1:3"))
         assertEquals(good, folder.history.last())
         assertTrue(folder.history.all { it.uri in folder.files })
     }

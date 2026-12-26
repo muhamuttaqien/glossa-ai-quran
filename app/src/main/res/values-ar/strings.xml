@@ -45,7 +45,7 @@
     <string name="cost_rate">سعر الصرف المرجعي · دولار واحد = %1$,d روبية إندونيسية (23 ديسمبر 2026)</string>
     <string name="assistant">المساعد الذكي</string>
     <string name="about">حول Glossa AI</string>
-    <string name="about_body">اقرأ مصحف المدينة واستمع إلى التلاوات وتدبّر القرآن مع Glossa AI. ابحث بالمعنى، واسأل عن الآيات، وراجع ملاحظاتك في المكتبة.</string>
+    <string name="about_body">Glossa AI Qur\'an — اكتشف القرآن وافهمه وتدبّره.</string>
     <string name="github_unavailable">تعذّر فتح GitHub. تأكد من توفر متصفح.</string>
     <string name="version">الإصدار %1$s</string>
     <string name="release_date">صدر في ١ رمضان ١٤٤٨ هـ (إن شاء الله)</string>
@@ -270,6 +270,7 @@
     <string name="auto_backup_hint">ينسخ التطبيق التغييرات في العلامات والملاحظات احتياطيًا كل يوم ويحتفظ بآخر نسختين على هاتفك.</string>
     <string name="backup_folder">مجلد النسخ الاحتياطي</string>
     <string name="backup_pending">تمت جدولة أول نسخة احتياطية</string>
+    <string name="backup_complete">اكتمل النسخ الاحتياطي</string>
     <string name="backup_empty">لا توجد علامات أو ملاحظات لنسخها احتياطيًا بعد.</string>
     <string name="backup_verified">آخر تحقق في %1$s</string>
     <string name="backup_problem">تعذّر النسخ الاحتياطي. تحقّق من المساحة المتاحة وأعد اختيار المجلد.</string>

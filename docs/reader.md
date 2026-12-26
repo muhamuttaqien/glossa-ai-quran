@@ -84,6 +84,8 @@ The reader handles orientation and window size changes in place so the active pa
 
 Under **Settings → Library**, turn on **Automatic backup** and select a private folder on your phone. Canceling the picker leaves the previous setting unchanged. The first check is queued immediately. Glossa checks for changes daily, including for existing backups previously set to weekly or monthly. Android may defer work to save battery. Glossa checks for overdue backups when you reopen it.
 
+If you’re using Glossa when an automatic backup saves and verifies a new copy, “Backup complete” appears briefly in the same position as the Juz and Hizb notices. You see one message even when both lists change. Checks that find no changes and backups that finish in the background stay silent.
+
 Bookmarks and notes are saved in separate dated text files. Unchanged or empty lists leave the last successful copies intact. Glossa verifies new files before rotating the two most recent versions of each list. To recover data, select **Restore bookmarks** or **Restore notes** and choose the corresponding file. Keep the folder private, as anyone with access can read it. Backups stay in that folder when you disable the schedule. Copy them elsewhere before replacing or resetting your phone.
 
 ## Bookmark files

@@ -45,7 +45,7 @@
     <string name="cost_rate">Kurs acuan · USD 1 = IDR %1$,d (23 Des 2026)</string>
     <string name="assistant">Asisten Cerdas</string>
     <string name="about">Tentang Glossa AI</string>
-    <string name="about_body">Baca Mushaf Madinah, dengarkan tilawah, dan pelajari Al-Qur’an bersama Glossa AI. Cari ayat berdasarkan makna, ajukan pertanyaan, dan baca kembali catatan di Pustaka.</string>
+    <string name="about_body">Glossa AI Qur\'an — Jelajahi, pahami, dan renungkan Al-Qur’an.</string>
     <string name="github_unavailable">GitHub tidak dapat dibuka. Pastikan peramban tersedia.</string>
     <string name="version">Versi %1$s</string>
     <string name="release_date">Dirilis pada 1 Ramadan 1448 H (Insya Allah)</string>
@@ -270,6 +270,7 @@
     <string name="auto_backup_hint">Glossa mencadangkan perubahan pada penanda dan catatan setiap hari serta menyimpan dua versi terbaru di ponsel Anda.</string>
     <string name="backup_folder">Folder cadangan</string>
     <string name="backup_pending">Cadangan pertama sudah dijadwalkan</string>
+    <string name="backup_complete">Pencadangan selesai</string>
     <string name="backup_empty">Belum ada penanda atau catatan untuk dicadangkan.</string>
     <string name="backup_verified">Terakhir diperiksa pada %1$s</string>
     <string name="backup_problem">Pencadangan gagal. Periksa ruang penyimpanan dan pilih ulang folder.</string>
