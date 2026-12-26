@@ -13,8 +13,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.time.format.DateTimeFormatter
@@ -81,8 +84,9 @@ internal fun AutomaticBackupSetting() {
         SettingSwitch(enabled, !busy)
     }
     if (enabled) {
-        ChoiceRow(ui(R.string.backup_frequency), BackupFrequency.entries, plan.frequency,
-            { ui(it.label) }, { update { backup.changeFrequency(it) } }, enabled = !busy)
+        BackupFrequencyMenu(plan.frequency, enabled = !busy) { frequency ->
+            update { backup.changeFrequency(frequency) }
+        }
         Row(Modifier.fillMaxWidth().clickable(enabled = !busy, role = Role.Button, onClick = ::chooseFolder)
             .heightIn(min = 48.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(end = 12.dp)) {
@@ -105,5 +109,36 @@ internal fun AutomaticBackupSetting() {
     }
     if (error || plan.failed) {
         Text(ui(R.string.backup_problem), Modifier.padding(bottom = 12.dp), style = type.bodySmall, color = colors.error)
+    }
+}
+
+@Composable
+private fun BackupFrequencyMenu(current: BackupFrequency, enabled: Boolean, onChange: (BackupFrequency) -> Unit) {
+    val ui = LocalUi.current
+    var expanded by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth()
+            .clickable(enabled = enabled, role = Role.DropdownList) { expanded = true }
+            .semantics { stateDescription = ui(if (expanded) R.string.expanded else R.string.collapsed) }
+            .heightIn(min = 48.dp).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(ui(R.string.backup_frequency), Modifier.weight(1f).padding(end = 12.dp),
+            style = MaterialTheme.typography.titleSmall)
+        Box {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(ui(current.label), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                DisclosureArrow(Modifier.rotate(if (expanded) 180f else 0f))
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                BackupFrequency.entries.forEach { option ->
+                    ChoiceMenuItem(option == current, text = { Text(ui(option.label)) }) {
+                        expanded = false
+                        if (option != current) onChange(option)
+                    }
+                }
+            }
+        }
     }
 }
