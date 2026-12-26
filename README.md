@@ -71,7 +71,7 @@ Pages 1–3 and the full recitation of Al-Fatihah by all six reciters are includ
 
 ## Choose an AI provider
 
-Reading, local search, and grammar study work without an AI account. To connect a provider, open **Settings → Smart Assistant → Glossa AI**. Green indicates a successful request. Yellow means the current session is unverified, a request failed temporarily, or a quota was reached. Red means the provider is off, not configured, or access was denied. The indicator uses existing requests and key tests without background polling.
+Reading, local search, and grammar study work without an AI account. To connect a provider, open **Settings → Smart Assistant → Glossa AI**. Green indicates a successful request. Yellow means there is no result yet, a request failed temporarily, or a quota was reached. Red means the provider is off, not configured, or access was denied. The app restores the last result for each personal provider or signed-in Glossa account on launch. Replacing a key resets its status unless you tested the new key. Only existing requests and key tests update the indicator.
 
 - **Personal API key** — Choose OpenAI, Anthropic, or Google. Enter your key, tap **Test key**, enable Glossa AI, and tap **Save**. You can also choose a reply language and turn off automatic note saving.
 - **Glossa AI API** — The [invitation-only pilot](server/README.md#android-connection) requires a connected build. Sign in with an invited Google account. In standalone builds, this option shows **Coming soon** and search stays local.

@@ -681,4 +681,36 @@ class AiProviderTest {
         assertEquals(ApiStatus.Ready, other.status)
         assertEquals(ApiStatus.Rejected, client.health.status)
     }
+
+    @Test fun apiResultsSurviveReopeningAndRemainIndependent() {
+        val saved = mutableMapOf<String, String?>()
+        fun open(scope: String) = ApiHealth().apply { attach(saved[scope]) { saved[scope] = it } }
+        val first = open("account-a")
+        first.complete(null)
+        open("account-b").complete(java.net.SocketTimeoutException())
+        open("personal").complete(LunaFailure(UiMessage(R.string.api_key_rejected)))
+        assertEquals(ApiStatus.Ready, open("account-a").status)
+        assertEquals(ApiStatus.Problem, open("account-b").status)
+        assertEquals(ApiStatus.Rejected, open("personal").status)
+        assertEquals(ApiStatus.Unverified, open("new").status)
+        first.complete(kotlinx.coroutines.CancellationException())
+        assertEquals(ApiStatus.Ready, open("account-a").status)
+    }
+
+    @Test fun replacingCredentialsDiscardsOldStatusAndIgnoresLateResults() {
+        var saved: String? = "Ready"
+        fun open() = ApiHealth().apply { attach(saved) { saved = it } }
+        val old = open()
+        old.detach()
+        val replacement = open()
+        replacement.record(ApiStatus.Unverified)
+        old.complete(null)
+        assertNull(saved)
+        assertEquals(ApiStatus.Unverified, open().status)
+        replacement.record(ApiStatus.Ready)
+        old.complete(java.io.IOException())
+        assertEquals(ApiStatus.Ready, open().status)
+        saved = "obsolete"
+        assertEquals(ApiStatus.Unverified, open().status)
+    }
 }
