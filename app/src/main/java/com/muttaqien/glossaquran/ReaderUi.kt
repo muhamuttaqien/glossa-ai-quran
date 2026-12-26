@@ -3,6 +3,7 @@ package com.muttaqien.glossaquran
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -26,6 +27,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -103,9 +105,14 @@ internal fun DisclosureArrow(modifier: Modifier = Modifier, tint: Color = Materi
 }
 
 @Composable
-internal fun ChoiceMenuItem(active: Boolean, text: @Composable () -> Unit, onClick: () -> Unit) {
+internal fun ChoiceMenuItem(
+    active: Boolean, text: @Composable () -> Unit,
+    contentPadding: PaddingValues = MenuDefaults.DropdownMenuItemContentPadding,
+    onClick: () -> Unit
+) {
     DropdownMenuItem(
         text = text,
+        contentPadding = contentPadding,
         modifier = Modifier.semantics { selected = active },
         trailingIcon = {
             if (active) Icon(Icons.Filled.Check, null, Modifier.size(18.dp), MaterialTheme.colorScheme.primary)
