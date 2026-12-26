@@ -8,7 +8,7 @@
     <string name="sepia_theme">ورقي</string>
     <string name="dark_theme">داكن</string>
     <string name="app_language">لغة التطبيق</string>
-    <string name="language_hint">يمكنك اختيار الترجمة بشكل مستقل من قائمة القراءة.</string>
+    <string name="language_hint">يتبع الوضع التلقائي إعدادات هاتفك. إذا لم تكن لغة الهاتف مدعومة، يستخدم التطبيق الإنجليزية. يمكنك اختيار الترجمة بشكل مستقل من قائمة القراءة.</string>
     <string name="reading">القراءة</string>
     <string name="volume_nav">التنقل بأزرار الصوت</string>
     <string name="volume_nav_hint">اضغط زر خفض الصوت للتقدم وزر رفع الصوت للرجوع. أثناء التلاوة يتحكم الزران بمستوى الصوت.</string>

@@ -8,7 +8,7 @@
     <string name="sepia_theme">Sepia</string>
     <string name="dark_theme">Gelap</string>
     <string name="app_language">Bahasa aplikasi</string>
-    <string name="language_hint">Pilih terjemahan secara terpisah di menu baca.</string>
+    <string name="language_hint">Otomatis mengikuti pengaturan HP. Jika bahasa HP belum didukung, Glossa memakai bahasa Inggris. Pilih terjemahan secara terpisah di menu baca.</string>
     <string name="reading">Membaca</string>
     <string name="volume_nav">Navigasi Tombol Volume</string>
     <string name="volume_nav_hint">Tekan volume turun untuk maju dan volume naik untuk kembali. Saat audio diputar, tombol mengatur suara.</string>
