@@ -46,6 +46,7 @@ Turn on **Daily reminder** in **Settings → Reading** and choose a local time (
 
 ## Read, study, and listen
 
+- **Go to page.** In either reading tab, open **⋮ → Go to page**. Enter a page from 1 to 604 to see its first surah and ayah, or choose a surah and enter an ayah to find its page.
 - **Read offline.** A circle beside the juz number marks the current section (¼, ½, ¾, or full). A brief notice such as “Juz 2 • Hizb 1” shows the current juz and section number as you read. Enable **Volume Key Navigation** in Reading settings to slide between pages with the volume buttons. Browse by surah or juz, jump to `2:255`, or search Arabic text. In **Arabic** search, terms such as `human` and `manusia` find the same verses using a built-in index of word meanings and synonyms.
 - **Library → Bookmarks.** Tapping the bookmark icon closes the menu. Saved ayahs stay highlighted in the Mushaf and appear with a solid ribbon. Sort both Bookmarks and Notes by **Date added** (newest first) or **Location in Qur'an** (the default).
 - **Library → Notes.** Revisit AI answers grouped by ayah. Use ⋮ to edit a note directly on its card, delete it or read the ayah. The model suggests a title and decides relevance in the same response. The app saves the answer locally without your question. Turn off **Automatically save notes** in Glossa AI settings at any time. The hosted option needs a [compatible server](server/README.md).

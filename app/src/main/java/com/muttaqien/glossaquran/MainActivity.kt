@@ -402,6 +402,7 @@ private fun QuranApp(
         onDispose { unsubscribe?.invoke() }
     }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showPageJump by rememberSaveable { mutableStateOf(false) }
     // Only a launcher start can schedule the tour. A reminder takes priority.
     var showTour by rememberSaveable {
         mutableStateOf(opening != null && !preferences.getBoolean("tour_seen", false))
@@ -651,7 +652,7 @@ private fun QuranApp(
         }
         pageTranslations = cards
     }
-    LaunchedEffect(currentPage, pageTranslations) {
+    LaunchedEffect(currentPage, pageTranslations, openRevision) {
         if (pageTranslations.isNotEmpty()) {
             val index = pageTranslations.map { it.reference }.translationStart(lastRead, pageTranslationError != null)
             verseListState.scrollToItem(index)
@@ -810,6 +811,7 @@ private fun QuranApp(
 
     fun backToIndex() {
         stopPlayback()
+        showPageJump = false
         rangeSurah = null
         selected = null
         focusedAyah = null
@@ -836,7 +838,7 @@ private fun QuranApp(
     // Retain complete results only for the current search, including a visit to the reader.
     val searchResults = remember(searchInput, language, luna.keyVersion, luna.enabled) { SearchResults() }
     val reading = selected != null && !showSettings
-    val readerVisible = reading && opening == null && !showTour && !openDaily &&
+    val readerVisible = reading && opening == null && !showTour && !openDaily && !showPageJump &&
         quickAction == null && focusedAyah == null && rangeSurah == null && pendingFocusedAyah == null
     val section = remember(currentPage) { juzSectionForPage(currentPage) }
     if (readerVisible && section != null) JuzSectionNotice(section)
@@ -898,6 +900,7 @@ private fun QuranApp(
                     Column {
                         ReaderHeader(
                             surah = headerSurah,
+                            goToPage = { showPageJump = true },
                             openSettings = { showSettings = true },
                             back = ::backToIndex,
                             reciter = reciter,
@@ -1181,6 +1184,16 @@ private fun QuranApp(
             downloads, repository, surahs, reciter, ::chooseReciter, close,
             listError, retry = { listRetry++ }
         )
+    }
+
+    if (showPageJump && selected != null && surahs.isNotEmpty()) {
+        GoToPageDialog(currentPage, lastRead, surahs, hitMap, onDismiss = { showPageJump = false }) { ref ->
+            showPageJump = false
+            // Keep the current reading tab and use the same highlight as a bookmarked ayah.
+            openSurah(surahs[ref.surah - 1], ref.ayah)
+            markRead(ref.surah, ref.ayah)
+            bookmarkedTarget = ref
+        }
     }
 
     val targetSurah = rangeSurah
@@ -1698,7 +1711,7 @@ private fun ReaderTitle(surah: Surah, modifier: Modifier) {
 
 @Composable
 private fun ReaderHeader(
-    surah: Surah, back: () -> Unit, openSettings: () -> Unit,
+    surah: Surah, back: () -> Unit, openSettings: () -> Unit, goToPage: () -> Unit,
     reciter: Reciter, onReciterSelect: (Reciter) -> Unit,
     language: TranslationLanguage, onLanguageSelect: (TranslationLanguage) -> Unit,
     rangeAvailable: Boolean, rangeActive: Boolean,
@@ -1734,6 +1747,8 @@ private fun ReaderHeader(
                             }
                         }
                         else -> {
+                            DropdownMenuItem(text = { Text(ui(R.string.go_to_page)) },
+                                onClick = { closeMenu(); goToPage() })
                             DropdownMenuItem(text = { Text(ui(R.string.range_action)) }, enabled = rangeAvailable,
                                 onClick = { closeMenu(); onSetRange() })
                             if (rangeActive) {

@@ -128,6 +128,12 @@
     <string name="reader_menu">قائمة القراءة</string>
     <string name="back_to_menu">‹ القائمة</string>
     <string name="back_to_index">العودة إلى الفهرس</string>
+    <string name="go_to_page">الانتقال إلى صفحة</string>
+    <string name="page_number">رقم الصفحة</string>
+    <string name="surah_name">السورة</string>
+    <string name="ayah_number">رقم الآية</string>
+    <string name="jump_go">انتقال</string>
+    <string name="jump_range">١–%1$d</string>
     <string name="range_action">تشغيل مقطع من الآيات</string>
     <string name="end_range">إنهاء تشغيل المقطع</string>
     <string name="reciter">القارئ</string>

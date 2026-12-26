@@ -128,6 +128,12 @@
     <string name="reader_menu">Reader menu</string>
     <string name="back_to_menu">‹ Menu</string>
     <string name="back_to_index">Back to index</string>
+    <string name="go_to_page">Go to page</string>
+    <string name="page_number">Page number</string>
+    <string name="surah_name">Surah</string>
+    <string name="ayah_number">Ayah number</string>
+    <string name="jump_go">Go</string>
+    <string name="jump_range">1–%1$d</string>
     <string name="range_action">Play ayah range</string>
     <string name="end_range">End range</string>
     <string name="reciter">Reciter</string>
