@@ -33,8 +33,6 @@ internal class AutomaticBackup private constructor(private val app: Application)
     private val state = MutableStateFlow(BackupPlan(
         folder = prefs.getString("folder", null),
         folderName = prefs.getString("name", null).orEmpty(),
-        frequency = BackupFrequency.entries.find { it.name == prefs.getString("frequency", null) }
-            ?: BackupFrequency.Weekly,
         lastCheck = prefs.getString("last", null)?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
         hadData = prefs.getBoolean("had_data", false),
         failed = prefs.getBoolean("failed", false)
@@ -43,12 +41,12 @@ internal class AutomaticBackup private constructor(private val app: Application)
 
     private fun store(value: BackupPlan) {
         check(prefs.edit().putString("folder", value.folder).putString("name", value.folderName)
-            .putString("frequency", value.frequency.name).putString("last", value.lastCheck?.toString())
+            .remove("frequency").putString("last", value.lastCheck?.toString())
             .putBoolean("had_data", value.hadData).putBoolean("failed", value.failed).commit())
         state.value = value
     }
 
-    // Android checks once a day. The calendar gate below handles short months and delayed jobs.
+    // Keep the daily job and catch up on launch if today’s check is still due.
     private fun schedule(plan: BackupPlan) {
         val jobs = checkNotNull(scheduler)
         fun enqueue(id: Int, daily: Boolean) {
@@ -86,7 +84,7 @@ internal class AutomaticBackup private constructor(private val app: Application)
             resolver.takePersistableUriPermission(uri, FolderAccess)
             try {
                 val name = LocalBackupFolder(resolver, uri).label()
-                val next = BackupPlan(uri.toString(), old.frequency, folderName = name)
+                val next = BackupPlan(folder = uri.toString(), folderName = name)
                 schedule(next)
                 store(next)
             } catch (e: Exception) {
@@ -98,16 +96,6 @@ internal class AutomaticBackup private constructor(private val app: Application)
         }
     }
 
-    suspend fun changeFrequency(frequency: BackupFrequency) = withContext(Dispatchers.IO) {
-        lock.withLock {
-            val next = plan.value.copy(frequency = frequency)
-            if (next.folder != null) {
-                schedule(next)
-                store(next)
-            }
-        }
-    }
-
     private fun cancelJobs() {
         scheduler?.cancel(DailyCheck)
         scheduler?.cancel(CheckNow)
@@ -116,7 +104,7 @@ internal class AutomaticBackup private constructor(private val app: Application)
     suspend fun disable() = withContext(Dispatchers.IO) {
         lock.withLock {
             val old = plan.value
-            store(BackupPlan(frequency = old.frequency))
+            store(BackupPlan())
             cancelJobs()
             old.folder?.let(::release)
         }
