@@ -128,6 +128,12 @@
     <string name="reader_menu">Menu pembaca</string>
     <string name="back_to_menu">‹ Menu</string>
     <string name="back_to_index">Kembali ke daftar</string>
+    <string name="go_to_page">Buka halaman</string>
+    <string name="page_number">Nomor halaman</string>
+    <string name="surah_name">Surah</string>
+    <string name="ayah_number">Nomor ayat</string>
+    <string name="jump_go">Buka</string>
+    <string name="jump_range">1–%1$d</string>
     <string name="range_action">Putar rentang ayat</string>
     <string name="end_range">Akhiri rentang</string>
     <string name="reciter">Qari</string>
