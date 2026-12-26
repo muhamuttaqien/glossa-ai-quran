@@ -98,6 +98,7 @@
     <string name="ai_search_failed">Could not load search results. Please try again.</string>
     <string name="ai_search_offline">You are offline. Connect to the internet to search with Glossa AI.</string>
     <string name="local_verse_matches">Local matches · %1$d</string>
+    <string name="related_verse_matches">Related verses on this device · %1$d</string>
     <string name="unverified_ayah">Could not verify the suggested verses. Try different wording.</string>
     <string name="search_quran">Search in the Qur\'an</string>
     <string name="clear_search">Clear search</string>

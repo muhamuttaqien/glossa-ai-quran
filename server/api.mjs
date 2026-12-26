@@ -204,11 +204,12 @@ export function openAI(key, book, transport = fetch) {
     }
     const nonempty = x => typeof x === 'string' && x.trim().length > 0;
     if (search) {
-      if (!Array.isArray(value.matches) || value.matches.length > 5 ||
-          value.matches.some(m => !book.has(m?.ref) || !nonempty(m.cue))) {
+      if (!Array.isArray(value.matches) || value.matches.length > 5) {
         throw new GenerationFailure('matches', 'Invalid matches');
       }
-      return { matches: value.matches.map(({ ref, cue }) => ({ ref, cue })) };
+      const matches = value.matches.filter(m => book.has(m?.ref) && nonempty(m.cue));
+      if (value.matches.length && !matches.length) throw new GenerationFailure('matches', 'Invalid matches');
+      return { matches: matches.map(({ ref, cue }) => ({ ref, cue })) };
     }
     const opening = openingOnly(value.overview, request);
     let verified;

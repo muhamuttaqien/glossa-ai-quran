@@ -98,6 +98,7 @@
     <string name="ai_search_failed">تعذّر تحميل نتائج البحث. حاول مرة أخرى.</string>
     <string name="ai_search_offline">أنت غير متصل بالإنترنت. اتصل بالإنترنت للبحث باستخدام Glossa AI.</string>
     <string name="local_verse_matches">النتائج المحلية · %1$d</string>
+    <string name="related_verse_matches">آيات ذات صلة على هذا الجهاز · %1$d</string>
     <string name="unverified_ayah">تعذّر التحقق من الآيات المقترحة. جرّب صياغة أخرى.</string>
     <string name="search_quran">البحث في القرآن</string>
     <string name="clear_search">مسح البحث</string>

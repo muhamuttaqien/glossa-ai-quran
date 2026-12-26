@@ -555,6 +555,7 @@ class AiProviderTest {
                 client.findAyahs("patience during hardship"))
             val search = calls.last().sent.toString("UTF-8")
             assertTrue(search.contains("patience during hardship"))
+            assertTrue(search.contains("paraphrases") && search.contains("closest first"))
             assertFalse(search.contains("glossary"))
             val chapter = Surah(2, "Al-Baqara", "", 286, "")
             val ayah = Ayah(21, 28, 4, 1, "selected", "translationID", "translationEN",
