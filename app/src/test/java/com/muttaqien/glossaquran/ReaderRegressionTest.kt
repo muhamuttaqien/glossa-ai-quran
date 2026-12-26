@@ -752,20 +752,23 @@ class ReaderRegressionTest {
             notice?.let { page to it }
         }
         assertEquals(juzSections.flatten().drop(1).map { it.pages.first }, notices.map { it.first })
-        assertEquals(90, notices.count { it.second == JuzNotice.Section })
-        assertEquals((22..582 step 20).toList(), notices.filter { it.second == JuzNotice.NewJuz }.map { it.first })
+        assertEquals((1..30).flatMap { juz -> (1..4).map { juz to it } }.drop(1),
+            notices.map { (_, section) -> section.juz to section.quarter })
+        assertEquals((22..582 step 20).toList(), notices.filter { it.second.quarter == 1 }.map { it.first })
     }
 
     @Test fun juzNoticesStartQuietlyAndFollowReverseTurnsAndJumps() {
         val tracker = JuzSectionTracker()
-        fun read(page: Int) = tracker.enter(requireNotNull(juzSectionForPage(page)))
+        fun read(page: Int) = tracker.enter(requireNotNull(juzSectionForPage(page)))?.let { it.juz to it.quarter }
         assertNull(read(22))
-        assertEquals(JuzNotice.Section, read(21))
-        assertEquals(JuzNotice.NewJuz, read(22))
+        assertEquals(1 to 4, read(21))
+        assertEquals(2 to 1, read(22))
         assertNull(read(26))
-        assertEquals(JuzNotice.Section, read(27))
-        assertEquals(JuzNotice.Section, read(26))
-        assertEquals(JuzNotice.Section, read(604))
+        assertEquals(2 to 2, read(27))
+        assertEquals(2 to 1, read(26))
+        assertEquals(2 to 3, read(32))
+        assertEquals(2 to 4, read(37))
+        assertEquals(30 to 4, read(604))
         assertNull(JuzSectionTracker().enter(requireNotNull(juzSectionForPage(604))))
     }
 

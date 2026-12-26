@@ -1495,12 +1495,10 @@ private fun JuzSectionNotice(section: JuzSection) {
     val ui = LocalUi.current
     val tracker = remember { JuzSectionTracker() }
     DisposableEffect(section) {
-        val message = when (tracker.enter(section)) {
-            JuzNotice.NewJuz -> ui(R.string.entering_juz, section.juz)
-            JuzNotice.Section -> ui(R.string.juz_section_label, section.juz, section.quarter)
-            null -> null
+        val toast = tracker.enter(section)?.let { destination ->
+            val message = ui(R.string.juz_section_notice, destination.juz, destination.quarter)
+            Toast.makeText(context, message, Toast.LENGTH_SHORT)
         }
-        val toast = message?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT) }
         toast?.show()
         // Cancel the previous notice instead of queueing stale ones during rapid page turns.
         onDispose { toast?.cancel() }
