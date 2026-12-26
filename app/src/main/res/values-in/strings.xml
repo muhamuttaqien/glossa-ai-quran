@@ -61,6 +61,7 @@
     <string name="surah_tab">SURAH</string>
     <string name="juz_tab">JUZ</string>
     <string name="library_tab">PUSTAKA</string>
+    <string name="start_reading">Mulai membaca</string>
     <string name="continue_reading">Lanjutkan membaca</string>
     <string name="daily_ayah">Ayat Hari Ini</string>
     <string name="daily_question">Apa pesan utama ayat ini dan apa kaitannya dengan topik %1$s?</string>

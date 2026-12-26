@@ -61,6 +61,7 @@
     <string name="surah_tab">SURAH</string>
     <string name="juz_tab">JUZ</string>
     <string name="library_tab">LIBRARY</string>
+    <string name="start_reading">Start reading</string>
     <string name="continue_reading">Continue reading</string>
     <string name="daily_ayah">Ayah of the Day</string>
     <string name="daily_question">What is the main message of this ayah, and what is its relation to %1$s?</string>
