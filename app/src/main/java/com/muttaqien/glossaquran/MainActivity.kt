@@ -907,10 +907,11 @@ private fun QuranApp(
                             rangeAvailable = pageSurah != null,
                             rangeActive = activeRange != null,
                             onSetRange = {
-                                rangeOptions = pageChoices
                                 val range = activeRange
+                                rangeOptions = pageChoices.rangeOptions(readerSurah.number, range)
                                 rangePlays = if (range == null) 1 else range.totalPlays
-                                pageChoices.firstOrNull()?.let(::selectRangeSurah)
+                                rangeOptions.firstOrNull()?.let(::selectRangeSurah)
+                                if (range != null) rangeEndInput = (range.last + 1).toString()
                             },
                             onEndRange = ::stopPlayback
                         )

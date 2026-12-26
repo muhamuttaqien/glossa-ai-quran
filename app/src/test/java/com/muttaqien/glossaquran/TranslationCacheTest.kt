@@ -21,6 +21,28 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TranslationCacheTest {
+    @Test fun offlineSearchCombinesOneSavedEditionWithTheOtherLanguagesAvailableChapters() = runBlocking {
+        val chapters = listOf(Surah(1, "", "", 2, ""))
+        val en = TranslationBook("EN", listOf(SearchText("peace"), SearchText("light")))
+        val id = TranslationBook("ID", listOf(SearchText("damai"), SearchText("cahaya")))
+        for (englishReady in listOf(true, false)) {
+            val partial = SearchIndex(chapters, english = en.copy(texts = listOf(en.texts[0], null), savedEdition = false),
+                indonesian = id.copy(texts = listOf(id.texts[0], null), savedEdition = false))
+            val index = requireNotNull(localSearchTranslations(chapters, { partial }) { edition ->
+                when {
+                    englishReady && edition == "en.sahih" -> en
+                    !englishReady && edition == "id.indonesian" -> id
+                    else -> null
+                }
+            })
+            assertFalse(index.complete)
+            fun match(text: String) = index.find(SearchQuery(text), TranslationLanguage.Both).single()
+            assertEquals(TranslationLanguage.English, match("peace").language)
+            assertEquals(TranslationLanguage.Indonesian, match("damai").language)
+            assertEquals(VerseReference(1, 2), match(if (englishReady) "light" else "cahaya").reference)
+        }
+    }
+
     private fun edition(id: String, global: Int = 8) = JSONObject()
         .put("edition", JSONObject().put("name", "Credit " + id).put("identifier", id))
         .put("number", 2).put("ayahs", JSONArray().put(JSONObject()

@@ -135,8 +135,11 @@ class QuranRepository(private val context: Context) {
         val finder = synchronized(finders) {
             finders.getOrPut(client) { AyahFinder(chapters, { arabicIndex }, { concepts }, ::hasConnection) }
         }
-        // A five-juz pack stores individual chapters, not the full search editions.
-        finder.find(query, { savedTranslations() ?: savedChapters(chapters) }, client?.let { it::findAyahs })
+        finder.find(query, {
+            savedTranslations() ?: localSearchTranslations(chapters, { savedChapters(chapters) }) { id ->
+                translations.read("search-$id.json") { decodeEdition(it, id, chapters) }
+            }
+        }, client?.let { it::findAyahs })
     }
 
     private val translations = TranslationCache(context.filesDir.resolve("quran-cache"), ::hasConnection)
@@ -414,6 +417,18 @@ internal fun sharedTranslationSearch(
         if (ready != null) emit(ready)
         else emitAll(refresh { preview ?: cached() })
     }
+}
+
+// One edition may have finished before a download stopped. Use it independently
+// in AI search, while the bilingual reader still requires both languages.
+internal suspend fun localSearchTranslations(
+    chapters: List<Surah>, cached: suspend () -> SearchIndex?, read: (String) -> TranslationBook?
+): SearchIndex? {
+    val en = read("en.sahih")
+    val id = read("id.indonesian")
+    if (en == null && id == null) return cached()
+    val packs = if (en == null || id == null) cached() else null
+    return SearchIndex(chapters, english = en ?: packs?.english, indonesian = id ?: packs?.indonesian)
 }
 
 // Search cached chapters during the two full-edition downloads. Each language

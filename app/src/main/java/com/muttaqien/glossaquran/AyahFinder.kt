@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import java.io.IOException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONException
@@ -35,7 +36,7 @@ internal class AyahFinder(
         input: String, translations: suspend () -> SearchIndex?,
         ask: (suspend (String) -> List<AyahCandidate>)?
     ): AyahMatches = lock.withLock {
-        val text = input.trim().replace(spaces, " ")
+        val text = cleanSearchInput(input)
         require(text.length in 1..MAX_AYAH_QUERY && !looksLikeApiKey(text))
         val key = text.lowercase()
         val query = SearchQuery(text)
@@ -79,14 +80,17 @@ internal class AyahFinder(
     private suspend fun local(
         query: SearchQuery, translations: suspend () -> SearchIndex?, reason: UiMessage? = null
     ): AyahMatches {
+        val job = currentCoroutineContext().job
+        job.ensureActive()
         val exact = if (query.kind == SearchKind.Arabic) {
-            index.find(query, TranslationLanguage.Both)
+            index.find(query, TranslationLanguage.Both, job)
         } else {
             val terms = concepts().find(query.key)
             if (terms.isNotEmpty()) terms.map { it.copy(source = "") }
-            else if (query.key.length >= 2) translations()?.find(query, TranslationLanguage.Both).orEmpty()
+            else if (query.key.length >= 2) translations()?.find(query, TranslationLanguage.Both, job).orEmpty()
             else emptyList()
         }
+        job.ensureActive()
         val hits = exact.ifEmpty { nearbyWords(query.key) }
         if (hits.isEmpty() && reason != null) throw LunaFailure(reason)
         val label = if (exact.isEmpty()) R.string.related_verse_matches else R.string.local_verse_matches
@@ -124,6 +128,7 @@ internal class AyahFinder(
     }
 
     private fun verifiedSpan(original: String, cue: String): IntRange? {
+        if (cue.any { it.isDigit() || (it.isLetter() && it !in '\u0600'..'\u06FF') }) return null
         fun normalized(s: String) = s.searchKey().filter { it in 'ء'..'ي' }
         val expected = cue.trim().split(spaces).map(::normalized)
         if (expected.size !in 1..5 || expected.any { it.isEmpty() }) return null
@@ -143,7 +148,8 @@ internal class AyahFinder(
         val spaces = Regex("\\s+")
         val token = Regex("\\S+")
         val recoverable = setOf(
-            R.string.ai_search_limit, R.string.ai_search_incomplete, R.string.ai_search_failed, R.string.api_unavailable
+            R.string.ai_search_limit, R.string.ai_search_incomplete, R.string.ai_search_failed, R.string.api_unavailable,
+            R.string.api_limit, R.string.glossa_quota, R.string.glossa_service_limit
         )
         val nonWord = Regex("[^a-z0-9ء-ي]+")
         val connectors = setOf("during", "saat", "ketika", "menghadapi", "tempat", "عند")
