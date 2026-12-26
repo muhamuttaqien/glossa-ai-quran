@@ -321,4 +321,5 @@
     <string name="lexical_only">Word meaning only · %1$s</string>
     <string name="source_group">Source group · %1$s</string>
     <string name="tafsir_unavailable">Tafsir sources are temporarily unavailable. Please try again later.</string>
+    <string name="hold_notice" translatable="false">1-Second Hold</string>
 </resources>

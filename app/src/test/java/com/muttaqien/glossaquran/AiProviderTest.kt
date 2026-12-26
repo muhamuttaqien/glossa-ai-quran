@@ -12,6 +12,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AiProviderTest {
+    @Test fun mainQuestionUsesTheSameLanguageAsTheStudyPrompts() {
+        for (app in AppLanguage.entries) {
+            assertEquals("What is the main message of this ayah?", LunaLanguage.English.studyPrompts(app).first())
+            assertEquals("Apa pesan utama ayat ini?", LunaLanguage.Indonesian.studyPrompts(app).first())
+        }
+        assertEquals(arabicPrompts, LunaLanguage.Auto.studyPrompts(AppLanguage.Arabic))
+        assertEquals(LunaLanguage.Indonesian.prompts, LunaLanguage.Auto.studyPrompts(AppLanguage.Indonesian))
+        assertEquals(LunaLanguage.English.prompts, LunaLanguage.Auto.studyPrompts(AppLanguage.English))
+    }
+
     @Test fun clearingNotesRequiresTheSameNonemptyInventoryThatWasConfirmed() {
         val confirmed = NoteInventory(count = 3, revision = 4L)
         assertTrue(confirmed.canClear(confirmed.copy()))
